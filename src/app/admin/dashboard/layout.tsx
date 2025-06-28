@@ -1,5 +1,6 @@
 "use client";
 
+import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   SidebarProvider,
@@ -33,15 +34,19 @@ export default function AdminDashboardLayout({
         <SidebarContent>
           <SidebarMenu>
             <SidebarMenuItem>
-              <SidebarMenuButton href="/admin/dashboard/students" isActive={pathname.startsWith('/admin/dashboard/students')} tooltip="Student Management">
-                <User />
-                <span>Students</span>
+              <SidebarMenuButton asChild isActive={pathname.startsWith('/admin/dashboard/students')} tooltip="Student Management">
+                <Link href="/admin/dashboard/students">
+                  <User />
+                  <span>Students</span>
+                </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
             <SidebarMenuItem>
-              <SidebarMenuButton href="/admin/dashboard/employees" isActive={pathname.startsWith('/admin/dashboard/employees')} tooltip="Employee Management">
-                <Building />
-                <span>Employees</span>
+              <SidebarMenuButton asChild isActive={pathname.startsWith('/admin/dashboard/employees')} tooltip="Employee Management">
+                <Link href="/admin/dashboard/employees">
+                  <Building />
+                  <span>Employees</span>
+                </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>

@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   SidebarProvider,
   Sidebar,
@@ -21,6 +23,8 @@ export default function DashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const pathname = usePathname();
+
   return (
     <SidebarProvider>
       <Sidebar>
@@ -30,21 +34,27 @@ export default function DashboardLayout({
         <SidebarContent>
           <SidebarMenu>
             <SidebarMenuItem>
-              <SidebarMenuButton href="/dashboard" isActive={true} tooltip="Skill Analyzer">
-                <BotMessageSquare />
-                <span>Skill Analyzer</span>
+              <SidebarMenuButton asChild isActive={pathname === '/dashboard'} tooltip="Skill Analyzer">
+                <Link href="/dashboard">
+                  <BotMessageSquare />
+                  <span>Skill Analyzer</span>
+                </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
             <SidebarMenuItem>
-              <SidebarMenuButton href="#" tooltip="My Profile">
-                <User />
-                <span>My Profile</span>
+              <SidebarMenuButton asChild isActive={pathname.startsWith('/profile')} tooltip="My Profile">
+                 <Link href="#">
+                    <User />
+                    <span>My Profile</span>
+                 </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
             <SidebarMenuItem>
-              <SidebarMenuButton href="#" tooltip="Settings">
-                <Settings />
-                <span>Settings</span>
+              <SidebarMenuButton asChild isActive={pathname.startsWith('/settings')} tooltip="Settings">
+                <Link href="#">
+                  <Settings />
+                  <span>Settings</span>
+                </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>
