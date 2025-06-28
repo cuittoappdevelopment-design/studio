@@ -34,8 +34,7 @@ export async function login(prevState: State, formData: FormData): Promise<State
 
   try {
     const usersRef = collection(firestore, 'users');
-    // This is an insecure way to check passwords. In a real app, you must hash passwords.
-    const q = query(usersRef, where('email', '==', email), where('password', '==', password));
+    const q = query(usersRef, where('email', '==', email));
     const querySnapshot = await getDocs(q);
 
     if (querySnapshot.empty) {
@@ -45,6 +44,13 @@ export async function login(prevState: State, formData: FormData): Promise<State
     }
 
     const user = querySnapshot.docs[0].data();
+    
+    // This is an insecure way to check passwords. In a real app, you must hash passwords.
+    if (user.password !== password) {
+       return {
+        message: 'Invalid credentials. Please check your input and try again.',
+      };
+    }
     
     // For this prototype, either 'admin' or 'employee' can access the admin dashboard.
     // In a real app, you might have more granular roles and permissions.

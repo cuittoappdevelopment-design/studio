@@ -34,9 +34,7 @@ export async function login(prevState: State, formData: FormData): Promise<State
 
   try {
     const usersRef = collection(firestore, 'users');
-    // In a real app, you would query by email only and then securely compare
-    // a hashed version of the provided password with the stored hash.
-    const q = query(usersRef, where('email', '==', email), where('password', '==', password));
+    const q = query(usersRef, where('email', '==', email));
     const querySnapshot = await getDocs(q);
 
     if (querySnapshot.empty) {
@@ -45,8 +43,16 @@ export async function login(prevState: State, formData: FormData): Promise<State
       };
     }
     
-    // Check if the user is a student
     const user = querySnapshot.docs[0].data();
+
+    // This is an insecure way to check passwords. In a real app, you must hash passwords.
+    if (user.password !== password) {
+        return {
+            message: 'Invalid credentials. Please check your input and try again.',
+        };
+    }
+
+    // Check if the user is a student
     if (user.role !== 'student') {
         return {
             message: 'Access denied. This login is for students only.',
