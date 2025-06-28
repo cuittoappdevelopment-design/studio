@@ -33,6 +33,7 @@ export async function signup(prevState: State, formData: FormData): Promise<Stat
   }
   
   const { name, email, password } = validatedFields.data;
+  let userRole = 'student';
 
   try {
     const usersRef = collection(firestore, 'users');
@@ -45,13 +46,21 @@ export async function signup(prevState: State, formData: FormData): Promise<Stat
       };
     }
 
+    // Check if an admin user already exists. If not, make this user an admin.
+    const adminQuery = query(usersRef, where('role', '==', 'admin'));
+    const adminSnapshot = await getDocs(adminQuery);
+
+    if (adminSnapshot.empty) {
+      userRole = 'admin';
+    }
+
     // In a real app, you MUST hash the password before storing it.
     // Storing plain text passwords is a major security risk.
     await addDoc(usersRef, {
       name,
       email,
       password, // Again, this is insecure. Use a library like bcrypt.
-      role: 'student'
+      role: userRole,
     });
 
   } catch (error) {
@@ -61,5 +70,9 @@ export async function signup(prevState: State, formData: FormData): Promise<Stat
     }
   }
   
-  redirect('/dashboard');
+  if (userRole === 'admin') {
+    redirect('/admin/dashboard');
+  } else {
+    redirect('/dashboard');
+  }
 }
