@@ -9,7 +9,6 @@ const SignupSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
   email: z.string().email({ message: 'Please enter a valid email address.' }),
   password: z.string().min(6, { message: 'Password must be at least 6 characters.' }),
-  identityNumber: z.string().min(1, { message: 'Identity number cannot be empty.' }),
 });
 
 export type State = {
@@ -17,7 +16,6 @@ export type State = {
     name?: string[];
     email?: string[];
     password?: string[];
-    identityNumber?: string[];
   };
   message?: string | null;
 };
@@ -34,7 +32,7 @@ export async function signup(prevState: State, formData: FormData): Promise<Stat
     };
   }
   
-  const { name, email, password, identityNumber } = validatedFields.data;
+  const { name, email, password } = validatedFields.data;
   let userRoles = ['student'];
 
   try {
@@ -61,7 +59,6 @@ export async function signup(prevState: State, formData: FormData): Promise<Stat
         email,
         password, // Again, this is insecure. Use a library like bcrypt.
         roles: userRoles,
-        identityNumber,
     };
 
     if (userRoles.includes('student')) {

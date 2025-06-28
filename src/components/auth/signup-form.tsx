@@ -84,22 +84,6 @@ export default function SignupForm() {
             </div>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="identityNumber">Identity Number</Label>
-            <Input
-              id="identityNumber"
-              name="identityNumber"
-              type="text"
-              placeholder="e.g., National ID"
-              required
-              aria-describedby="identity-number-error"
-            />
-             <div id="identity-number-error" aria-live="polite" aria-atomic="true">
-              {state?.errors?.identityNumber &&
-                <p className="text-sm font-medium text-destructive">{state.errors.identityNumber[0]}</p>
-              }
-            </div>
-          </div>
-          <div className="space-y-2">
             <Label htmlFor="password">Password</Label>
             <Input
               id="password"
