@@ -35,7 +35,7 @@ export async function signup(prevState: State, formData: FormData): Promise<Stat
   }
   
   const { name, email, password, identityNumber } = validatedFields.data;
-  let userRole = 'student';
+  let userRoles = ['student'];
 
   try {
     const usersRef = collection(firestore, 'users');
@@ -49,21 +49,22 @@ export async function signup(prevState: State, formData: FormData): Promise<Stat
     }
 
     // Check if an admin user already exists. If not, make this user an admin.
-    const adminQuery = query(usersRef, where('role', '==', 'admin'));
+    const adminQuery = query(usersRef, where('roles', 'array-contains', 'admin'));
     const adminSnapshot = await getDocs(adminQuery);
 
     if (adminSnapshot.empty) {
-      userRole = 'admin';
+      userRoles = ['admin'];
     }
     
     const userData: { [key: string]: any } = {
         name,
         email,
         password, // Again, this is insecure. Use a library like bcrypt.
-        role: userRole,
+        roles: userRoles,
+        identityNumber,
     };
 
-    if (userRole === 'student') {
+    if (userRoles.includes('student')) {
         const year = new Date().getFullYear();
         const prefix = `Stu${year}`;
         const startOfYear = `${prefix}0000`;
@@ -87,7 +88,6 @@ export async function signup(prevState: State, formData: FormData): Promise<Stat
             newStudentNumber = `${prefix}${(lastSequence + 1).toString().padStart(4, '0')}`;
         }
         
-        userData.identityNumber = identityNumber;
         userData.studentNumber = newStudentNumber;
     }
 
@@ -106,7 +106,7 @@ export async function signup(prevState: State, formData: FormData): Promise<Stat
     }
   }
   
-  if (userRole === 'admin') {
+  if (userRoles.includes('admin')) {
     redirect('/admin/dashboard');
   } else {
     redirect('/dashboard');

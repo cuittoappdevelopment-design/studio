@@ -77,7 +77,7 @@ function UserForm() {
         </div>
         <div className="space-y-2">
             <Label htmlFor="employee-password">Password</Label>
-            <Input id="employee-password" name="password" type="password" placeholder="••••••••" required />
+            <Input id="employee-password" name="password" type="password" placeholder="Required for new users" />
         </div>
         <SubmitButton />
      </form>
@@ -89,7 +89,7 @@ export default function EmployeeManagement() {
     <Card>
       <CardHeader>
         <CardTitle>Add New Employee</CardTitle>
-        <CardDescription>Fill out the form to add a new employee to the system. A unique employee number will be generated automatically.</CardDescription>
+        <CardDescription>Fill out the form to add a new employee. If a user with the same email already exists, they will be assigned the employee role. Otherwise, a new user will be created.</CardDescription>
       </CardHeader>
       <CardContent>
         <UserForm />

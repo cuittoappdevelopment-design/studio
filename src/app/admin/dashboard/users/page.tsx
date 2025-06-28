@@ -10,6 +10,19 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 
+function getRoleBadgeVariant(role: 'admin' | 'student' | 'employee') {
+    switch (role) {
+        case 'admin':
+            return 'default';
+        case 'employee':
+            return 'secondary';
+        case 'student':
+            return 'outline';
+        default:
+            return 'outline';
+    }
+}
+
 export default async function ViewUsersPage() {
   const users = await getUsers();
 
@@ -29,8 +42,9 @@ export default async function ViewUsersPage() {
                 <TableRow>
                   <TableHead className="w-[200px]">Name</TableHead>
                   <TableHead>Email</TableHead>
-                  <TableHead className="w-[120px]">Role</TableHead>
-                  <TableHead className="w-[180px]">Student/Employee No.</TableHead>
+                  <TableHead className="w-[180px]">Roles</TableHead>
+                  <TableHead className="w-[180px]">Student Number</TableHead>
+                  <TableHead className="w-[180px]">Employee Number</TableHead>
                   <TableHead className="w-[150px]">Identity Number</TableHead>
                 </TableRow>
               </TableHeader>
@@ -41,26 +55,26 @@ export default async function ViewUsersPage() {
                       <TableCell className="font-medium">{user.name}</TableCell>
                       <TableCell>{user.email}</TableCell>
                       <TableCell>
-                        <Badge 
-                           variant={
-                            user.role === 'admin' 
-                                ? 'default' 
-                                : user.role === 'employee' 
-                                ? 'secondary' 
-                                : 'outline'
-                            }
-                            className="capitalize"
-                        >
-                          {user.role}
-                        </Badge>
+                        <div className="flex flex-wrap gap-1">
+                            {user.roles.map((role) => (
+                                <Badge 
+                                   key={role}
+                                   variant={getRoleBadgeVariant(role)}
+                                   className="capitalize"
+                                >
+                                  {role}
+                                </Badge>
+                            ))}
+                        </div>
                       </TableCell>
-                      <TableCell>{user.studentNumber ?? user.employeeNumber ?? 'N/A'}</TableCell>
+                      <TableCell>{user.studentNumber ?? 'N/A'}</TableCell>
+                      <TableCell>{user.employeeNumber ?? 'N/A'}</TableCell>
                       <TableCell>{user.identityNumber ?? 'N/A'}</TableCell>
                     </TableRow>
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={5} className="h-24 text-center">
+                    <TableCell colSpan={6} className="h-24 text-center">
                       No users found.
                     </TableCell>
                   </TableRow>

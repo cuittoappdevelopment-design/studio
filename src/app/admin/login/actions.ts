@@ -52,8 +52,9 @@ export async function login(prevState: State, formData: FormData): Promise<State
       };
     }
     
+    const userRoles = user.roles || (user.role ? [user.role] : []);
     // Only users with the 'admin' role can access the admin dashboard.
-    if (user.role !== 'admin') {
+    if (!userRoles.includes('admin')) {
       return {
         message: 'Access denied. You must be an administrator to log in here.',
       };

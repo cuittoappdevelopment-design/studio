@@ -77,7 +77,7 @@ function UserForm() {
         </div>
         <div className="space-y-2">
             <Label htmlFor="student-password">Password</Label>
-            <Input id="student-password" name="password" type="password" placeholder="••••••••" required />
+            <Input id="student-password" name="password" type="password" placeholder="Required for new users" />
         </div>
         <SubmitButton />
      </form>
@@ -89,7 +89,7 @@ export default function StudentManagement() {
     <Card>
       <CardHeader>
         <CardTitle>Add New Student</CardTitle>
-        <CardDescription>Fill out the form to add a new student to the system. A unique student number will be generated automatically.</CardDescription>
+        <CardDescription>Fill out the form to add a new student. If a user with the same email already exists, they will be assigned the student role. Otherwise, a new user will be created.</CardDescription>
       </CardHeader>
       <CardContent>
         <UserForm />

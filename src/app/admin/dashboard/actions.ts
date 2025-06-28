@@ -3,12 +3,12 @@
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
-import { collection, query, where, getDocs, addDoc, orderBy, limit } from 'firebase/firestore';
+import { collection, query, where, getDocs, addDoc, updateDoc, orderBy, limit } from 'firebase/firestore';
 
 const userSchema = z.object({
     name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
     email: z.string().email({ message: 'Please enter a valid email address.' }),
-    password: z.string().min(6, { message: 'Password must be at least 6 characters.' }),
+    password: z.string().min(6, { message: 'Password must be at least 6 characters.' }).optional(),
     role: z.enum(['student', 'employee']),
     identityNumber: z.string().optional(),
 });
@@ -43,86 +43,109 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
         const querySnapshot = await getDocs(q);
 
         if (!querySnapshot.empty) {
-            return {
-                error: `A user with the email ${email} already exists.`,
+            // User exists, so we update them by adding the new role.
+            const userDoc = querySnapshot.docs[0];
+            const existingUserData = userDoc.data();
+            const userRoles = existingUserData.roles || [];
+
+            if (userRoles.includes(role)) {
+                return { error: `This user is already registered as a ${role}.` };
+            }
+
+            const updateData: { [key: string]: any } = {
+                roles: [...userRoles, role],
             };
-        }
-        
-        const userData: { [key: string]: any } = {
-            name,
-            email,
-            password, // In a real app, you MUST hash the password before storing it.
-            role,
-        };
+            
+            if (role === 'student') {
+                const year = new Date().getFullYear();
+                const prefix = `Stu${year}`;
+                const studentsQuery = query(collection(firestore, 'users'), where('studentNumber', '>=', `${prefix}0000`), where('studentNumber', '<', `Stu${year + 1}0000`), orderBy('studentNumber', 'desc'), limit(1));
+                const studentsSnapshot = await getDocs(studentsQuery);
+                let newStudentNumber;
+                if (studentsSnapshot.empty) {
+                    newStudentNumber = `${prefix}0001`;
+                } else {
+                    const lastStudentNumber = studentsSnapshot.docs[0].data().studentNumber;
+                    const lastSequence = parseInt(lastStudentNumber.substring(7), 10);
+                    newStudentNumber = `${prefix}${(lastSequence + 1).toString().padStart(4, '0')}`;
+                }
+                updateData.studentNumber = newStudentNumber;
+                updateData.identityNumber = identityNumber;
+            } else if (role === 'employee') {
+                const year = new Date().getFullYear();
+                const prefix = `Emp${year}`;
+                const employeesQuery = query(collection(firestore, 'users'), where('employeeNumber', '>=', `${prefix}0000`), where('employeeNumber', '<', `Emp${year + 1}0000`), orderBy('employeeNumber', 'desc'), limit(1));
+                const employeesSnapshot = await getDocs(employeesQuery);
+                let newEmployeeNumber;
+                if (employeesSnapshot.empty) {
+                    newEmployeeNumber = `${prefix}0001`;
+                } else {
+                    const lastEmployeeNumber = employeesSnapshot.docs[0].data().employeeNumber;
+                    const lastSequence = parseInt(lastEmployeeNumber.substring(7), 10);
+                    newEmployeeNumber = `${prefix}${(lastSequence + 1).toString().padStart(4, '0')}`;
+                }
+                updateData.employeeNumber = newEmployeeNumber;
+                updateData.identityNumber = identityNumber;
+            }
+            
+            await updateDoc(userDoc.ref, updateData);
+            return { message: `Successfully added ${role} role to user ${email}.` };
 
-        if (role === 'student') {
-            const year = new Date().getFullYear();
-            const prefix = `Stu${year}`;
-            const startOfYear = `${prefix}0000`;
-            const endOfYear = `Stu${year + 1}0000`;
-
-            const studentsQuery = query(
-                collection(firestore, 'users'),
-                where('studentNumber', '>=', startOfYear),
-                where('studentNumber', '<', endOfYear),
-                orderBy('studentNumber', 'desc'),
-                limit(1)
-            );
-            const studentsSnapshot = await getDocs(studentsQuery);
-
-            let newStudentNumber;
-            if (studentsSnapshot.empty) {
-                newStudentNumber = `${prefix}0001`;
-            } else {
-                const lastStudentNumber = studentsSnapshot.docs[0].data().studentNumber;
-                const lastSequence = parseInt(lastStudentNumber.substring(7), 10);
-                newStudentNumber = `${prefix}${(lastSequence + 1).toString().padStart(4, '0')}`;
+        } else {
+            // User does not exist, create a new one.
+            if (!password) {
+                return { error: 'Password is required for new users.' };
             }
 
-            userData.identityNumber = identityNumber;
-            userData.studentNumber = newStudentNumber;
-        } else if (role === 'employee') {
-            const year = new Date().getFullYear();
-            const prefix = `Emp${year}`;
-            const startOfYear = `${prefix}0000`;
-            const endOfYear = `Emp${year + 1}0000`;
+            const userData: { [key: string]: any } = {
+                name,
+                email,
+                password, // In a real app, you MUST hash the password before storing it.
+                roles: [role],
+                identityNumber,
+            };
 
-            const employeesQuery = query(
-                collection(firestore, 'users'),
-                where('employeeNumber', '>=', startOfYear),
-                where('employeeNumber', '<', endOfYear),
-                orderBy('employeeNumber', 'desc'),
-                limit(1)
-            );
-            const employeesSnapshot = await getDocs(employeesQuery);
-
-            let newEmployeeNumber;
-            if (employeesSnapshot.empty) {
-                newEmployeeNumber = `${prefix}0001`;
-            } else {
-                const lastEmployeeNumber = employeesSnapshot.docs[0].data().employeeNumber;
-                const lastSequence = parseInt(lastEmployeeNumber.substring(7), 10);
-                newEmployeeNumber = `${prefix}${(lastSequence + 1).toString().padStart(4, '0')}`;
+            if (role === 'student') {
+                const year = new Date().getFullYear();
+                const prefix = `Stu${year}`;
+                const studentsQuery = query(collection(firestore, 'users'), where('studentNumber', '>=', `${prefix}0000`), where('studentNumber', '<', `Stu${year + 1}0000`), orderBy('studentNumber', 'desc'), limit(1));
+                const studentsSnapshot = await getDocs(studentsQuery);
+                let newStudentNumber;
+                if (studentsSnapshot.empty) {
+                    newStudentNumber = `${prefix}0001`;
+                } else {
+                    const lastStudentNumber = studentsSnapshot.docs[0].data().studentNumber;
+                    const lastSequence = parseInt(lastStudentNumber.substring(7), 10);
+                    newStudentNumber = `${prefix}${(lastSequence + 1).toString().padStart(4, '0')}`;
+                }
+                userData.studentNumber = newStudentNumber;
+            } else if (role === 'employee') {
+                const year = new Date().getFullYear();
+                const prefix = `Emp${year}`;
+                const employeesQuery = query(collection(firestore, 'users'), where('employeeNumber', '>=', `${prefix}0000`), where('employeeNumber', '<', `Emp${year + 1}0000`), orderBy('employeeNumber', 'desc'), limit(1));
+                const employeesSnapshot = await getDocs(employeesQuery);
+                let newEmployeeNumber;
+                if (employeesSnapshot.empty) {
+                    newEmployeeNumber = `${prefix}0001`;
+                } else {
+                    const lastEmployeeNumber = employeesSnapshot.docs[0].data().employeeNumber;
+                    const lastSequence = parseInt(lastEmployeeNumber.substring(7), 10);
+                    newEmployeeNumber = `${prefix}${(lastSequence + 1).toString().padStart(4, '0')}`;
+                }
+                userData.employeeNumber = newEmployeeNumber;
             }
 
-            userData.identityNumber = identityNumber;
-            userData.employeeNumber = newEmployeeNumber;
+            await addDoc(usersRef, userData);
+            return { message: `Successfully added ${role}: ${name} (${email})` };
         }
-
-        // In a real app, you MUST hash the password before storing it.
-        await addDoc(usersRef, userData);
-
-        return {
-            message: `Successfully added ${role}: ${name} (${email})`,
-        };
 
     } catch (e) {
-        console.error('Error adding user: ', e);
+        console.error('Error adding/updating user: ', e);
         if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
             return { error: 'Database permission denied. Please check your Firestore security rules.' };
         }
         return {
-            error: 'An unexpected error occurred while adding the user.',
+            error: 'An unexpected error occurred while adding or updating the user.',
         };
     }
 }
@@ -131,7 +154,7 @@ export type UserData = {
   id: string;
   name: string;
   email: string;
-  role: 'admin' | 'student' | 'employee';
+  roles: Array<'admin' | 'student' | 'employee'>;
   studentNumber?: string;
   employeeNumber?: string;
   identityNumber?: string;
@@ -147,7 +170,7 @@ export async function getUsers(): Promise<UserData[]> {
                 id: doc.id,
                 name: data.name,
                 email: data.email,
-                role: data.role,
+                roles: data.roles || (data.role ? [data.role] : []), // Backward compatibility
                 studentNumber: data.studentNumber,
                 employeeNumber: data.employeeNumber,
                 identityNumber: data.identityNumber,
