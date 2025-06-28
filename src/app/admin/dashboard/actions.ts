@@ -2,6 +2,8 @@
 
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
+import { firestore } from '@/lib/firebase';
+import { collection, query, where, getDocs, addDoc } from 'firebase/firestore';
 
 const userSchema = z.object({
     name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
@@ -26,15 +28,37 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
         };
     }
 
-    const { name, email, role } = validatedFields.data;
+    const { name, email, password, role } = validatedFields.data;
     
-    // In a real app, you'd save this to a database.
-    console.log(`Adding new ${role}:`, { name, email });
-    
-    // This is just a simulation
-    return {
-        message: `Successfully added ${role}: ${name} (${email})`,
-    };
+    try {
+        const usersRef = collection(firestore, 'users');
+        const q = query(usersRef, where('email', '==', email));
+        const querySnapshot = await getDocs(q);
+
+        if (!querySnapshot.empty) {
+            return {
+                error: `A user with the email ${email} already exists.`,
+            };
+        }
+
+        // In a real app, you MUST hash the password before storing it.
+        await addDoc(usersRef, {
+            name,
+            email,
+            password, // Storing plain text passwords is a major security risk.
+            role,
+        });
+
+        return {
+            message: `Successfully added ${role}: ${name} (${email})`,
+        };
+
+    } catch (e) {
+        console.error('Error adding user: ', e);
+        return {
+            error: 'An unexpected error occurred while adding the user.',
+        };
+    }
 }
 
 

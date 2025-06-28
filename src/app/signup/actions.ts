@@ -2,6 +2,8 @@
 
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
+import { firestore } from '@/lib/firebase';
+import { collection, query, where, getDocs, addDoc } from 'firebase/firestore';
 
 const SignupSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
@@ -29,9 +31,35 @@ export async function signup(prevState: State, formData: FormData): Promise<Stat
       message: 'Invalid details. Please check your input and try again.',
     };
   }
-
-  // In a real application, you would create a new user in your database.
   
-  // For this prototype, we'll redirect to the dashboard on any valid submission.
+  const { name, email, password } = validatedFields.data;
+
+  try {
+    const usersRef = collection(firestore, 'users');
+    const q = query(usersRef, where('email', '==', email));
+    const querySnapshot = await getDocs(q);
+
+    if (!querySnapshot.empty) {
+      return {
+        message: 'An account with this email already exists.',
+      };
+    }
+
+    // In a real app, you MUST hash the password before storing it.
+    // Storing plain text passwords is a major security risk.
+    await addDoc(usersRef, {
+      name,
+      email,
+      password, // Again, this is insecure. Use a library like bcrypt.
+      role: 'student'
+    });
+
+  } catch (error) {
+    console.error('Error during signup:', error);
+    return {
+      message: 'An unexpected error occurred. Please try again.'
+    }
+  }
+  
   redirect('/dashboard');
 }

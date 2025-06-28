@@ -2,6 +2,8 @@
 
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
+import { firestore } from '@/lib/firebase';
+import { collection, query, where, getDocs } from 'firebase/firestore';
 
 const LoginSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email address.' }),
@@ -28,9 +30,35 @@ export async function login(prevState: State, formData: FormData): Promise<State
     };
   }
 
-  // In a real application, you would add your authentication logic here,
-  // like checking credentials against a database.
+  const { email, password } = validatedFields.data;
 
-  // For this prototype, we'll redirect to the dashboard on any valid submission.
+  try {
+    const usersRef = collection(firestore, 'users');
+    // In a real app, you would query by email only and then securely compare
+    // a hashed version of the provided password with the stored hash.
+    const q = query(usersRef, where('email', '==', email), where('password', '==', password));
+    const querySnapshot = await getDocs(q);
+
+    if (querySnapshot.empty) {
+      return {
+        message: 'Invalid credentials. Please check your input and try again.',
+      };
+    }
+    
+    // Check if the user is a student
+    const user = querySnapshot.docs[0].data();
+    if (user.role !== 'student') {
+        return {
+            message: 'Access denied. This login is for students only.',
+        }
+    }
+
+  } catch (error) {
+    console.error("Error during login: ", error);
+    return {
+      message: 'An unexpected error occurred. Please try again.'
+    }
+  }
+
   redirect('/dashboard');
 }

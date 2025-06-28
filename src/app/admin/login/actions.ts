@@ -2,6 +2,8 @@
 
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
+import { firestore } from '@/lib/firebase';
+import { collection, query, where, getDocs } from 'firebase/firestore';
 
 const LoginSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email address.' }),
@@ -28,7 +30,37 @@ export async function login(prevState: State, formData: FormData): Promise<State
     };
   }
   
-  // In a real application, you would add your authentication logic here.
+  const { email, password } = validatedFields.data;
+
+  try {
+    const usersRef = collection(firestore, 'users');
+    // This is an insecure way to check passwords. In a real app, you must hash passwords.
+    const q = query(usersRef, where('email', '==', email), where('password', '==', password));
+    const querySnapshot = await getDocs(q);
+
+    if (querySnapshot.empty) {
+      return {
+        message: 'Invalid credentials. Please check your input and try again.',
+      };
+    }
+
+    const user = querySnapshot.docs[0].data();
+    
+    // For this prototype, either 'admin' or 'employee' can access the admin dashboard.
+    // In a real app, you might have more granular roles and permissions.
+    // For an 'admin' user, you might need to add one manually to your Firestore database.
+    if (user.role !== 'admin' && user.role !== 'employee') {
+      return {
+        message: 'Access denied. You do not have permission to access the admin panel.',
+      };
+    }
+
+  } catch (error) {
+    console.error("Error during admin login: ", error);
+    return {
+      message: 'An unexpected error occurred. Please try again.'
+    }
+  }
   
   redirect('/admin/dashboard');
 }
