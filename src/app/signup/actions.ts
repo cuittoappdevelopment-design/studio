@@ -33,7 +33,7 @@ export async function signup(prevState: State, formData: FormData): Promise<Stat
   }
   
   const { name, email, password } = validatedFields.data;
-  let userRoles = ['student'];
+  let isNewUserAdmin = false;
 
   try {
     const usersRef = collection(firestore, 'users');
@@ -45,53 +45,56 @@ export async function signup(prevState: State, formData: FormData): Promise<Stat
         message: 'An account with this email already exists.',
       };
     }
-
-    // Check if an admin user already exists. If not, make this user an admin.
-    const adminQuery = query(usersRef, where('roles', 'array-contains', 'admin'));
-    const adminSnapshot = await getDocs(adminQuery);
-
-    if (adminSnapshot.empty) {
-      // Make the first user an admin in addition to being a student
-      userRoles.push('admin');
-    }
     
+    const userRoles: string[] = [];
     const userData: { [key: string]: any } = {
         name,
         email,
         password, // Again, this is insecure. Use a library like bcrypt.
-        roles: userRoles,
     };
 
-    if (userRoles.includes('student')) {
-        const year = new Date().getFullYear();
-        const prefix = `Stu${year}`;
-        const startOfYear = `${prefix}0000`;
-        const endOfYear = `Stu${year + 1}0000`;
+    // All signups are students
+    userRoles.push('student');
+    const year = new Date().getFullYear();
+    const stuPrefix = `Stu${year}`;
+    const studentsQuery = query(collection(firestore, 'users'), where('studentNumber', '>=', `${stuPrefix}0000`), where('studentNumber', '<', `Stu${year + 1}0000`), orderBy('studentNumber', 'desc'), limit(1));
+    const studentsSnapshot = await getDocs(studentsQuery);
+    let newStudentNumber;
+    if (studentsSnapshot.empty) {
+        newStudentNumber = `${stuPrefix}0001`;
+    } else {
+        const lastStudentNumber = studentsSnapshot.docs[0].data().studentNumber;
+        const lastSequence = parseInt(lastStudentNumber.substring(7), 10);
+        newStudentNumber = `${stuPrefix}${(lastSequence + 1).toString().padStart(4, '0')}`;
+    }
+    userData.studentNumber = newStudentNumber;
 
-        const studentsQuery = query(
-            collection(firestore, 'users'),
-            where('studentNumber', '>=', startOfYear),
-            where('studentNumber', '<', endOfYear),
-            orderBy('studentNumber', 'desc'),
-            limit(1)
-        );
-        const studentsSnapshot = await getDocs(studentsQuery);
+    // Check if an admin user already exists. If not, make this user an admin and an employee.
+    const adminQuery = query(usersRef, where('roles', 'array-contains', 'admin'));
+    const adminSnapshot = await getDocs(adminQuery);
 
-        let newStudentNumber;
-        if (studentsSnapshot.empty) {
-            newStudentNumber = `${prefix}0001`;
-        } else {
-            const lastStudentNumber = studentsSnapshot.docs[0].data().studentNumber;
-            const lastSequence = parseInt(lastStudentNumber.substring(7), 10);
-            newStudentNumber = `${prefix}${(lastSequence + 1).toString().padStart(4, '0')}`;
-        }
-        
-        userData.studentNumber = newStudentNumber;
+    if (adminSnapshot.empty) {
+      userRoles.push('admin');
+      userRoles.push('employee');
+      isNewUserAdmin = true;
+
+      const empPrefix = `Emp${year}`;
+      const employeesQuery = query(collection(firestore, 'users'), where('employeeNumber', '>=', `${empPrefix}0000`), where('employeeNumber', '<', `Emp${year + 1}0000`), orderBy('employeeNumber', 'desc'), limit(1));
+      const employeesSnapshot = await getDocs(employeesQuery);
+      let newEmployeeNumber;
+      if (employeesSnapshot.empty) {
+          newEmployeeNumber = `${empPrefix}0001`;
+      } else {
+          const lastEmployeeNumber = employeesSnapshot.docs[0].data().employeeNumber;
+          const lastSequence = parseInt(lastEmployeeNumber.substring(7), 10);
+          newEmployeeNumber = `${empPrefix}${(lastSequence + 1).toString().padStart(4, '0')}`;
+      }
+      userData.employeeNumber = newEmployeeNumber;
     }
 
-
+    userData.roles = userRoles;
+    
     // In a real app, you MUST hash the password before storing it.
-    // Storing plain text passwords is a major security risk.
     await addDoc(usersRef, userData);
 
   } catch (error) {
@@ -104,7 +107,7 @@ export async function signup(prevState: State, formData: FormData): Promise<Stat
     }
   }
   
-  if (userRoles.includes('admin')) {
+  if (isNewUserAdmin) {
     redirect('/admin/dashboard');
   } else {
     redirect('/dashboard');
