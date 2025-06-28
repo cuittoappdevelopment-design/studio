@@ -3,6 +3,7 @@
 import { z } from 'zod';
 import { skillGapAnalysis } from '@/ai/flows/skill-gap-analysis';
 import { generateLearningPath } from '@/ai/flows/learning-path-generation';
+import { redirect } from 'next/navigation';
 
 const formSchema = z.object({
   userSkills: z.string().min(1, 'Please enter at least one skill.'),
@@ -85,4 +86,9 @@ export async function analyzeAndGeneratePath(
     const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred.';
     return { data: null, error: `An unexpected error occurred: ${errorMessage}` };
   }
+}
+
+export async function logout() {
+  // In a real app, you'd invalidate the user's session.
+  redirect('/');
 }

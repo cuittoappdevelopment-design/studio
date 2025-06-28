@@ -9,9 +9,12 @@ import {
   SidebarMenuItem,
   SidebarMenuButton,
   SidebarInset,
+  SidebarFooter,
+  SidebarSeparator,
 } from '@/components/ui/sidebar';
-import { BotMessageSquare, User, Settings } from 'lucide-react';
+import { BotMessageSquare, User, Settings, LogOut } from 'lucide-react';
 import { Logo } from '@/components/logo';
+import { logout } from './actions';
 
 export default function DashboardLayout({
   children,
@@ -46,6 +49,19 @@ export default function DashboardLayout({
             </SidebarMenuItem>
           </SidebarMenu>
         </SidebarContent>
+        <SidebarSeparator />
+        <SidebarFooter>
+            <form action={logout}>
+                <SidebarMenu>
+                    <SidebarMenuItem>
+                        <SidebarMenuButton type="submit" tooltip="Sign Out">
+                            <LogOut />
+                            <span>Sign Out</span>
+                        </SidebarMenuButton>
+                    </SidebarMenuItem>
+                </SidebarMenu>
+            </form>
+        </SidebarFooter>
       </Sidebar>
       <SidebarInset>{children}</SidebarInset>
     </SidebarProvider>

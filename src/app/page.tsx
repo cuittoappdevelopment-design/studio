@@ -12,11 +12,18 @@ export default function Home() {
             <Target className="h-8 w-8 text-primary" />
             <span className="text-xl font-bold font-headline">SkillMapper</span>
           </div>
-          <Button asChild variant="ghost">
-            <Link href="/login">
-              Sign In <ArrowRight className="ml-2 h-4 w-4" />
-            </Link>
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button asChild variant="ghost">
+              <Link href="/login">
+                Sign In
+              </Link>
+            </Button>
+            <Button asChild>
+                <Link href="/signup">
+                    Sign Up
+                </Link>
+            </Button>
+          </div>
         </div>
       </header>
       <main className="flex-1 flex items-center">
@@ -34,7 +41,7 @@ export default function Home() {
               </div>
               <div className="space-x-4">
                 <Button asChild size="lg" className="bg-accent text-accent-foreground hover:bg-accent/90">
-                  <Link href="/login">
+                  <Link href="/signup">
                     Get Started <ArrowRight className="ml-2 h-5 w-5" />
                   </Link>
                 </Button>
