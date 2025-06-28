@@ -52,7 +52,10 @@ export default function Home() {
       </main>
       <footer className="py-6 w-full">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8 text-center text-sm text-muted-foreground">
-          © 2024 SkillMapper. All rights reserved.
+          <p>© 2024 SkillMapper. All rights reserved.</p>
+          <p className="mt-2">
+            <Link href="/admin/login" className="hover:underline">Admin Login</Link>
+          </p>
         </div>
       </footer>
     </div>
