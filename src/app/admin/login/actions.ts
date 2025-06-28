@@ -63,6 +63,9 @@ export async function login(prevState: State, formData: FormData): Promise<State
 
   } catch (error) {
     console.error("Error during admin login: ", error);
+    if (error instanceof Error && (error.message.includes('permission-denied') || error.message.includes('insufficient permissions'))) {
+      return { message: 'Database permission denied. Please check your Firestore security rules.' };
+    }
     return {
       message: 'An unexpected error occurred. Please try again.'
     }

@@ -55,6 +55,9 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
 
     } catch (e) {
         console.error('Error adding user: ', e);
+        if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
+            return { error: 'Database permission denied. Please check your Firestore security rules.' };
+        }
         return {
             error: 'An unexpected error occurred while adding the user.',
         };
