@@ -1,7 +1,6 @@
 'use client';
 
-import { useFormState } from 'react-dom';
-import { useEffect } from 'react';
+import { useActionState, useEffect } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { analyzeAndGeneratePath } from '@/app/dashboard/actions';
 import AnalyzerForm from '@/components/dashboard/analyzer-form';
@@ -13,7 +12,7 @@ const initialState = {
 };
 
 export default function SkillAnalyzer() {
-  const [state, formAction] = useFormState(analyzeAndGeneratePath, initialState);
+  const [state, formAction] = useActionState(analyzeAndGeneratePath, initialState);
   const { toast } = useToast();
 
   useEffect(() => {
