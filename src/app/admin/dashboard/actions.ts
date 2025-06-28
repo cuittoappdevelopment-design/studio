@@ -56,6 +56,7 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
                 roles: [...userRoles, role],
             };
             
+            let newNumber;
             if (role === 'student') {
                 const year = new Date().getFullYear();
                 const prefix = `Stu${year}`;
@@ -71,6 +72,7 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
                 }
                 updateData.studentNumber = newStudentNumber;
                 updateData.identityNumber = identityNumber;
+                newNumber = newStudentNumber;
             } else if (role === 'employee') {
                 const year = new Date().getFullYear();
                 const prefix = `Emp${year}`;
@@ -86,10 +88,12 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
                 }
                 updateData.employeeNumber = newEmployeeNumber;
                 updateData.identityNumber = identityNumber;
+                newNumber = newEmployeeNumber;
             }
             
             await updateDoc(userDoc.ref, updateData);
-            return { message: `Successfully added ${role} role to user ${email}.` };
+            const numberType = role === 'student' ? 'student number' : 'employee number';
+            return { message: `Successfully added ${role} role to user ${email}. Their new ${numberType} is ${newNumber}.` };
 
         } else {
             // User does not exist, create a new one.
@@ -105,6 +109,7 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
                 identityNumber,
             };
 
+            let newNumber;
             if (role === 'student') {
                 const year = new Date().getFullYear();
                 const prefix = `Stu${year}`;
@@ -119,6 +124,7 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
                     newStudentNumber = `${prefix}${(lastSequence + 1).toString().padStart(4, '0')}`;
                 }
                 userData.studentNumber = newStudentNumber;
+                newNumber = newStudentNumber;
             } else if (role === 'employee') {
                 const year = new Date().getFullYear();
                 const prefix = `Emp${year}`;
@@ -133,10 +139,12 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
                     newEmployeeNumber = `${prefix}${(lastSequence + 1).toString().padStart(4, '0')}`;
                 }
                 userData.employeeNumber = newEmployeeNumber;
+                newNumber = newEmployeeNumber;
             }
 
             await addDoc(usersRef, userData);
-            return { message: `Successfully added ${role}: ${name} (${email})` };
+            const numberType = role === 'student' ? 'student number' : 'employee number';
+            return { message: `Successfully added ${role}: ${name} (${email}). Their ${numberType} is ${newNumber}.` };
         }
 
     } catch (e) {
