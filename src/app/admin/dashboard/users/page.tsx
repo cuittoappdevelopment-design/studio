@@ -30,7 +30,7 @@ export default async function ViewUsersPage() {
                   <TableHead className="w-[200px]">Name</TableHead>
                   <TableHead>Email</TableHead>
                   <TableHead className="w-[120px]">Role</TableHead>
-                  <TableHead className="w-[150px]">Student Number</TableHead>
+                  <TableHead className="w-[180px]">Student/Employee No.</TableHead>
                   <TableHead className="w-[150px]">Identity Number</TableHead>
                 </TableRow>
               </TableHeader>
@@ -54,7 +54,7 @@ export default async function ViewUsersPage() {
                           {user.role}
                         </Badge>
                       </TableCell>
-                      <TableCell>{user.studentNumber ?? 'N/A'}</TableCell>
+                      <TableCell>{user.studentNumber ?? user.employeeNumber ?? 'N/A'}</TableCell>
                       <TableCell>{user.identityNumber ?? 'N/A'}</TableCell>
                     </TableRow>
                   ))

@@ -72,6 +72,10 @@ function UserForm() {
             <Input id="employee-email" name="email" type="email" placeholder="employee@example.com" required />
         </div>
         <div className="space-y-2">
+            <Label htmlFor="employee-identity-number">Identity Number</Label>
+            <Input id="employee-identity-number" name="identityNumber" placeholder="e.g., National ID" required />
+        </div>
+        <div className="space-y-2">
             <Label htmlFor="employee-password">Password</Label>
             <Input id="employee-password" name="password" type="password" placeholder="••••••••" required />
         </div>
@@ -85,7 +89,7 @@ export default function EmployeeManagement() {
     <Card>
       <CardHeader>
         <CardTitle>Add New Employee</CardTitle>
-        <CardDescription>Fill out the form to add a new employee to the system.</CardDescription>
+        <CardDescription>Fill out the form to add a new employee to the system. A unique employee number will be generated automatically.</CardDescription>
       </CardHeader>
       <CardContent>
         <UserForm />

@@ -31,9 +31,9 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
 
     const { name, email, password, role, identityNumber } = validatedFields.data;
     
-    if (role === 'student' && (!identityNumber || identityNumber.trim() === '')) {
+    if ((role === 'student' || role === 'employee') && (!identityNumber || identityNumber.trim() === '')) {
         return {
-            error: 'Identity number is required for students.',
+            error: `Identity number is required for ${role}s.`,
         };
     }
 
@@ -80,6 +80,31 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
 
             userData.identityNumber = identityNumber;
             userData.studentNumber = newStudentNumber;
+        } else if (role === 'employee') {
+            const year = new Date().getFullYear();
+            const startOfYear = `${year}0000`;
+            const endOfYear = `${year + 1}0000`;
+
+            const employeesQuery = query(
+                collection(firestore, 'users'),
+                where('employeeNumber', '>=', startOfYear),
+                where('employeeNumber', '<', endOfYear),
+                orderBy('employeeNumber', 'desc'),
+                limit(1)
+            );
+            const employeesSnapshot = await getDocs(employeesQuery);
+
+            let newEmployeeNumber;
+            if (employeesSnapshot.empty) {
+                newEmployeeNumber = `${year}0001`;
+            } else {
+                const lastEmployeeNumber = employeesSnapshot.docs[0].data().employeeNumber;
+                const lastSequence = parseInt(lastEmployeeNumber.substring(4), 10);
+                newEmployeeNumber = `${year}${(lastSequence + 1).toString().padStart(4, '0')}`;
+            }
+
+            userData.identityNumber = identityNumber;
+            userData.employeeNumber = newEmployeeNumber;
         }
 
         // In a real app, you MUST hash the password before storing it.
@@ -106,6 +131,7 @@ export type UserData = {
   email: string;
   role: 'admin' | 'student' | 'employee';
   studentNumber?: string;
+  employeeNumber?: string;
   identityNumber?: string;
 };
 
@@ -121,6 +147,7 @@ export async function getUsers(): Promise<UserData[]> {
                 email: data.email,
                 role: data.role,
                 studentNumber: data.studentNumber,
+                employeeNumber: data.employeeNumber,
                 identityNumber: data.identityNumber,
             };
         });
