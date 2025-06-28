@@ -1,0 +1,21 @@
+import { Target } from 'lucide-react';
+import Link from 'next/link';
+import LoginForm from '@/components/auth/login-form';
+
+export default function LoginPage() {
+  return (
+    <div className="flex min-h-screen flex-col items-center justify-center bg-background p-4">
+      <div className="w-full max-w-sm">
+        <div className="mb-6 flex flex-col items-center text-center">
+          <Link href="/" className="flex items-center gap-2 mb-4">
+            <Target className="h-8 w-8 text-primary" />
+            <span className="text-2xl font-bold font-headline">SkillMapper</span>
+          </Link>
+          <h1 className="text-2xl font-bold font-headline">Student Login</h1>
+          <p className="text-muted-foreground">Welcome back! Sign in to access your dashboard.</p>
+        </div>
+        <LoginForm />
+      </div>
+    </div>
+  );
+}

@@ -13,8 +13,8 @@ export default function Home() {
             <span className="text-xl font-bold font-headline">SkillMapper</span>
           </div>
           <Button asChild variant="ghost">
-            <Link href="/dashboard">
-              Dashboard <ArrowRight className="ml-2 h-4 w-4" />
+            <Link href="/login">
+              Sign In <ArrowRight className="ml-2 h-4 w-4" />
             </Link>
           </Button>
         </div>
@@ -34,7 +34,7 @@ export default function Home() {
               </div>
               <div className="space-x-4">
                 <Button asChild size="lg" className="bg-accent text-accent-foreground hover:bg-accent/90">
-                  <Link href="/dashboard">
+                  <Link href="/login">
                     Get Started <ArrowRight className="ml-2 h-5 w-5" />
                   </Link>
                 </Button>
