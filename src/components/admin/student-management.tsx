@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useEffect, useRef } from 'react';
+import { useActionState, useEffect, useState } from 'react';
 import { useFormStatus } from 'react-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -37,17 +37,17 @@ const initialState: UserState = {
 
 function UserForm() {
   const [state, formAction] = useActionState(addUser, initialState);
-  const formRef = useRef<HTMLFormElement>(null);
+  const [formKey, setFormKey] = useState(0);
 
   useEffect(() => {
     if (state.message) {
-      formRef.current?.reset();
+      setFormKey((k) => k + 1);
     }
   }, [state.message]);
 
 
   return (
-     <form action={formAction} ref={formRef} className="space-y-6">
+     <form key={formKey} action={formAction} className="space-y-6">
         {state?.error && (
             <Alert variant="destructive">
               <AlertCircle className="h-4 w-4" />
