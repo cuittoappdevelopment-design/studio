@@ -65,8 +65,9 @@ export async function signup(prevState: State, formData: FormData): Promise<Stat
 
     if (userRole === 'student') {
         const year = new Date().getFullYear();
-        const startOfYear = `${year}0000`;
-        const endOfYear = `${year + 1}0000`;
+        const prefix = `Stu${year}`;
+        const startOfYear = `${prefix}0000`;
+        const endOfYear = `Stu${year + 1}0000`;
 
         const studentsQuery = query(
             collection(firestore, 'users'),
@@ -79,11 +80,11 @@ export async function signup(prevState: State, formData: FormData): Promise<Stat
 
         let newStudentNumber;
         if (studentsSnapshot.empty) {
-            newStudentNumber = `${year}0001`;
+            newStudentNumber = `${prefix}0001`;
         } else {
             const lastStudentNumber = studentsSnapshot.docs[0].data().studentNumber;
-            const lastSequence = parseInt(lastStudentNumber.substring(4), 10);
-            newStudentNumber = `${year}${(lastSequence + 1).toString().padStart(4, '0')}`;
+            const lastSequence = parseInt(lastStudentNumber.substring(7), 10);
+            newStudentNumber = `${prefix}${(lastSequence + 1).toString().padStart(4, '0')}`;
         }
         
         userData.identityNumber = identityNumber;
