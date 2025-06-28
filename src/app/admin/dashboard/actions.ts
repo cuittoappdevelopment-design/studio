@@ -3,7 +3,7 @@
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
-import { collection, query, where, getDocs, addDoc, updateDoc, orderBy, limit, writeBatch } from 'firebase/firestore';
+import { collection, query, where, getDocs, addDoc, updateDoc, orderBy, limit } from 'firebase/firestore';
 
 const userSchema = z.object({
     name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
@@ -198,91 +198,4 @@ export async function getUsers(): Promise<UserData[]> {
 export async function logout() {
   // In a real app, you'd invalidate the user's session.
   redirect('/');
-}
-
-export type DataClearState = {
-    message?: string | null;
-    error?: string | null;
-};
-
-export async function clearStudentAndEmployeeData(prevState: DataClearState, formData: FormData): Promise<DataClearState> {
-    try {
-        const usersRef = collection(firestore, 'users');
-        const querySnapshot = await getDocs(usersRef);
-
-        if (querySnapshot.empty) {
-            return { message: 'There are no users to clear.' };
-        }
-
-        let batch = writeBatch(firestore);
-        let operations = 0;
-        let usersCleared = 0;
-        let rolesRemoved = 0;
-
-        const allDocs = querySnapshot.docs;
-
-        for (const userDoc of allDocs) {
-            const userData = userDoc.data();
-            const userRoles: Array<'student' | 'employee' | 'admin'> = userData.roles || [];
-
-            const isStudent = userRoles.includes('student');
-            const isEmployee = userRoles.includes('employee');
-
-            if (!isStudent && !isEmployee) {
-                continue; // Skip users who are neither
-            }
-            
-            const isAdmin = userRoles.includes('admin');
-
-            if (isAdmin) {
-                // User is also an admin, so just remove student/employee roles and data
-                const newRoles = userRoles.filter((r) => r !== 'student' && r !== 'employee');
-                const updateData: { [key: string]: any } = { roles: newRoles };
-                
-                if ('studentNumber' in userData) updateData.studentNumber = null;
-                if ('employeeNumber' in userData) updateData.employeeNumber = null;
-                if ('identityNumber' in userData) updateData.identityNumber = null;
-
-                batch.update(userDoc.ref, updateData);
-                rolesRemoved++;
-            } else {
-                // User is not an admin, so delete the entire document
-                batch.delete(userDoc.ref);
-                usersCleared++;
-            }
-
-            operations++;
-            if (operations >= 500) { // Firestore batch limit is 500
-                await batch.commit();
-                batch = writeBatch(firestore);
-                operations = 0;
-            }
-        }
-
-        if (operations > 0) {
-            await batch.commit();
-        }
-        
-        const messageParts = [];
-        if (usersCleared > 0) {
-            messageParts.push(`${usersCleared} user(s) completely removed.`);
-        }
-        if (rolesRemoved > 0) {
-            messageParts.push(`Student/employee roles removed from ${rolesRemoved} admin user(s).`);
-        }
-        if (messageParts.length === 0) {
-             return { message: 'No student or employee data found to clear.' };
-        }
-
-        return { message: messageParts.join(' ') };
-
-    } catch (e) {
-        console.error('Error clearing data: ', e);
-        if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
-            return { error: 'Database permission denied. Please check your Firestore security rules.' };
-        }
-        return {
-            error: 'An unexpected error occurred while clearing data.',
-        };
-    }
 }
