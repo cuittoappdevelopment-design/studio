@@ -14,7 +14,7 @@ import {
   SidebarFooter,
   SidebarSeparator,
 } from '@/components/ui/sidebar';
-import { User, Building, LogOut } from 'lucide-react';
+import { User, Building, LogOut, Users } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { logout } from './actions';
 
@@ -33,6 +33,14 @@ export default function AdminDashboardLayout({
         </SidebarHeader>
         <SidebarContent>
           <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton asChild isActive={pathname.startsWith('/admin/dashboard/users')} tooltip="All Users">
+                <Link href="/admin/dashboard/users">
+                  <Users />
+                  <span>All Users</span>
+                </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
             <SidebarMenuItem>
               <SidebarMenuButton asChild isActive={pathname.startsWith('/admin/dashboard/students')} tooltip="Student Management">
                 <Link href="/admin/dashboard/students">

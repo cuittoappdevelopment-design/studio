@@ -64,6 +64,36 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
     }
 }
 
+export type UserData = {
+  id: string;
+  name: string;
+  email: string;
+  role: 'admin' | 'student' | 'employee';
+};
+
+export async function getUsers(): Promise<UserData[]> {
+    try {
+        const usersCollection = collection(firestore, 'users');
+        const usersSnapshot = await getDocs(usersCollection);
+        const usersList = usersSnapshot.docs.map(doc => {
+            const data = doc.data();
+            return {
+                id: doc.id,
+                name: data.name,
+                email: data.email,
+                role: data.role,
+            };
+        });
+        return usersList as UserData[];
+    } catch (e) {
+        console.error('Error fetching users: ', e);
+        if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
+            console.error("Firestore permission denied. Check your security rules.");
+        }
+        return [];
+    }
+}
+
 
 export async function logout() {
   // In a real app, you'd invalidate the user's session.
