@@ -85,6 +85,17 @@ function UserForm() {
 }
 
 export default function StudentManagement() {
+  const [isFormVisible, setIsFormVisible] = useState(false);
+
+  if (!isFormVisible) {
+    return (
+      <Button onClick={() => setIsFormVisible(true)}>
+        <UserPlus className="mr-2 h-4 w-4" />
+        Add New Student
+      </Button>
+    );
+  }
+
   return (
     <Card>
       <CardHeader>
