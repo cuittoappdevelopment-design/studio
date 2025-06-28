@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from 'next/navigation';
 import {
   SidebarProvider,
   Sidebar,
@@ -12,7 +13,7 @@ import {
   SidebarFooter,
   SidebarSeparator,
 } from '@/components/ui/sidebar';
-import { Users, LogOut } from 'lucide-react';
+import { User, Building, LogOut } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { logout } from './actions';
 
@@ -21,6 +22,8 @@ export default function AdminDashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const pathname = usePathname();
+
   return (
     <SidebarProvider>
       <Sidebar>
@@ -30,9 +33,15 @@ export default function AdminDashboardLayout({
         <SidebarContent>
           <SidebarMenu>
             <SidebarMenuItem>
-              <SidebarMenuButton href="/admin/dashboard" isActive={true} tooltip="User Management">
-                <Users />
-                <span>Users</span>
+              <SidebarMenuButton href="/admin/dashboard/students" isActive={pathname.startsWith('/admin/dashboard/students')} tooltip="Student Management">
+                <User />
+                <span>Students</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem>
+              <SidebarMenuButton href="/admin/dashboard/employees" isActive={pathname.startsWith('/admin/dashboard/employees')} tooltip="Employee Management">
+                <Building />
+                <span>Employees</span>
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>
