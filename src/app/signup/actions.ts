@@ -51,7 +51,8 @@ export async function signup(prevState: State, formData: FormData): Promise<Stat
     const adminSnapshot = await getDocs(adminQuery);
 
     if (adminSnapshot.empty) {
-      userRoles = ['admin'];
+      // Make the first user an admin in addition to being a student
+      userRoles.push('admin');
     }
     
     const userData: { [key: string]: any } = {
