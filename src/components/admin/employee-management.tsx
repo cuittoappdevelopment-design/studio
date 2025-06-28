@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useEffect, useRef } from 'react';
+import { useActionState, useEffect, useRef, useState } from 'react';
 import { useFormStatus } from 'react-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -86,6 +86,17 @@ function UserForm() {
 }
 
 export default function EmployeeManagement() {
+    const [isFormVisible, setIsFormVisible] = useState(false);
+
+    if (!isFormVisible) {
+        return (
+        <Button onClick={() => setIsFormVisible(true)}>
+            <UserPlus className="mr-2 h-4 w-4" />
+            Add New Employee
+        </Button>
+        );
+    }
+
   return (
     <Card>
       <CardHeader>
