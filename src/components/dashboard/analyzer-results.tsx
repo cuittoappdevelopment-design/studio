@@ -14,7 +14,7 @@ type LearningPath = {
 };
 
 type AnalysisResult = {
-  missingSkills: string;
+  missingSkills: string[];
   learningPath: LearningPath[];
 };
 
@@ -57,7 +57,7 @@ export default function AnalyzerResults({ result }: { result: AnalysisResult | n
     return null;
   }
 
-  const missingSkillsList = result.missingSkills.split(',').map(skill => skill.trim());
+  const missingSkillsList = result.missingSkills;
 
   return (
     <Card>
@@ -70,10 +70,10 @@ export default function AnalyzerResults({ result }: { result: AnalysisResult | n
             <Lightbulb className="h-5 w-5 mr-2 text-primary" />
             Skill Gaps Identified
           </h3>
-          {result.learningPath.length === 0 ? (
+          {missingSkillsList.length === 0 ? (
             <div className="flex items-center gap-2 text-green-600">
                 <CheckCircle2 className="h-5 w-5" />
-                <p className="font-medium">{result.missingSkills}</p>
+                <p className="font-medium">No missing skills found. You are ready for this role!</p>
             </div>
           ) : (
              <div className="flex flex-wrap gap-2">

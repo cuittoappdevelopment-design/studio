@@ -26,7 +26,7 @@ export type SkillGapAnalysisInput = z.infer<typeof SkillGapAnalysisInputSchema>;
 
 const SkillGapAnalysisOutputSchema = z.object({
   missingSkills: z
-    .string()
+    .array(z.string())
     .describe('A list of skills the user is missing to fulfill the desired role.'),
 });
 export type SkillGapAnalysisOutput = z.infer<typeof SkillGapAnalysisOutputSchema>;
@@ -49,7 +49,7 @@ User's Current Skills: {{{userSkills}}}
 Desired Role: {{{desiredRole}}}
 Job Description: {{{jobDescription}}}
 
-Missing Skills:`,
+Please identify the skills the user is missing and return them as an array of strings in the 'missingSkills' field.`,
 });
 
 const skillGapAnalysisFlow = ai.defineFlow(

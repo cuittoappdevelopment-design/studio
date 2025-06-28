@@ -11,7 +11,7 @@ const formSchema = z.object({
 });
 
 type AnalysisResult = {
-  missingSkills: string;
+  missingSkills: string[];
   learningPath: Array<{
     step: string;
     description: string;
@@ -50,12 +50,12 @@ export async function analyzeAndGeneratePath(
     }
 
     const userSkillsArray = userSkills.split(',').map(skill => skill.trim()).filter(Boolean);
-    const missingSkillsArray = skillGapResult.missingSkills.split(',').map(skill => skill.trim()).filter(Boolean);
+    const missingSkillsArray = skillGapResult.missingSkills;
 
     if (missingSkillsArray.length === 0) {
         return {
             data: {
-                missingSkills: 'No missing skills found. You are ready for this role!',
+                missingSkills: [],
                 learningPath: [],
             },
             error: null,
@@ -74,7 +74,7 @@ export async function analyzeAndGeneratePath(
 
     return {
       data: {
-        missingSkills: skillGapResult.missingSkills,
+        missingSkills: missingSkillsArray,
         learningPath: learningPathResult.learningPath,
       },
       error: null
