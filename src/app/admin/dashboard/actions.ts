@@ -39,6 +39,16 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
 
     try {
         const usersRef = collection(firestore, 'users');
+        
+        // 1. Explicitly check if the user *already* has the role we're trying to add.
+        const roleCheckQuery = query(usersRef, where('email', '==', email), where('roles', 'array-contains', role));
+        const roleCheckSnapshot = await getDocs(roleCheckQuery);
+
+        if (!roleCheckSnapshot.empty) {
+             return { error: `This user is already registered as a ${role}.` };
+        }
+
+        // 2. Check if a user with this email exists to decide whether to update or create.
         const q = query(usersRef, where('email', '==', email));
         const querySnapshot = await getDocs(q);
 
@@ -47,10 +57,6 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
             const userDoc = querySnapshot.docs[0];
             const existingUserData = userDoc.data();
             const userRoles = existingUserData.roles || [];
-
-            if (userRoles.includes(role)) {
-                return { error: `This user is already registered as a ${role}.` };
-            }
 
             const updateData: { [key: string]: any } = {
                 roles: [...userRoles, role],
