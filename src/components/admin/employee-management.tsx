@@ -77,8 +77,8 @@ function UserForm() {
             <Input id="employee-identity-number" name="identityNumber" placeholder="e.g., National ID" required />
         </div>
         <div className="space-y-2">
-            <Label htmlFor="employee-external-number">External System Number (Optional)</Label>
-            <Input id="employee-external-number" name="externalEmployeeNumber" placeholder="e.g., 98765" />
+            <Label htmlFor="employee-payroll-number">Payroll Number (Optional)</Label>
+            <Input id="employee-payroll-number" name="payrollNumber" placeholder="e.g., 98765" />
         </div>
         <div className="space-y-2">
             <Label htmlFor="employee-password">Password</Label>
