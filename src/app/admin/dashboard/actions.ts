@@ -11,6 +11,7 @@ const userSchema = z.object({
     password: z.string().min(6, { message: 'Password must be at least 6 characters.' }).optional(),
     role: z.enum(['student', 'employee']),
     identityNumber: z.string().optional(),
+    externalEmployeeNumber: z.string().optional(),
 });
 
 export type UserState = {
@@ -29,7 +30,7 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
         };
     }
 
-    const { name, email, password, role, identityNumber } = validatedFields.data;
+    const { name, email, password, role, identityNumber, externalEmployeeNumber } = validatedFields.data;
     
     if ((role === 'student' || role === 'employee') && (!identityNumber || identityNumber.trim() === '')) {
         return {
@@ -94,6 +95,9 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
                 }
                 updateData.employeeNumber = newEmployeeNumber;
                 updateData.identityNumber = identityNumber;
+                if (externalEmployeeNumber) {
+                    updateData.externalEmployeeNumber = externalEmployeeNumber;
+                }
                 newNumber = newEmployeeNumber;
             }
             
@@ -145,6 +149,9 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
                     newEmployeeNumber = `${prefix}${(lastSequence + 1).toString().padStart(4, '0')}`;
                 }
                 userData.employeeNumber = newEmployeeNumber;
+                if (externalEmployeeNumber) {
+                    userData.externalEmployeeNumber = externalEmployeeNumber;
+                }
                 newNumber = newEmployeeNumber;
             }
 
@@ -172,6 +179,7 @@ export type UserData = {
   studentNumber?: string;
   employeeNumber?: string;
   identityNumber?: string;
+  externalEmployeeNumber?: string;
 };
 
 export async function getUsers(): Promise<UserData[]> {
@@ -188,6 +196,7 @@ export async function getUsers(): Promise<UserData[]> {
                 studentNumber: data.studentNumber,
                 employeeNumber: data.employeeNumber,
                 identityNumber: data.identityNumber,
+                externalEmployeeNumber: data.externalEmployeeNumber,
             };
         });
         return usersList as UserData[];

@@ -19,6 +19,7 @@ type DisplayUser = {
     number?: string;
     identityNumber?: string;
     allRoles: Array<'admin' | 'student' | 'employee'>;
+    externalEmployeeNumber?: string;
 };
 
 function getRoleBadgeVariant(role: 'admin' | 'student' | 'employee') {
@@ -59,6 +60,7 @@ export default async function ViewUsersPage() {
         number: user.employeeNumber,
         identityNumber: user.identityNumber,
         allRoles: user.roles.filter((role) => role !== 'student'),
+        externalEmployeeNumber: user.externalEmployeeNumber,
       });
     }
   }
@@ -142,6 +144,7 @@ export default async function ViewUsersPage() {
                   <TableHead className="w-[200px]">Name</TableHead>
                   <TableHead>Email</TableHead>
                   <TableHead className="w-[180px]">Employee Number</TableHead>
+                  <TableHead className="w-[180px]">External Number</TableHead>
                   <TableHead className="w-[180px]">All Roles</TableHead>
                   <TableHead className="w-[150px]">Identity Number</TableHead>
                 </TableRow>
@@ -153,6 +156,7 @@ export default async function ViewUsersPage() {
                       <TableCell className="font-medium">{user.name}</TableCell>
                       <TableCell>{user.email}</TableCell>
                       <TableCell>{user.number ?? 'N/A'}</TableCell>
+                      <TableCell>{user.externalEmployeeNumber ?? 'N/A'}</TableCell>
                       <TableCell>
                         <div className="flex flex-wrap gap-1">
                           {user.allRoles.map((role) => (
@@ -171,7 +175,7 @@ export default async function ViewUsersPage() {
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={5} className="h-24 text-center">
+                    <TableCell colSpan={6} className="h-24 text-center">
                       No employees found.
                     </TableCell>
                   </TableRow>
