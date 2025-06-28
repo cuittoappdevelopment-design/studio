@@ -27,9 +27,11 @@ export default async function ViewUsersPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-[250px]">Name</TableHead>
+                  <TableHead className="w-[200px]">Name</TableHead>
                   <TableHead>Email</TableHead>
                   <TableHead className="w-[120px]">Role</TableHead>
+                  <TableHead className="w-[150px]">Student Number</TableHead>
+                  <TableHead className="w-[150px]">Identity Number</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -52,11 +54,13 @@ export default async function ViewUsersPage() {
                           {user.role}
                         </Badge>
                       </TableCell>
+                      <TableCell>{user.studentNumber ?? 'N/A'}</TableCell>
+                      <TableCell>{user.identityNumber ?? 'N/A'}</TableCell>
                     </TableRow>
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={3} className="h-24 text-center">
+                    <TableCell colSpan={5} className="h-24 text-center">
                       No users found.
                     </TableCell>
                   </TableRow>

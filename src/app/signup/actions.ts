@@ -3,12 +3,13 @@
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
-import { collection, query, where, getDocs, addDoc } from 'firebase/firestore';
+import { collection, query, where, getDocs, addDoc, orderBy, limit } from 'firebase/firestore';
 
 const SignupSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
   email: z.string().email({ message: 'Please enter a valid email address.' }),
   password: z.string().min(6, { message: 'Password must be at least 6 characters.' }),
+  identityNumber: z.string().min(1, { message: 'Identity number cannot be empty.' }),
 });
 
 export type State = {
@@ -16,6 +17,7 @@ export type State = {
     name?: string[];
     email?: string[];
     password?: string[];
+    identityNumber?: string[];
   };
   message?: string | null;
 };
@@ -32,7 +34,7 @@ export async function signup(prevState: State, formData: FormData): Promise<Stat
     };
   }
   
-  const { name, email, password } = validatedFields.data;
+  const { name, email, password, identityNumber } = validatedFields.data;
   let userRole = 'student';
 
   try {
@@ -53,15 +55,45 @@ export async function signup(prevState: State, formData: FormData): Promise<Stat
     if (adminSnapshot.empty) {
       userRole = 'admin';
     }
+    
+    const userData: { [key: string]: any } = {
+        name,
+        email,
+        password, // Again, this is insecure. Use a library like bcrypt.
+        role: userRole,
+    };
+
+    if (userRole === 'student') {
+        const year = new Date().getFullYear();
+        const startOfYear = `${year}0000`;
+        const endOfYear = `${year + 1}0000`;
+
+        const studentsQuery = query(
+            collection(firestore, 'users'),
+            where('studentNumber', '>=', startOfYear),
+            where('studentNumber', '<', endOfYear),
+            orderBy('studentNumber', 'desc'),
+            limit(1)
+        );
+        const studentsSnapshot = await getDocs(studentsQuery);
+
+        let newStudentNumber;
+        if (studentsSnapshot.empty) {
+            newStudentNumber = `${year}0001`;
+        } else {
+            const lastStudentNumber = studentsSnapshot.docs[0].data().studentNumber;
+            const lastSequence = parseInt(lastStudentNumber.substring(4), 10);
+            newStudentNumber = `${year}${(lastSequence + 1).toString().padStart(4, '0')}`;
+        }
+        
+        userData.identityNumber = identityNumber;
+        userData.studentNumber = newStudentNumber;
+    }
+
 
     // In a real app, you MUST hash the password before storing it.
     // Storing plain text passwords is a major security risk.
-    await addDoc(usersRef, {
-      name,
-      email,
-      password, // Again, this is insecure. Use a library like bcrypt.
-      role: userRole,
-    });
+    await addDoc(usersRef, userData);
 
   } catch (error) {
     console.error('Error during signup:', error);

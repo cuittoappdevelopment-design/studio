@@ -3,13 +3,14 @@
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
-import { collection, query, where, getDocs, addDoc } from 'firebase/firestore';
+import { collection, query, where, getDocs, addDoc, orderBy, limit } from 'firebase/firestore';
 
 const userSchema = z.object({
     name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
     email: z.string().email({ message: 'Please enter a valid email address.' }),
     password: z.string().min(6, { message: 'Password must be at least 6 characters.' }),
     role: z.enum(['student', 'employee']),
+    identityNumber: z.string().optional(),
 });
 
 export type UserState = {
@@ -28,8 +29,14 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
         };
     }
 
-    const { name, email, password, role } = validatedFields.data;
+    const { name, email, password, role, identityNumber } = validatedFields.data;
     
+    if (role === 'student' && (!identityNumber || identityNumber.trim() === '')) {
+        return {
+            error: 'Identity number is required for students.',
+        };
+    }
+
     try {
         const usersRef = collection(firestore, 'users');
         const q = query(usersRef, where('email', '==', email));
@@ -40,14 +47,43 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
                 error: `A user with the email ${email} already exists.`,
             };
         }
-
-        // In a real app, you MUST hash the password before storing it.
-        await addDoc(usersRef, {
+        
+        const userData: { [key: string]: any } = {
             name,
             email,
-            password, // Storing plain text passwords is a major security risk.
+            password, // In a real app, you MUST hash the password before storing it.
             role,
-        });
+        };
+
+        if (role === 'student') {
+            const year = new Date().getFullYear();
+            const startOfYear = `${year}0000`;
+            const endOfYear = `${year + 1}0000`;
+
+            const studentsQuery = query(
+                collection(firestore, 'users'),
+                where('studentNumber', '>=', startOfYear),
+                where('studentNumber', '<', endOfYear),
+                orderBy('studentNumber', 'desc'),
+                limit(1)
+            );
+            const studentsSnapshot = await getDocs(studentsQuery);
+
+            let newStudentNumber;
+            if (studentsSnapshot.empty) {
+                newStudentNumber = `${year}0001`;
+            } else {
+                const lastStudentNumber = studentsSnapshot.docs[0].data().studentNumber;
+                const lastSequence = parseInt(lastStudentNumber.substring(4), 10);
+                newStudentNumber = `${year}${(lastSequence + 1).toString().padStart(4, '0')}`;
+            }
+
+            userData.identityNumber = identityNumber;
+            userData.studentNumber = newStudentNumber;
+        }
+
+        // In a real app, you MUST hash the password before storing it.
+        await addDoc(usersRef, userData);
 
         return {
             message: `Successfully added ${role}: ${name} (${email})`,
@@ -69,6 +105,8 @@ export type UserData = {
   name: string;
   email: string;
   role: 'admin' | 'student' | 'employee';
+  studentNumber?: string;
+  identityNumber?: string;
 };
 
 export async function getUsers(): Promise<UserData[]> {
@@ -82,6 +120,8 @@ export async function getUsers(): Promise<UserData[]> {
                 name: data.name,
                 email: data.email,
                 role: data.role,
+                studentNumber: data.studentNumber,
+                identityNumber: data.identityNumber,
             };
         });
         return usersList as UserData[];

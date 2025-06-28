@@ -71,6 +71,10 @@ function UserForm() {
             <Label htmlFor="student-email">Email Address</Label>
             <Input id="student-email" name="email" type="email" placeholder="student@example.com" required />
         </div>
+         <div className="space-y-2">
+            <Label htmlFor="student-identity-number">Identity Number</Label>
+            <Input id="student-identity-number" name="identityNumber" placeholder="e.g., National ID" required />
+        </div>
         <div className="space-y-2">
             <Label htmlFor="student-password">Password</Label>
             <Input id="student-password" name="password" type="password" placeholder="••••••••" required />
@@ -85,7 +89,7 @@ export default function StudentManagement() {
     <Card>
       <CardHeader>
         <CardTitle>Add New Student</CardTitle>
-        <CardDescription>Fill out the form to add a new student to the system.</CardDescription>
+        <CardDescription>Fill out the form to add a new student to the system. A unique student number will be generated automatically.</CardDescription>
       </CardHeader>
       <CardContent>
         <UserForm />
