@@ -52,12 +52,10 @@ export async function login(prevState: State, formData: FormData): Promise<State
       };
     }
     
-    // For this prototype, either 'admin' or 'employee' can access the admin dashboard.
-    // In a real app, you might have more granular roles and permissions.
-    // For an 'admin' user, you might need to add one manually to your Firestore database.
-    if (user.role !== 'admin' && user.role !== 'employee') {
+    // Only users with the 'admin' role can access the admin dashboard.
+    if (user.role !== 'admin') {
       return {
-        message: 'Access denied. You do not have permission to access the admin panel.',
+        message: 'Access denied. You must be an administrator to log in here.',
       };
     }
 
