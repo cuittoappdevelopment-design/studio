@@ -48,7 +48,7 @@ export default async function ViewUsersPage() {
         email: user.email,
         number: user.studentNumber,
         identityNumber: user.identityNumber,
-        allRoles: user.roles,
+        allRoles: ['student'],
       });
     }
     if (user.roles.includes('employee')) {
@@ -58,7 +58,7 @@ export default async function ViewUsersPage() {
         email: user.email,
         number: user.employeeNumber,
         identityNumber: user.identityNumber,
-        allRoles: user.roles,
+        allRoles: user.roles.filter((role) => role !== 'student'),
       });
     }
   }
