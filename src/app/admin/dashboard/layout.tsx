@@ -14,7 +14,7 @@ import {
   SidebarFooter,
   SidebarSeparator,
 } from '@/components/ui/sidebar';
-import { User, Building, LogOut, Users, ClipboardList } from 'lucide-react';
+import { User, Building, LogOut, Users } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { logout } from './actions';
 
@@ -54,14 +54,6 @@ export default function AdminDashboardLayout({
                 <Link href="/admin/dashboard/employees">
                   <Building />
                   <span>Employees</span>
-                </Link>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-            <SidebarMenuItem>
-              <SidebarMenuButton asChild isActive={pathname.startsWith('/admin/dashboard/roll-call')} tooltip="Roll Call">
-                <Link href="/admin/dashboard/roll-call">
-                  <ClipboardList />
-                  <span>Roll Call</span>
                 </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
