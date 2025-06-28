@@ -45,7 +45,7 @@ export default function Home() {
       </main>
       <footer className="py-6 w-full">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8 text-center text-sm text-muted-foreground">
-          © {new Date().getFullYear()} SkillMapper. All rights reserved.
+          © 2024 SkillMapper. All rights reserved.
         </div>
       </footer>
     </div>
