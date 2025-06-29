@@ -54,6 +54,24 @@ const initialState: DataClearState = {
 export default function SettingsPage() {
   const [state, formAction] = useActionState(clearStudentAndEmployeeData, initialState);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  
+  const isDevelopment = process.env.NODE_ENV === 'development';
+
+  if (!isDevelopment) {
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>Settings Disabled</CardTitle>
+                <CardDescription>
+                    For safety, destructive actions like clearing data are disabled in the production environment.
+                </CardDescription>
+            </CardHeader>
+            <CardContent>
+                <p className="text-sm text-muted-foreground">This feature is only available when running the application in development mode.</p>
+            </CardContent>
+        </Card>
+    );
+  }
 
   return (
     <Card className="border-destructive">
