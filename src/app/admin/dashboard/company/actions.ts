@@ -5,7 +5,7 @@ import { firestore } from '@/lib/firebase';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
 
-export const CompanyDetailsSchema = z.object({
+const CompanyDetailsSchema = z.object({
   name: z.string().min(1, 'Company name is required.'),
   address: z.string().optional(),
   phone: z.string().optional(),
