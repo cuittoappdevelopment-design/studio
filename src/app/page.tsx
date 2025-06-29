@@ -9,9 +9,19 @@ export default function Home() {
       <header className="container mx-auto px-4 sm:px-6 lg:px-8 py-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Target className="h-8 w-8 text-primary" />
-            <span className="text-xl font-bold font-headline">SkillMapper</span>
+            <Link href="/" className="flex items-center gap-2">
+                <Target className="h-8 w-8 text-primary" />
+                <span className="text-xl font-bold font-headline">SkillMapper</span>
+            </Link>
           </div>
+          <nav className="hidden md:flex items-center gap-2">
+            <Button asChild variant="ghost">
+                <Link href="/courses">Courses</Link>
+            </Button>
+            <Button asChild variant="ghost">
+                <Link href="/contact">Contact</Link>
+            </Button>
+          </nav>
           <div className="flex items-center gap-2">
             <Button asChild variant="ghost">
               <Link href="/login">
