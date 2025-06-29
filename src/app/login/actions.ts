@@ -53,10 +53,10 @@ export async function login(prevState: State, formData: FormData): Promise<State
     }
 
     const userRoles = user.roles || (user.role ? [user.role] : []);
-    // Check if the user is a student
-    if (!userRoles.includes('student')) {
+    // Check if the user is a student or a general user
+    if (!userRoles.includes('student') && !userRoles.includes('user')) {
         return {
-            message: 'Access denied. This login is for students only.',
+            message: 'Access denied. This login is for registered users and students only.',
         }
     }
 

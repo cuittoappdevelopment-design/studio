@@ -57,7 +57,7 @@ export default function LoginForm() {
               id="email"
               name="email"
               type="email"
-              placeholder="student@example.com"
+              placeholder="user@example.com"
               required
               aria-describedby="email-error"
             />

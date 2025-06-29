@@ -11,7 +11,7 @@ export default function LoginPage() {
             <Target className="h-8 w-8 text-primary" />
             <span className="text-2xl font-bold font-headline">SkillMapper</span>
           </Link>
-          <h1 className="text-2xl font-bold font-headline">Student Login</h1>
+          <h1 className="text-2xl font-bold font-headline">Login</h1>
           <p className="text-muted-foreground">Welcome back! Sign in to access your dashboard.</p>
         </div>
         <LoginForm />

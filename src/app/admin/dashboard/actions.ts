@@ -175,7 +175,7 @@ export type UserData = {
   id: string;
   name: string;
   email: string;
-  roles: Array<'admin' | 'student' | 'employee'>;
+  roles: Array<'admin' | 'student' | 'employee' | 'user'>;
   studentNumber?: string;
   employeeNumber?: string;
   identityNumber?: string;
@@ -269,7 +269,7 @@ export async function clearStudentAndEmployeeData(prevState: DataClearState, for
             
             if (isAdmin) {
                 // User is an admin. Remove student/employee roles but keep the user.
-                const newRoles = roles.filter(role => role === 'admin');
+                const newRoles = roles.filter(role => role === 'admin' || role === 'user');
                 if (newRoles.length < roles.length) { // Only update if there were changes
                     const updateData: any = { roles: newRoles };
                     if (userData.studentNumber) {

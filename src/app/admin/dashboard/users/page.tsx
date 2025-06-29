@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/table";
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { User, Building } from 'lucide-react';
+import { User, Building, Users } from 'lucide-react';
 
 type DisplayUser = {
     id: string;
@@ -18,17 +18,18 @@ type DisplayUser = {
     email: string;
     number?: string;
     identityNumber?: string;
-    allRoles: Array<'admin' | 'student' | 'employee'>;
+    allRoles: Array<'admin' | 'student' | 'employee' | 'user'>;
     payrollNumber?: string;
 };
 
-function getRoleBadgeVariant(role: 'admin' | 'student' | 'employee') {
+function getRoleBadgeVariant(role: 'admin' | 'student' | 'employee' | 'user') {
     switch (role) {
         case 'admin':
             return 'default';
         case 'employee':
             return 'secondary';
         case 'student':
+        case 'user':
             return 'outline';
         default:
             return 'outline';
@@ -40,9 +41,13 @@ export default async function ViewUsersPage() {
 
   const studentList: DisplayUser[] = [];
   const employeeList: DisplayUser[] = [];
+  const generalUserList: DisplayUser[] = [];
 
   for (const user of users) {
-    if (user.roles.includes('student')) {
+    const isStudent = user.roles.includes('student');
+    const isEmployee = user.roles.includes('employee');
+    
+    if (isStudent) {
       studentList.push({
         id: `${user.id}-student`,
         name: user.name,
@@ -52,16 +57,24 @@ export default async function ViewUsersPage() {
         allRoles: ['student'],
       });
     }
-    if (user.roles.includes('employee')) {
+    if (isEmployee) {
       employeeList.push({
         id: `${user.id}-employee`,
         name: user.name,
         email: user.email,
         number: user.employeeNumber,
         identityNumber: user.identityNumber,
-        allRoles: user.roles.filter((role) => role !== 'student'),
+        allRoles: user.roles.filter((role) => role !== 'student' && role !== 'user') as Array<'admin' | 'employee'>,
         payrollNumber: user.payrollNumber,
       });
+    }
+    if (user.roles.includes('user') && !isStudent && !isEmployee) {
+       generalUserList.push({
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        allRoles: ['user'],
+       });
     }
   }
 
@@ -159,7 +172,7 @@ export default async function ViewUsersPage() {
                       <TableCell>{user.payrollNumber ?? 'N/A'}</TableCell>
                       <TableCell>
                         <div className="flex flex-wrap gap-1">
-                          {user.allRoles.map((role) => (
+                          {user.allRoles.length > 0 ? user.allRoles.map((role) => (
                             <Badge 
                               key={role}
                               variant={getRoleBadgeVariant(role)}
@@ -167,7 +180,7 @@ export default async function ViewUsersPage() {
                             >
                               {role}
                             </Badge>
-                          ))}
+                          )) : ( <Badge variant={getRoleBadgeVariant('employee')} className="capitalize">employee</Badge> )}
                         </div>
                       </TableCell>
                       <TableCell>{user.identityNumber ?? 'N/A'}</TableCell>
@@ -184,6 +197,57 @@ export default async function ViewUsersPage() {
             </Table>
           </CardContent>
         </Card>
+
+        {/* General Users Table */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+                <Users className="h-6 w-6" />
+                General Users
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="p-0">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-[200px]">Name</TableHead>
+                  <TableHead>Email</TableHead>
+                  <TableHead className="w-[180px]">Role</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {generalUserList.length > 0 ? (
+                  generalUserList.map((user) => (
+                    <TableRow key={user.id}>
+                      <TableCell className="font-medium">{user.name}</TableCell>
+                      <TableCell>{user.email}</TableCell>
+                      <TableCell>
+                        <div className="flex flex-wrap gap-1">
+                          {user.allRoles.map((role) => (
+                            <Badge 
+                              key={role}
+                              variant={getRoleBadgeVariant(role)}
+                              className="capitalize"
+                            >
+                              {role}
+                            </Badge>
+                          ))}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                ) : (
+                  <TableRow>
+                    <TableCell colSpan={3} className="h-24 text-center">
+                      No general users found.
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+
       </div>
     </div>
   );

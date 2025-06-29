@@ -53,22 +53,9 @@ export async function signup(prevState: State, formData: FormData): Promise<Stat
         password, // Again, this is insecure. Use a library like bcrypt.
     };
 
-    // All signups are students
-    userRoles.push('student');
-    const year = new Date().getFullYear();
-    const stuPrefix = `Stu${year}`;
-    const studentsQuery = query(collection(firestore, 'users'), where('studentNumber', '>=', `${stuPrefix}0000`), where('studentNumber', '<', `Stu${year + 1}0000`), orderBy('studentNumber', 'desc'), limit(1));
-    const studentsSnapshot = await getDocs(studentsQuery);
-    let newStudentNumber;
-    if (studentsSnapshot.empty) {
-        newStudentNumber = `${stuPrefix}0001`;
-    } else {
-        const lastStudentNumber = studentsSnapshot.docs[0].data().studentNumber;
-        const lastSequence = parseInt(lastStudentNumber.substring(7), 10);
-        newStudentNumber = `${stuPrefix}${(lastSequence + 1).toString().padStart(4, '0')}`;
-    }
-    userData.studentNumber = newStudentNumber;
-
+    // All signups are general users
+    userRoles.push('user');
+    
     // Check if an admin user already exists. If not, make this user an admin and an employee.
     const adminQuery = query(usersRef, where('roles', 'array-contains', 'admin'));
     const adminSnapshot = await getDocs(adminQuery);
@@ -78,6 +65,7 @@ export async function signup(prevState: State, formData: FormData): Promise<Stat
       userRoles.push('employee');
       isNewUserAdmin = true;
 
+      const year = new Date().getFullYear();
       const empPrefix = `Emp${year}`;
       const employeesQuery = query(collection(firestore, 'users'), where('employeeNumber', '>=', `${empPrefix}0000`), where('employeeNumber', '<', `Emp${year + 1}0000`), orderBy('employeeNumber', 'desc'), limit(1));
       const employeesSnapshot = await getDocs(employeesQuery);
