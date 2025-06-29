@@ -1,6 +1,10 @@
 import SettingsPage from '@/components/admin/settings-page';
+import { getAdminUser } from '@/app/admin/dashboard/actions';
 
-export default function AdminSettingsPage() {
+export default async function AdminSettingsPage() {
+  const adminUser = await getAdminUser();
+  const isAdmin = adminUser?.roles.includes('admin') ?? false;
+
   return (
     <div className="p-4 md:p-8">
       <div className="max-w-4xl mx-auto">
@@ -10,7 +14,7 @@ export default function AdminSettingsPage() {
             Manage application-wide settings and data.
           </p>
         </div>
-        <SettingsPage />
+        <SettingsPage isAdmin={isAdmin} />
       </div>
     </div>
   );

@@ -51,11 +51,31 @@ const initialState: DataClearState = {
   error: null,
 };
 
-export default function SettingsPage() {
+type SettingsPageProps = {
+    isAdmin: boolean;
+};
+
+export default function SettingsPage({ isAdmin }: SettingsPageProps) {
   const [state, formAction] = useActionState(clearStudentAndEmployeeData, initialState);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   
   const isDevelopment = process.env.NODE_ENV === 'development';
+
+  if (!isAdmin) {
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>Access Denied</CardTitle>
+                <CardDescription>
+                    You do not have the required permissions to view this page. This feature is for administrators only.
+                </CardDescription>
+            </CardHeader>
+             <CardContent>
+                <p className="text-sm text-muted-foreground">If you believe you should have access, please contact your system administrator.</p>
+            </CardContent>
+        </Card>
+    );
+  }
 
   if (!isDevelopment) {
     return (

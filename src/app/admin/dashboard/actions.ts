@@ -209,6 +209,40 @@ export async function getUsers(): Promise<UserData[]> {
     }
 }
 
+export async function getAdminUser(): Promise<UserData | null> {
+    try {
+        const usersRef = collection(firestore, 'users');
+        const q = query(usersRef, where('roles', 'array-contains', 'admin'), limit(1));
+        const querySnapshot = await getDocs(q);
+
+        if (querySnapshot.empty) {
+            console.warn("No admin user found for settings page.");
+            return null;
+        }
+
+        const userDoc = querySnapshot.docs[0];
+        const data = userDoc.data();
+
+        return {
+            id: userDoc.id,
+            name: data.name,
+            email: data.email,
+            roles: data.roles || [],
+            studentNumber: data.studentNumber,
+            employeeNumber: data.employeeNumber,
+            identityNumber: data.identityNumber,
+            payrollNumber: data.payrollNumber,
+        } as UserData;
+
+    } catch (e) {
+        console.error('Error fetching admin user: ', e);
+        if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
+            console.error("Firestore permission denied. Check your security rules.");
+        }
+        return null;
+    }
+}
+
 
 export async function logout() {
   // In a real app, you'd invalidate the user's session.
