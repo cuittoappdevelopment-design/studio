@@ -43,12 +43,7 @@ export default function SignupForm() {
 
   useEffect(() => {
     if (state.user) {
-      localStorage.setItem('loggedInUserEmail', state.user.email);
-      if (state.user.isAdmin) {
-          router.push('/admin/dashboard');
-      } else {
-          router.push('/dashboard');
-      }
+      router.push('/login');
     }
   }, [state.user, router]);
 
