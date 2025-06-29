@@ -18,6 +18,14 @@ export default function AdminLoginPage() {
           <p className="text-muted-foreground">Sign in to access the admin panel.</p>
         </div>
         <AdminLoginForm />
+         <div className="mt-4 text-center text-sm text-muted-foreground">
+            <Link
+                href="/forgot-password"
+                className="underline-offset-4 hover:underline hover:text-primary"
+            >
+                Forgot password?
+            </Link>
+        </div>
       </div>
     </div>
   );

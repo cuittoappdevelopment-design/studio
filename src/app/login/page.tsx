@@ -15,6 +15,14 @@ export default function LoginPage() {
           <p className="text-muted-foreground">Welcome back! Sign in to access your dashboard.</p>
         </div>
         <LoginForm />
+        <div className="mt-4 text-center text-sm text-muted-foreground">
+            <Link
+                href="/forgot-password"
+                className="underline-offset-4 hover:underline hover:text-primary"
+            >
+                Forgot password?
+            </Link>
+        </div>
         <p className="mt-4 text-center text-sm text-muted-foreground">
           Don&apos;t have an account?{' '}
           <Link href="/signup" className="font-medium text-primary hover:underline">
