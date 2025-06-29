@@ -42,8 +42,8 @@ export default function DashboardLayout({
               </SidebarMenuButton>
             </SidebarMenuItem>
             <SidebarMenuItem>
-              <SidebarMenuButton asChild isActive={pathname.startsWith('/profile')} tooltip="My Profile">
-                 <Link href="#">
+              <SidebarMenuButton asChild isActive={pathname === '/dashboard/profile'} tooltip="My Profile">
+                 <Link href="/dashboard/profile">
                     <User />
                     <span>My Profile</span>
                  </Link>
