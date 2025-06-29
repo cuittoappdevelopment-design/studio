@@ -178,6 +178,7 @@ export type UserData = {
   roles: Array<'admin' | 'student' | 'employee' | 'user'>;
   studentNumber?: string;
   employeeNumber?: string;
+  userNumber?: string;
   identityNumber?: string;
   payrollNumber?: string;
 };
@@ -195,6 +196,7 @@ export async function getUsers(): Promise<UserData[]> {
                 roles: data.roles || (data.role ? [data.role] : []), // Backward compatibility
                 studentNumber: data.studentNumber,
                 employeeNumber: data.employeeNumber,
+                userNumber: data.userNumber,
                 identityNumber: data.identityNumber,
                 payrollNumber: data.payrollNumber,
             };
@@ -230,6 +232,7 @@ export async function getAdminUser(): Promise<UserData | null> {
             roles: data.roles || [],
             studentNumber: data.studentNumber,
             employeeNumber: data.employeeNumber,
+            userNumber: data.userNumber,
             identityNumber: data.identityNumber,
             payrollNumber: data.payrollNumber,
         } as UserData;

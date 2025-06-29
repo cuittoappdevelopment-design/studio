@@ -18,6 +18,7 @@ function getRoleBadgeVariant(role: string) {
         case 'employee':
             return 'secondary';
         case 'student':
+        case 'user':
             return 'outline';
         default:
             return 'outline';
@@ -28,6 +29,7 @@ export default function ProfileDisplay({ user }: ProfileDisplayProps) {
 
     const isStudent = user.roles.includes('student');
     const isEmployee = user.roles.includes('employee');
+    const isUserOnly = user.roles.includes('user') && !isStudent && !isEmployee;
 
     return (
         <Card className="max-w-2xl mx-auto">
@@ -53,6 +55,19 @@ export default function ProfileDisplay({ user }: ProfileDisplayProps) {
                 </div>
             </CardHeader>
             <CardContent className="space-y-6 pt-2">
+                
+                {isUserOnly && (
+                    <div>
+                        <Separator className="my-4" />
+                        <h3 className="text-lg font-semibold mb-3">User Information</h3>
+                        <div className="grid gap-4 sm:grid-cols-2">
+                            <div className="space-y-1">
+                                <Label className="text-muted-foreground">System Number</Label>
+                                <p className="font-medium text-lg">{user.userNumber || 'N/A'}</p>
+                            </div>
+                        </div>
+                    </div>
+                )}
                 
                 {isStudent && (
                     <div>

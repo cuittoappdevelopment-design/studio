@@ -17,6 +17,7 @@ type DisplayUser = {
     name: string;
     email: string;
     number?: string;
+    userNumber?: string;
     identityNumber?: string;
     allRoles: Array<'admin' | 'student' | 'employee' | 'user'>;
     payrollNumber?: string;
@@ -74,6 +75,7 @@ export default async function ViewUsersPage() {
         name: user.name,
         email: user.email,
         allRoles: ['user'],
+        userNumber: user.userNumber,
        });
     }
   }
@@ -212,6 +214,7 @@ export default async function ViewUsersPage() {
                 <TableRow>
                   <TableHead className="w-[200px]">Name</TableHead>
                   <TableHead>Email</TableHead>
+                  <TableHead className="w-[180px]">User Number</TableHead>
                   <TableHead className="w-[180px]">Role</TableHead>
                 </TableRow>
               </TableHeader>
@@ -221,6 +224,7 @@ export default async function ViewUsersPage() {
                     <TableRow key={user.id}>
                       <TableCell className="font-medium">{user.name}</TableCell>
                       <TableCell>{user.email}</TableCell>
+                      <TableCell>{user.userNumber ?? 'N/A'}</TableCell>
                       <TableCell>
                         <div className="flex flex-wrap gap-1">
                           {user.allRoles.map((role) => (
@@ -238,7 +242,7 @@ export default async function ViewUsersPage() {
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={3} className="h-24 text-center">
+                    <TableCell colSpan={4} className="h-24 text-center">
                       No general users found.
                     </TableCell>
                   </TableRow>

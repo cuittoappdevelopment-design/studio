@@ -29,6 +29,7 @@ export async function getUserProfileByEmail(email: string): Promise<UserData | n
             roles: data.roles || [],
             studentNumber: data.studentNumber,
             employeeNumber: data.employeeNumber,
+            userNumber: data.userNumber,
             identityNumber: data.identityNumber,
             payrollNumber: data.payrollNumber,
         } as UserData;

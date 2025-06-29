@@ -78,6 +78,21 @@ export async function signup(prevState: State, formData: FormData): Promise<Stat
           newEmployeeNumber = `${empPrefix}${(lastSequence + 1).toString().padStart(4, '0')}`;
       }
       userData.employeeNumber = newEmployeeNumber;
+    } else {
+        // This is a regular user signup. Generate a user number.
+        const year = new Date().getFullYear();
+        const prefix = `Usr${year}`;
+        const usersQuery = query(collection(firestore, 'users'), where('userNumber', '>=', `${prefix}0000`), where('userNumber', '<', `Usr${year + 1}0000`), orderBy('userNumber', 'desc'), limit(1));
+        const usersSnapshot = await getDocs(usersQuery);
+        let newUserNumber;
+        if (usersSnapshot.empty) {
+            newUserNumber = `${prefix}0001`;
+        } else {
+            const lastUserNumber = usersSnapshot.docs[0].data().userNumber;
+            const lastSequence = parseInt(lastUserNumber.substring(7), 10);
+            newUserNumber = `${prefix}${(lastSequence + 1).toString().padStart(4, '0')}`;
+        }
+        userData.userNumber = newUserNumber;
     }
 
     userData.roles = userRoles;
