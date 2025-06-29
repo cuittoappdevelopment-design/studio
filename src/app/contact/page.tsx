@@ -5,8 +5,11 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { getCompanyDetails } from '@/app/admin/dashboard/company/actions';
 
-export default function ContactPage() {
+export default async function ContactPage() {
+  const companyDetails = await getCompanyDetails();
+
   return (
     <div className="flex flex-col min-h-screen">
       <header className="container mx-auto px-4 sm:px-6 lg:px-8 py-4">
@@ -89,21 +92,21 @@ export default function ContactPage() {
                             <MapPin className="h-6 w-6 text-primary mt-1 flex-shrink-0" />
                             <div>
                                 <h3 className="font-semibold">Address</h3>
-                                <p className="text-muted-foreground">123 SkillMapper Way, Tech City, 12345</p>
+                                <p className="text-muted-foreground">{companyDetails?.address || '123 SkillMapper Way, Tech City, 12345'}</p>
                             </div>
                         </div>
                          <div className="flex items-start gap-4">
                             <Phone className="h-6 w-6 text-primary mt-1 flex-shrink-0" />
                             <div>
                                 <h3 className="font-semibold">Phone</h3>
-                                <p className="text-muted-foreground">(123) 456-7890</p>
+                                <p className="text-muted-foreground">{companyDetails?.phone || '(123) 456-7890'}</p>
                             </div>
                         </div>
                          <div className="flex items-start gap-4">
                             <Mail className="h-6 w-6 text-primary mt-1 flex-shrink-0" />
                             <div>
                                 <h3 className="font-semibold">Email</h3>
-                                <p className="text-muted-foreground">contact@skillmapper.com</p>
+                                <p className="text-muted-foreground">{companyDetails?.email || 'contact@skillmapper.com'}</p>
                             </div>
                         </div>
                     </CardContent>
