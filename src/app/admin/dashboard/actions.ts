@@ -3,7 +3,7 @@
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
-import { collection, query, where, getDocs, addDoc, updateDoc, orderBy, limit } from 'firebase/firestore';
+import { collection, query, where, getDocs, addDoc, updateDoc, orderBy, limit, writeBatch, deleteField } from 'firebase/firestore';
 
 const userSchema = z.object({
     name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
@@ -213,4 +213,55 @@ export async function getUsers(): Promise<UserData[]> {
 export async function logout() {
   // In a real app, you'd invalidate the user's session.
   redirect('/');
+}
+
+export type DataClearState = {
+  message?: string | null;
+  error?: string | null;
+};
+
+export async function clearStudentAndEmployeeData(prevState: DataClearState, formData: FormData): Promise<DataClearState> {
+    try {
+        const usersRef = collection(firestore, 'users');
+        const querySnapshot = await getDocs(usersRef);
+
+        const batch = writeBatch(firestore);
+
+        for (const doc of querySnapshot.docs) {
+            const userData = doc.data();
+            const roles: string[] = userData.roles || [];
+
+            const isAdmin = roles.includes('admin');
+            
+            if (isAdmin) {
+                // User is an admin. Remove student/employee roles but keep the user.
+                const newRoles = roles.filter(role => role === 'admin');
+                if (newRoles.length < roles.length) { // Only update if there were changes
+                    const updateData: any = { roles: newRoles };
+                    if (userData.studentNumber) {
+                        updateData.studentNumber = deleteField();
+                    }
+                    if (userData.employeeNumber) {
+                        updateData.employeeNumber = deleteField();
+                    }
+                    batch.update(doc.ref, updateData);
+                }
+            } else {
+                // User is not an admin. Delete them if they are a student or employee.
+                if (roles.includes('student') || roles.includes('employee')) {
+                    batch.delete(doc.ref);
+                }
+            }
+        }
+
+        await batch.commit();
+        
+        return { message: 'Student and employee data cleared. Admin users were preserved.' };
+    } catch (e) {
+        console.error('Error clearing data: ', e);
+        if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
+            return { error: 'Database permission denied. Please check your Firestore security rules.' };
+        }
+        return { error: 'An unexpected error occurred while clearing data.' };
+    }
 }
