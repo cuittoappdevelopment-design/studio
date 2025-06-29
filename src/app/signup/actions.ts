@@ -1,6 +1,5 @@
 'use server';
 
-import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
 import { collection, query, where, getDocs, addDoc, orderBy, limit } from 'firebase/firestore';
@@ -18,6 +17,7 @@ export type State = {
     password?: string[];
   };
   message?: string | null;
+  user?: { email: string; name: string; isAdmin: boolean } | null;
 };
 
 export async function signup(prevState: State, formData: FormData): Promise<State> {
@@ -100,6 +100,8 @@ export async function signup(prevState: State, formData: FormData): Promise<Stat
     // In a real app, you MUST hash the password before storing it.
     await addDoc(usersRef, userData);
 
+    return { user: { email, name, isAdmin: isNewUserAdmin } };
+
   } catch (error) {
     console.error('Error during signup:', error);
     if (error instanceof Error && (error.message.includes('permission-denied') || error.message.includes('insufficient permissions'))) {
@@ -108,11 +110,5 @@ export async function signup(prevState: State, formData: FormData): Promise<Stat
     return {
       message: 'An unexpected error occurred. Please try again.'
     }
-  }
-  
-  if (isNewUserAdmin) {
-    redirect('/admin/dashboard');
-  } else {
-    redirect('/dashboard');
   }
 }

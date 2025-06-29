@@ -1,7 +1,8 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, useEffect } from 'react';
 import { useFormStatus } from 'react-dom';
+import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -33,10 +34,24 @@ function SubmitButton() {
 const initialState: State = {
   message: null,
   errors: {},
+  user: null,
 };
 
 export default function SignupForm() {
   const [state, formAction] = useActionState(signup, initialState);
+  const router = useRouter();
+
+  useEffect(() => {
+    if (state.user) {
+      localStorage.setItem('loggedInUserEmail', state.user.email);
+      if (state.user.isAdmin) {
+          router.push('/admin/dashboard');
+      } else {
+          router.push('/dashboard');
+      }
+    }
+  }, [state.user, router]);
+
 
   return (
     <Card>
