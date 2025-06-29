@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   SidebarProvider,
   Sidebar,
@@ -16,7 +16,6 @@ import {
 } from '@/components/ui/sidebar';
 import { BotMessageSquare, User, Settings, LogOut } from 'lucide-react';
 import { Logo } from '@/components/logo';
-import { logout } from './actions';
 
 export default function DashboardLayout({
   children,
@@ -24,6 +23,12 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
+
+  const handleLogout = () => {
+    localStorage.removeItem('loggedInUserEmail');
+    router.push('/');
+  };
 
   return (
     <SidebarProvider>
@@ -61,16 +66,14 @@ export default function DashboardLayout({
         </SidebarContent>
         <SidebarSeparator />
         <SidebarFooter>
-            <form action={logout}>
-                <SidebarMenu>
-                    <SidebarMenuItem>
-                        <SidebarMenuButton type="submit" tooltip="Sign Out">
-                            <LogOut />
-                            <span>Sign Out</span>
-                        </SidebarMenuButton>
-                    </SidebarMenuItem>
-                </SidebarMenu>
-            </form>
+            <SidebarMenu>
+                <SidebarMenuItem>
+                    <SidebarMenuButton onClick={handleLogout} tooltip="Sign Out">
+                        <LogOut />
+                        <span>Sign Out</span>
+                    </SidebarMenuButton>
+                </SidebarMenuItem>
+            </SidebarMenu>
         </SidebarFooter>
       </Sidebar>
       <SidebarInset>{children}</SidebarInset>

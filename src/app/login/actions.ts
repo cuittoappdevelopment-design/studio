@@ -1,6 +1,5 @@
 'use server';
 
-import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
 import { collection, query, where, getDocs } from 'firebase/firestore';
@@ -16,6 +15,7 @@ export type State = {
     password?: string[];
   };
   message?: string | null;
+  user?: { email: string; name: string; } | null;
 };
 
 export async function login(prevState: State, formData: FormData): Promise<State> {
@@ -60,6 +60,9 @@ export async function login(prevState: State, formData: FormData): Promise<State
         }
     }
 
+    // On success, return the user object to the client
+    return { user: { email: user.email, name: user.name }};
+
   } catch (error) {
     console.error("Error during login: ", error);
     if (error instanceof Error && (error.message.includes('permission-denied') || error.message.includes('insufficient permissions'))) {
@@ -69,6 +72,4 @@ export async function login(prevState: State, formData: FormData): Promise<State
       message: 'An unexpected error occurred. Please try again.'
     }
   }
-
-  redirect('/dashboard');
 }
