@@ -1,23 +1,33 @@
 'use server';
 
 import { firestore } from '@/lib/firebase';
-import { collection, query, where, getDocs, limit } from 'firebase/firestore';
+import { collection, query, getDocs, limit } from 'firebase/firestore';
 import type { UserData } from '@/app/admin/dashboard/actions';
 
 // This is a placeholder for a real authentication system.
-// It fetches the first student found in the database to represent the logged-in user.
+// In a real app, you would get the logged-in user's ID from their session.
+// Here, we're fetching the first non-admin user to represent the "logged-in" user for the profile page.
 export async function getUserProfile(): Promise<UserData | null> {
     try {
         const usersRef = collection(firestore, 'users');
-        const q = query(usersRef, where('roles', 'array-contains', 'student'), limit(1));
+        
+        // Since we can't query for "role is not admin", we fetch a few users
+        // and find the first one who isn't an admin. This is more likely to
+        // show a representative user profile than the admin's.
+        const q = query(usersRef, limit(10));
         const querySnapshot = await getDocs(q);
 
-        if (querySnapshot.empty) {
-            console.warn("No student user found for profile page.");
+        const userDoc = querySnapshot.docs.find(doc => {
+            const data = doc.data();
+            const roles = data.roles || [];
+            return !roles.includes('admin');
+        });
+
+        if (!userDoc) {
+            console.warn("No non-admin user found for profile page. If you are an admin, please create a separate user account to see a representative profile.");
             return null;
         }
-
-        const userDoc = querySnapshot.docs[0];
+        
         const data = userDoc.data();
 
         return {
