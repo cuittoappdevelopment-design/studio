@@ -77,9 +77,16 @@ export default function CompanyDetailsForm({ details }: CompanyDetailsFormProps)
                 </div>
             </div>
              <div className="space-y-2">
-                <Label htmlFor="logoUrl">Company Logo URL</Label>
-                <Input id="logoUrl" name="logoUrl" type="url" defaultValue={details?.logoUrl ?? ''} placeholder="https://example.com/logo.png" />
-                 <p className="text-sm text-muted-foreground">Enter a URL for your company logo. This will replace the default icon.</p>
+                <Label htmlFor="logo">Company Logo</Label>
+                <Input id="logo" name="logo" type="file" accept="image/*" />
+                 <p className="text-sm text-muted-foreground">Upload a new logo file (e.g., PNG, JPG, SVG). Leave blank to keep the current logo. Max 2MB.</p>
+                {details?.logoUrl && (
+                    <div className="mt-4">
+                        <p className="text-sm font-medium">Current Logo:</p>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={details.logoUrl} alt="Current company logo" className="mt-2 h-16 w-16 object-contain border p-1 rounded-md bg-white" />
+                    </div>
+                )}
             </div>
              <div className="space-y-2">
                 <Label htmlFor="address">Address</Label>

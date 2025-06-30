@@ -8,7 +8,7 @@ import { revalidatePath } from 'next/cache';
 const CompanyDetailsSchema = z.object({
   name: z.string().min(1, 'Company name is required.'),
   appName: z.string().optional(),
-  logoUrl: z.string().url('Invalid URL.').optional(),
+  logoUrl: z.string().optional(),
   address: z.string().optional(),
   phone: z.string().optional(),
   phone2: z.string().optional(),
@@ -28,11 +28,43 @@ export async function saveCompanyDetails(
   prevState: CompanyDetailsState,
   formData: FormData
 ): Promise<CompanyDetailsState> {
-  const validatedFields = CompanyDetailsSchema.safeParse(
-    Object.fromEntries(formData.entries())
-  );
+  const rawData = Object.fromEntries(formData.entries());
+
+  const dataToSave: { [key: string]: any } = {
+    name: rawData.name,
+    appName: rawData.appName,
+    address: rawData.address,
+    phone: rawData.phone,
+    phone2: rawData.phone2,
+    whatsapp: rawData.whatsapp,
+    email: rawData.email,
+    website: rawData.website,
+  };
+  
+  const logoFile = rawData.logo as File | undefined;
+
+  if (logoFile && logoFile.size > 0) {
+    if (!logoFile.type.startsWith('image/')) {
+        return { error: 'Invalid file type. Please upload an image.' };
+    }
+    if (logoFile.size > 2 * 1024 * 1024) { // 2MB limit
+        return { error: 'File is too large. Please upload an image under 2MB.'};
+    }
+
+    try {
+        const buffer = await logoFile.arrayBuffer();
+        const base64 = Buffer.from(buffer).toString('base64');
+        dataToSave.logoUrl = `data:${logoFile.type};base64,${base64}`;
+    } catch(e) {
+        console.error('Error processing file upload:', e);
+        return { error: 'An unexpected error occurred while processing the file.' };
+    }
+  }
+
+  const validatedFields = CompanyDetailsSchema.safeParse(dataToSave);
 
   if (!validatedFields.success) {
+    console.error(validatedFields.error.flatten().fieldErrors);
     return { error: 'Invalid data provided. Please check the form.' };
   }
 
@@ -41,6 +73,7 @@ export async function saveCompanyDetails(
     await setDoc(companyDetailsRef, validatedFields.data, { merge: true });
     
     revalidatePath('/', 'layout');
+    revalidatePath('/admin/dashboard/company');
 
     return { message: 'Company details saved successfully.' };
   } catch (e) {
