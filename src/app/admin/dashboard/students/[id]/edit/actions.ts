@@ -29,22 +29,17 @@ export async function getStudentById(id: string): Promise<UserData | null> {
         const docSnap = await getDoc(userRef);
 
         if (!docSnap.exists()) {
-            console.warn(`No student found with id: ${id}`);
+            console.warn(`No user found with id: ${id}`);
             return null;
         }
 
         const data = docSnap.data();
-
-        if (!data.roles || !data.roles.includes('student')) {
-            console.warn(`User with id ${id} is not a student.`);
-            return null;
-        }
         
         return {
             id: docSnap.id,
             name: data.name,
             email: data.email,
-            roles: data.roles,
+            roles: data.roles || [],
             studentNumber: data.studentNumber,
             employeeNumber: data.employeeNumber,
             userNumber: data.userNumber,
