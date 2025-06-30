@@ -7,6 +7,8 @@ import { revalidatePath } from 'next/cache';
 
 const CompanyDetailsSchema = z.object({
   name: z.string().min(1, 'Company name is required.'),
+  appName: z.string().optional(),
+  logoUrl: z.string().url('Invalid URL.').optional(),
   address: z.string().optional(),
   phone: z.string().optional(),
   phone2: z.string().optional(),
@@ -38,8 +40,7 @@ export async function saveCompanyDetails(
     const companyDetailsRef = doc(firestore, 'settings', 'companyDetails');
     await setDoc(companyDetailsRef, validatedFields.data, { merge: true });
     
-    revalidatePath('/admin/dashboard/company');
-    revalidatePath('/contact'); // Revalidate contact page to show new details
+    revalidatePath('/', 'layout');
 
     return { message: 'Company details saved successfully.' };
   } catch (e) {

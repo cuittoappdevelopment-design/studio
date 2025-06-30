@@ -66,9 +66,20 @@ export default function CompanyDetailsForm({ details }: CompanyDetailsFormProps)
                 <AlertDescription>{state.message}</AlertDescription>
                 </Alert>
             )}
-            <div className="space-y-2">
-                <Label htmlFor="name">Company Name</Label>
-                <Input id="name" name="name" defaultValue={details?.name ?? ''} required />
+             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="space-y-2">
+                    <Label htmlFor="name">Company Name</Label>
+                    <Input id="name" name="name" defaultValue={details?.name ?? ''} required />
+                </div>
+                <div className="space-y-2">
+                    <Label htmlFor="appName">App Name</Label>
+                    <Input id="appName" name="appName" defaultValue={details?.appName ?? ''} placeholder="Used across the app" />
+                </div>
+            </div>
+             <div className="space-y-2">
+                <Label htmlFor="logoUrl">Company Logo URL</Label>
+                <Input id="logoUrl" name="logoUrl" type="url" defaultValue={details?.logoUrl ?? ''} placeholder="https://example.com/logo.png" />
+                 <p className="text-sm text-muted-foreground">Enter a URL for your company logo. This will replace the default icon.</p>
             </div>
              <div className="space-y-2">
                 <Label htmlFor="address">Address</Label>

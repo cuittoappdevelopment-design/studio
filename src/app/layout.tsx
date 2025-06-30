@@ -1,12 +1,17 @@
-import type {Metadata} from 'next';
+import type { Metadata } from 'next';
 import './globals.css';
 import { cn } from '@/lib/utils';
 import { Toaster } from '@/components/ui/toaster';
+import { getCompanyDetails } from '@/app/admin/dashboard/company/actions';
 
-export const metadata: Metadata = {
-  title: 'CuittoTraining',
-  description: 'AI-powered skill gap analysis and personalized learning paths.',
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const companyDetails = await getCompanyDetails();
+  const appName = companyDetails?.appName || 'CuittoTraining';
+  return {
+    title: appName,
+    description: 'AI-powered skill gap analysis and personalized learning paths.',
+  };
+}
 
 export default function RootLayout({
   children,

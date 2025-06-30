@@ -1,0 +1,109 @@
+"use client";
+
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import { useState, useEffect } from 'react';
+import {
+  SidebarProvider,
+  Sidebar,
+  SidebarHeader,
+  SidebarContent,
+  SidebarMenu,
+  SidebarMenuItem,
+  SidebarMenuButton,
+  SidebarInset,
+  SidebarFooter,
+  SidebarSeparator,
+} from '@/components/ui/sidebar';
+import { User, Building, LogOut, Users, Settings, Briefcase, ClipboardCheck, BookCopy, Presentation, Landmark } from 'lucide-react';
+import { Logo } from '@/components/logo';
+import { logout } from './actions';
+import { Skeleton } from '@/components/ui/skeleton';
+import type { CompanyDetails } from './company/actions';
+
+export default function AdminDashboardClientLayout({
+  children,
+  companyDetails
+}: {
+  children: React.ReactNode;
+  companyDetails: CompanyDetails | null;
+}) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const [role, setRole] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const userRole = localStorage.getItem('loggedInUserRole');
+    setRole(userRole);
+    setLoading(false);
+    // If no role, they shouldn't be here.
+    if (!userRole) {
+      router.push('/admin/login');
+    }
+  }, [router]);
+
+  const handleLogout = async () => {
+    localStorage.removeItem('loggedInUserEmail');
+    localStorage.removeItem('loggedInUserRole');
+    await logout();
+  };
+
+  const menuItems = [
+    { href: '/admin/dashboard/users', icon: <Users />, label: 'All Users', roles: ['admin', 'supervisor', 'admin_clerk'] },
+    { href: '/admin/dashboard/students', icon: <User />, label: 'Students', roles: ['admin', 'supervisor', 'admin_clerk'] },
+    { href: '/admin/dashboard/employees', icon: <Building />, label: 'Employees', roles: ['admin'] },
+    { href: '/admin/dashboard/courses', icon: <BookCopy />, label: 'Course Management', roles: ['admin', 'supervisor'] },
+    { href: '/admin/dashboard/classes', icon: <Presentation />, label: 'Class Management', roles: ['admin', 'supervisor'] },
+    { href: '/admin/dashboard/roll-call', icon: <ClipboardCheck />, label: 'Roll Call', roles: ['admin', 'supervisor', 'admin_clerk'] },
+    { href: '/admin/dashboard/finance', icon: <Landmark />, label: 'Finance Management', roles: ['admin'] },
+    { href: '/admin/dashboard/company', icon: <Briefcase />, label: 'Company', roles: ['admin'] },
+    { href: '/admin/dashboard/settings', icon: <Settings />, label: 'Settings', roles: ['admin'] },
+  ];
+
+  const visibleMenuItems = menuItems.filter(item => role && item.roles.includes(role));
+
+  return (
+    <SidebarProvider>
+      <Sidebar>
+        <SidebarHeader>
+          <Logo appName={companyDetails?.appName} logoUrl={companyDetails?.logoUrl} />
+        </SidebarHeader>
+        <SidebarContent>
+          <SidebarMenu>
+            {loading ? (
+              <>
+                <SidebarMenuItem><Skeleton className="h-8 w-full" /></SidebarMenuItem>
+                <SidebarMenuItem><Skeleton className="h-8 w-full" /></SidebarMenuItem>
+                <SidebarMenuItem><Skeleton className="h-8 w-full" /></SidebarMenuItem>
+              </>
+            ) : (
+              visibleMenuItems.map(item => (
+                <SidebarMenuItem key={item.href}>
+                  <SidebarMenuButton asChild isActive={pathname.startsWith(item.href)} tooltip={item.label}>
+                    <Link href={item.href}>
+                      {item.icon}
+                      <span>{item.label}</span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))
+            )}
+          </SidebarMenu>
+        </SidebarContent>
+        <SidebarSeparator />
+        <SidebarFooter>
+            <SidebarMenu>
+                <SidebarMenuItem>
+                    <SidebarMenuButton onClick={handleLogout} tooltip="Sign Out">
+                        <LogOut />
+                        <span>Sign Out</span>
+                    </SidebarMenuButton>
+                </SidebarMenuItem>
+            </SidebarMenu>
+        </SidebarFooter>
+      </Sidebar>
+      <SidebarInset>{children}</SidebarInset>
+    </SidebarProvider>
+  );
+}

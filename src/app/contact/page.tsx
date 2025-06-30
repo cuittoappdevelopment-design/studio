@@ -9,6 +9,7 @@ import { getCompanyDetails } from '@/app/admin/dashboard/company/actions';
 
 export default async function ContactPage() {
   const companyDetails = await getCompanyDetails();
+  const appName = companyDetails?.appName || 'CuittoTraining';
 
   return (
     <div className="flex flex-col min-h-screen">
@@ -17,7 +18,7 @@ export default async function ContactPage() {
           <div className="flex items-center gap-2">
             <Link href="/" className="flex items-center gap-2">
                 <Target className="h-8 w-8 text-primary" />
-                <span className="text-xl font-bold font-headline">CuittoTraining</span>
+                <span className="text-xl font-bold font-headline">{appName}</span>
             </Link>
           </div>
           <nav className="hidden md:flex items-center gap-2">
@@ -129,7 +130,7 @@ export default async function ContactPage() {
       </main>
       <footer className="py-6 w-full">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8 text-center text-sm text-muted-foreground">
-          <p>© 2024 CuittoTraining. All rights reserved.</p>
+          <p>© 2024 {appName}. All rights reserved.</p>
           <p className="mt-2">
             <Link href="/admin/login" className="hover:underline">Admin Login</Link>
           </p>

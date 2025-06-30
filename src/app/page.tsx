@@ -2,8 +2,12 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { ArrowRight, Target } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { getCompanyDetails } from '@/app/admin/dashboard/company/actions';
 
-export default function Home() {
+export default async function Home() {
+  const companyDetails = await getCompanyDetails();
+  const appName = companyDetails?.appName || 'CuittoTraining';
+
   return (
     <div className="flex flex-col min-h-screen">
       <header className="container mx-auto px-4 sm:px-6 lg:px-8 py-4">
@@ -11,7 +15,7 @@ export default function Home() {
           <div className="flex items-center gap-2">
             <Link href="/" className="flex items-center gap-2">
                 <Target className="h-8 w-8 text-primary" />
-                <span className="text-xl font-bold font-headline">CuittoTraining</span>
+                <span className="text-xl font-bold font-headline">{appName}</span>
             </Link>
           </div>
           <nav className="hidden md:flex items-center gap-2">
@@ -46,7 +50,7 @@ export default function Home() {
                   Chart Your Career Path
                 </h1>
                 <p className="mx-auto max-w-[700px] text-foreground/80 md:text-xl mt-4">
-                  CuittoTraining uses AI to analyze your skills, identify gaps for your dream job, and generate a personalized learning path to get you there.
+                  {appName} uses AI to analyze your skills, identify gaps for your dream job, and generate a personalized learning path to get you there.
                 </p>
               </div>
               <div className="space-x-4">
@@ -62,7 +66,7 @@ export default function Home() {
       </main>
       <footer className="py-6 w-full">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8 text-center text-sm text-muted-foreground">
-          <p>© 2024 CuittoTraining. All rights reserved.</p>
+          <p>© 2024 {appName}. All rights reserved.</p>
           <p className="mt-2">
             <Link href="/admin/login" className="hover:underline">Admin Login</Link>
           </p>
