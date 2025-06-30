@@ -17,7 +17,7 @@ export default async function ContactPage() {
           <div className="flex items-center gap-2">
             <Link href="/" className="flex items-center gap-2">
                 <Target className="h-8 w-8 text-primary" />
-                <span className="text-xl font-bold font-headline">SkillMapper</span>
+                <span className="text-xl font-bold font-headline">CuittoTraining</span>
             </Link>
           </div>
           <nav className="hidden md:flex items-center gap-2">
@@ -92,7 +92,7 @@ export default async function ContactPage() {
                             <MapPin className="h-6 w-6 text-primary mt-1 flex-shrink-0" />
                             <div>
                                 <h3 className="font-semibold">Address</h3>
-                                <p className="text-muted-foreground">{companyDetails?.address || '123 SkillMapper Way, Tech City, 12345'}</p>
+                                <p className="text-muted-foreground">{companyDetails?.address || '123 CuittoTraining Way, Tech City, 12345'}</p>
                             </div>
                         </div>
                          <div className="flex items-start gap-4">
@@ -106,7 +106,7 @@ export default async function ContactPage() {
                             <Mail className="h-6 w-6 text-primary mt-1 flex-shrink-0" />
                             <div>
                                 <h3 className="font-semibold">Email</h3>
-                                <p className="text-muted-foreground">{companyDetails?.email || 'contact@skillmapper.com'}</p>
+                                <p className="text-muted-foreground">{companyDetails?.email || 'contact@cuittotraining.com'}</p>
                             </div>
                         </div>
                     </CardContent>
@@ -117,7 +117,7 @@ export default async function ContactPage() {
       </main>
       <footer className="py-6 w-full">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8 text-center text-sm text-muted-foreground">
-          <p>© 2024 SkillMapper. All rights reserved.</p>
+          <p>© 2024 CuittoTraining. All rights reserved.</p>
           <p className="mt-2">
             <Link href="/admin/login" className="hover:underline">Admin Login</Link>
           </p>

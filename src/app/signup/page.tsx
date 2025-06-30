@@ -9,7 +9,7 @@ export default function SignupPage() {
         <div className="mb-6 flex flex-col items-center text-center">
           <Link href="/" className="flex items-center gap-2 mb-4">
             <Target className="h-8 w-8 text-primary" />
-            <span className="text-2xl font-bold font-headline">SkillMapper</span>
+            <span className="text-2xl font-bold font-headline">CuittoTraining</span>
           </Link>
           <h1 className="text-2xl font-bold font-headline">Create an Account</h1>
           <p className="text-muted-foreground">Join to start mapping your career path.</p>

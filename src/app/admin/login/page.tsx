@@ -9,7 +9,7 @@ export default function AdminLoginPage() {
         <div className="mb-6 flex flex-col items-center text-center">
           <Link href="/" className="flex items-center gap-2 mb-4">
             <Target className="h-8 w-8 text-primary" />
-            <span className="text-2xl font-bold font-headline">SkillMapper</span>
+            <span className="text-2xl font-bold font-headline">CuittoTraining</span>
           </Link>
           <div className="flex items-center gap-2">
             <Shield className="h-6 w-6 text-primary" />
