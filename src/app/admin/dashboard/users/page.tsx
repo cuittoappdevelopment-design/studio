@@ -10,10 +10,13 @@ import {
 } from "@/components/ui/table";
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { User, Building, Users } from 'lucide-react';
+import { User, Building, Users, Pencil } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import Link from 'next/link';
 
 type DisplayUser = {
-    id: string;
+    id: string; // react key
+    docId: string; // firestore document id
     name: string;
     email: string;
     number?: string;
@@ -51,6 +54,7 @@ export default async function ViewUsersPage() {
     if (isStudent) {
       studentList.push({
         id: `${user.id}-student`,
+        docId: user.id,
         name: user.name,
         email: user.email,
         number: user.studentNumber,
@@ -61,6 +65,7 @@ export default async function ViewUsersPage() {
     if (isEmployee) {
       employeeList.push({
         id: `${user.id}-employee`,
+        docId: user.id,
         name: user.name,
         email: user.email,
         number: user.employeeNumber,
@@ -72,6 +77,7 @@ export default async function ViewUsersPage() {
     if (user.roles.includes('user') && !isStudent && !isEmployee) {
        generalUserList.push({
         id: user.id,
+        docId: user.id,
         name: user.name,
         email: user.email,
         allRoles: ['user'],
@@ -105,8 +111,8 @@ export default async function ViewUsersPage() {
                   <TableHead className="w-[200px]">Name</TableHead>
                   <TableHead>Email</TableHead>
                   <TableHead className="w-[180px]">Student Number</TableHead>
-                  <TableHead className="w-[180px]">All Roles</TableHead>
                   <TableHead className="w-[150px]">Identity Number</TableHead>
+                  <TableHead className="w-[120px]">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -116,20 +122,15 @@ export default async function ViewUsersPage() {
                       <TableCell className="font-medium">{user.name}</TableCell>
                       <TableCell>{user.email}</TableCell>
                       <TableCell>{user.number ?? 'N/A'}</TableCell>
-                      <TableCell>
-                        <div className="flex flex-wrap gap-1">
-                          {user.allRoles.map((role) => (
-                            <Badge 
-                              key={role}
-                              variant={getRoleBadgeVariant(role)}
-                              className="capitalize"
-                            >
-                              {role}
-                            </Badge>
-                          ))}
-                        </div>
-                      </TableCell>
                       <TableCell>{user.identityNumber ?? 'N/A'}</TableCell>
+                      <TableCell>
+                        <Button asChild variant="outline" size="icon">
+                            <Link href={`/admin/dashboard/students/${user.docId}/edit`}>
+                                <Pencil className="h-4 w-4" />
+                                <span className="sr-only">Edit Student</span>
+                            </Link>
+                        </Button>
+                      </TableCell>
                     </TableRow>
                   ))
                 ) : (

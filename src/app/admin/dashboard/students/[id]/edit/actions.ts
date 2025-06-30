@@ -1,0 +1,90 @@
+'use server';
+
+import { z } from 'zod';
+import { firestore } from '@/lib/firebase';
+import { doc, getDoc, updateDoc } from 'firebase/firestore';
+import { revalidatePath } from 'next/cache';
+import type { UserData } from '@/app/admin/dashboard/actions';
+
+const StudentUpdateSchema = z.object({
+  id: z.string(),
+  name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
+  email: z.string().email({ message: 'Please enter a valid email address.' }),
+  identityNumber: z.string().min(1, { message: 'Identity number is required.' }),
+});
+
+export type StudentUpdateState = {
+  message?: string | null;
+  error?: string | null;
+  errors?: {
+    name?: string[];
+    email?: string[];
+    identityNumber?: string[];
+  }
+};
+
+export async function getStudentById(id: string): Promise<UserData | null> {
+    try {
+        const userRef = doc(firestore, 'users', id);
+        const docSnap = await getDoc(userRef);
+
+        if (!docSnap.exists()) {
+            console.warn(`No student found with id: ${id}`);
+            return null;
+        }
+
+        const data = docSnap.data();
+
+        if (!data.roles || !data.roles.includes('student')) {
+            console.warn(`User with id ${id} is not a student.`);
+            return null;
+        }
+        
+        return {
+            id: docSnap.id,
+            name: data.name,
+            email: data.email,
+            roles: data.roles,
+            studentNumber: data.studentNumber,
+            identityNumber: data.identityNumber,
+        } as UserData;
+    } catch (e) {
+        console.error('Error fetching student by id:', e);
+        return null;
+    }
+}
+
+export async function updateStudent(prevState: StudentUpdateState, formData: FormData): Promise<StudentUpdateState> {
+    const validatedFields = StudentUpdateSchema.safeParse(
+        Object.fromEntries(formData.entries())
+    );
+
+    if (!validatedFields.success) {
+        return {
+            error: 'Invalid student data. Please check your input and try again.',
+            errors: validatedFields.error.flatten().fieldErrors,
+        };
+    }
+
+    const { id, name, email, identityNumber } = validatedFields.data;
+
+    try {
+        const userRef = doc(firestore, 'users', id);
+        await updateDoc(userRef, {
+            name,
+            email,
+            identityNumber,
+        });
+
+        revalidatePath('/admin/dashboard/users');
+        revalidatePath(`/admin/dashboard/students/${id}/edit`);
+
+        return { message: 'Student details updated successfully.' };
+    } catch (e) {
+        console.error('Error updating student:', e);
+         if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
+            return { error: 'Database permission denied. Please check your Firestore security rules.' };
+        }
+        return { error: 'An unexpected error occurred while updating the student.' };
+    }
+}

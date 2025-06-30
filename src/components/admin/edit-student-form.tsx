@@ -1,0 +1,97 @@
+'use client';
+
+import { useActionState } from 'react';
+import { useFormStatus } from 'react-dom';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Loader2, Save, AlertCircle, CheckCircle } from 'lucide-react';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import type { UserData } from '@/app/admin/dashboard/actions';
+import { updateStudent, type StudentUpdateState } from '@/app/admin/dashboard/students/[id]/edit/actions';
+
+function SubmitButton() {
+  const { pending } = useFormStatus();
+  return (
+    <Button type="submit" disabled={pending}>
+      {pending ? (
+        <>
+          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+          Saving...
+        </>
+      ) : (
+        <>
+          <Save className="mr-2 h-4 w-4" />
+          Save Changes
+        </>
+      )}
+    </Button>
+  );
+}
+
+const initialState: StudentUpdateState = {
+  message: null,
+  error: null,
+  errors: {},
+};
+
+type EditStudentFormProps = {
+    student: UserData;
+};
+
+export default function EditStudentForm({ student }: EditStudentFormProps) {
+  const [state, formAction] = useActionState(updateStudent, initialState);
+  
+  return (
+    <Card>
+      <form action={formAction}>
+        <CardHeader>
+          <CardTitle>Edit Student</CardTitle>
+          <CardDescription>
+            Update the details for {student.name}.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-6">
+            <input type="hidden" name="id" value={student.id} />
+            {state?.error && (
+                <Alert variant="destructive">
+                <AlertCircle className="h-4 w-4" />
+                <AlertTitle>Error</AlertTitle>
+                <AlertDescription>{state.error}</AlertDescription>
+                </Alert>
+            )}
+            {state?.message && (
+                <Alert variant="default" className="bg-green-50 border-green-200 text-green-800 dark:bg-green-950 dark:border-green-800 dark:text-green-200 [&>svg]:text-green-600">
+                <CheckCircle className="h-4 w-4" />
+                <AlertTitle>Success</AlertTitle>
+                <AlertDescription>{state.message}</AlertDescription>
+                </Alert>
+            )}
+            <div className="space-y-2">
+                <Label htmlFor="name">Full Name</Label>
+                <Input id="name" name="name" defaultValue={student.name} required />
+                {state.errors?.name && <p className="text-sm font-medium text-destructive">{state.errors.name[0]}</p>}
+            </div>
+            <div className="space-y-2">
+                <Label htmlFor="email">Email Address</Label>
+                <Input id="email" name="email" type="email" defaultValue={student.email} required />
+                 {state.errors?.email && <p className="text-sm font-medium text-destructive">{state.errors.email[0]}</p>}
+            </div>
+             <div className="space-y-2">
+                <Label htmlFor="identityNumber">Identity Number</Label>
+                <Input id="identityNumber" name="identityNumber" defaultValue={student.identityNumber ?? ''} required />
+                {state.errors?.identityNumber && <p className="text-sm font-medium text-destructive">{state.errors.identityNumber[0]}</p>}
+            </div>
+            <div className="space-y-2">
+                <Label htmlFor="studentNumber">Student Number</Label>
+                <Input id="studentNumber" name="studentNumber" defaultValue={student.studentNumber ?? ''} disabled />
+            </div>
+        </CardContent>
+        <CardFooter>
+            <SubmitButton />
+        </CardFooter>
+      </form>
+    </Card>
+  )
+}
