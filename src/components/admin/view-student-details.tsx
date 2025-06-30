@@ -56,6 +56,19 @@ export default function ViewStudentDetails({ student }: ViewStudentDetailsProps)
                 </div>
             </CardHeader>
             <CardContent className="space-y-6 pt-2">
+
+                {(isStudent || isEmployee) && student.identityNumber && (
+                    <div>
+                        <Separator className="my-4" />
+                        <h3 className="text-lg font-semibold mb-3">Personal Information</h3>
+                        <div className="grid gap-4 sm:grid-cols-2">
+                             <div className="space-y-1">
+                                <Label className="text-muted-foreground">Identity Number</Label>
+                                <p className="font-medium text-lg">{student.identityNumber}</p>
+                            </div>
+                        </div>
+                    </div>
+                )}
                  
                 {isUserOnly && (
                     <div>
@@ -79,15 +92,10 @@ export default function ViewStudentDetails({ student }: ViewStudentDetailsProps)
                                 <Label className="text-muted-foreground">Student Number</Label>
                                 <p className="font-medium text-lg">{student.studentNumber || 'N/A'}</p>
                             </div>
-                            <div className="space-y-1">
-                                <Label className="text-muted-foreground">Identity Number</Label>
-                                <p className="font-medium text-lg">{student.identityNumber || 'N/A'}</p>
-                            </div>
                         </div>
                     </div>
                 )}
                
-
                 {isEmployee && (
                     <div>
                         <Separator className="my-4" />
