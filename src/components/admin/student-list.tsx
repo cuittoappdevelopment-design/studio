@@ -23,18 +23,20 @@ interface StudentListProps {
 export default function StudentList({ students }: StudentListProps) {
   const [searchTerm, setSearchTerm] = useState('');
 
-  const filteredStudents = students.filter(student => 
-    student.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    student.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    (student.studentNumber && student.studentNumber.toLowerCase().includes(searchTerm.toLowerCase()))
-  );
+  const filteredStudents = searchTerm 
+    ? students.filter(student => 
+        student.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        student.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (student.studentNumber && student.studentNumber.toLowerCase().includes(searchTerm.toLowerCase()))
+      )
+    : [];
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>All Students</CardTitle>
+        <CardTitle>View & Edit Students</CardTitle>
         <CardDescription>
-          A list of all registered students in the system.
+          Search for a student by name, email, or student number to view or edit their details.
         </CardDescription>
         <div className="relative pt-2">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -55,11 +57,11 @@ export default function StudentList({ students }: StudentListProps) {
               <TableHead>Email</TableHead>
               <TableHead className="w-[180px]">Student Number</TableHead>
               <TableHead className="w-[150px]">Identity Number</TableHead>
-              <TableHead className="w-[120px]">Actions</TableHead>
+              <TableHead className="w-[150px]">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {filteredStudents.length > 0 ? (
+            {searchTerm && filteredStudents.length > 0 ? (
               filteredStudents.map((student) => (
                 <TableRow key={student.id}>
                   <TableCell className="font-medium">{student.name}</TableCell>
@@ -67,10 +69,10 @@ export default function StudentList({ students }: StudentListProps) {
                   <TableCell>{student.studentNumber ?? 'N/A'}</TableCell>
                   <TableCell>{student.identityNumber ?? 'N/A'}</TableCell>
                   <TableCell>
-                    <Button asChild variant="outline" size="icon">
+                    <Button asChild variant="outline" size="sm">
                         <Link href={`/admin/dashboard/students/${student.id}/edit`}>
-                            <Pencil className="h-4 w-4" />
-                            <span className="sr-only">Edit Student</span>
+                            <Pencil className="mr-2 h-4 w-4" />
+                            View / Edit
                         </Link>
                     </Button>
                   </TableCell>
@@ -79,7 +81,7 @@ export default function StudentList({ students }: StudentListProps) {
             ) : (
               <TableRow>
                 <TableCell colSpan={5} className="h-24 text-center">
-                  {students.length > 0 ? 'No students match your search.' : 'No students found.'}
+                  {searchTerm ? 'No students match your search.' : 'Enter a search term to find students.'}
                 </TableCell>
               </TableRow>
             )}
