@@ -13,7 +13,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { Pencil, Search } from 'lucide-react';
+import { Pencil, Search, Eye } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 
 interface StudentListProps {
@@ -57,7 +57,7 @@ export default function StudentList({ students }: StudentListProps) {
               <TableHead>Email</TableHead>
               <TableHead className="w-[180px]">Student Number</TableHead>
               <TableHead className="w-[150px]">Identity Number</TableHead>
-              <TableHead className="w-[150px]">Actions</TableHead>
+              <TableHead className="w-[180px]">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -69,12 +69,20 @@ export default function StudentList({ students }: StudentListProps) {
                   <TableCell>{student.studentNumber ?? 'N/A'}</TableCell>
                   <TableCell>{student.identityNumber ?? 'N/A'}</TableCell>
                   <TableCell>
-                    <Button asChild variant="outline" size="sm">
-                        <Link href={`/admin/dashboard/students/${student.id}/edit`}>
-                            <Pencil className="mr-2 h-4 w-4" />
-                            View / Edit
-                        </Link>
-                    </Button>
+                    <div className="flex items-center gap-2">
+                        <Button asChild variant="outline" size="sm">
+                            <Link href={`/admin/dashboard/students/${student.id}/view`}>
+                                <Eye className="mr-2 h-4 w-4" />
+                                View
+                            </Link>
+                        </Button>
+                        <Button asChild variant="outline" size="sm">
+                            <Link href={`/admin/dashboard/students/${student.id}/edit`}>
+                                <Pencil className="mr-2 h-4 w-4" />
+                                Edit
+                            </Link>
+                        </Button>
+                    </div>
                   </TableCell>
                 </TableRow>
               ))

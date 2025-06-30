@@ -46,9 +46,9 @@ export default async function EditStudentPage({ params }: { params: { id: string
                     </CardHeader>
                      <CardContent>
                         <Button asChild variant="outline">
-                            <Link href="/admin/dashboard/users">
+                            <Link href="/admin/dashboard/students">
                                 <ArrowLeft className="mr-2 h-4 w-4" />
-                                Back to User List
+                                Back to Student Management
                             </Link>
                         </Button>
                     </CardContent>
@@ -63,9 +63,9 @@ export default async function EditStudentPage({ params }: { params: { id: string
       <div className="max-w-4xl mx-auto">
         <div className="mb-4">
             <Button asChild variant="outline">
-                <Link href="/admin/dashboard/users">
+                <Link href="/admin/dashboard/students">
                     <ArrowLeft className="mr-2 h-4 w-4" />
-                    Back to User List
+                    Back to Student Management
                 </Link>
             </Button>
         </div>
