@@ -1,10 +1,41 @@
-import StudentManagement from '@/components/admin/student-management';
-import { getUsers } from '@/app/admin/dashboard/actions';
-import StudentList from '@/components/admin/student-list';
+'use client';
 
-export default async function StudentManagementPage() {
-  const allUsers = await getUsers();
-  const students = allUsers.filter(user => user.roles.includes('student'));
+import { useState, useEffect } from 'react';
+import StudentManagement from '@/components/admin/student-management';
+import { getUsers, type UserData } from '@/app/admin/dashboard/actions';
+import StudentList from '@/components/admin/student-list';
+import { Skeleton } from '@/components/ui/skeleton';
+
+export default function StudentManagementPage() {
+  const [role, setRole] = useState<string | null>(null);
+  const [students, setStudents] = useState<UserData[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const userRole = localStorage.getItem('loggedInUserRole');
+    setRole(userRole);
+    getUsers().then(allUsers => {
+        setStudents(allUsers.filter(user => user.roles.includes('student')));
+        setLoading(false);
+    });
+  }, []);
+
+  if (loading) {
+      return (
+          <div className="p-4 md:p-8">
+              <div className="max-w-4xl mx-auto space-y-8">
+                  <div>
+                      <Skeleton className="h-9 w-1/2" />
+                      <Skeleton className="h-5 w-3/4 mt-2" />
+                  </div>
+                  <Skeleton className="h-10 w-48" />
+                  <Skeleton className="h-64 w-full" />
+              </div>
+          </div>
+      )
+  }
+
+  const canAdd = role === 'admin' || role === 'supervisor' || role === 'admin_clerk';
 
   return (
     <div className="p-4 md:p-8">
@@ -16,9 +47,9 @@ export default async function StudentManagementPage() {
           </p>
         </div>
         
-        <StudentManagement />
+        {canAdd && <StudentManagement />}
 
-        <StudentList students={students} />
+        <StudentList students={students} role={role} />
       </div>
     </div>
   );

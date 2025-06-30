@@ -1,4 +1,5 @@
 
+
 import { getUsers, UserData } from '@/app/admin/dashboard/actions';
 import {
   Table,
@@ -22,14 +23,18 @@ type DisplayUser = {
     number?: string;
     userNumber?: string;
     identityNumber?: string;
-    allRoles: Array<'admin' | 'student' | 'employee' | 'user'>;
+    allRoles: Array<'admin' | 'student' | 'employee' | 'user' | 'supervisor' | 'admin_clerk'>;
     payrollNumber?: string;
 };
 
-function getRoleBadgeVariant(role: 'admin' | 'student' | 'employee' | 'user') {
+function getRoleBadgeVariant(role: 'admin' | 'student' | 'employee' | 'user' | 'supervisor' | 'admin_clerk') {
     switch (role) {
         case 'admin':
             return 'default';
+        case 'supervisor':
+            return 'secondary';
+        case 'admin_clerk':
+            return 'secondary';
         case 'employee':
             return 'secondary';
         case 'student':
@@ -70,7 +75,7 @@ export default async function ViewUsersPage() {
         email: user.email,
         number: user.employeeNumber,
         identityNumber: user.identityNumber,
-        allRoles: user.roles.filter((role) => role !== 'student' && role !== 'user') as Array<'admin' | 'employee'>,
+        allRoles: user.roles.filter((role) => role !== 'student' && role !== 'user') as Array<'admin' | 'employee' | 'supervisor' | 'admin_clerk'>,
         payrollNumber: user.payrollNumber,
       });
     }
@@ -150,7 +155,7 @@ export default async function ViewUsersPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
                 <Building className="h-6 w-6" />
-                Employees
+                Employees & Staff
             </CardTitle>
           </CardHeader>
           <CardContent className="p-0">
@@ -181,7 +186,7 @@ export default async function ViewUsersPage() {
                               variant={getRoleBadgeVariant(role)}
                               className="capitalize"
                             >
-                              {role}
+                              {role.replace('_', ' ')}
                             </Badge>
                           )) : ( <Badge variant={getRoleBadgeVariant('employee')} className="capitalize">employee</Badge> )}
                         </div>
@@ -192,7 +197,7 @@ export default async function ViewUsersPage() {
                 ) : (
                   <TableRow>
                     <TableCell colSpan={6} className="h-24 text-center">
-                      No employees found.
+                      No employees or staff found.
                     </TableCell>
                   </TableRow>
                 )}

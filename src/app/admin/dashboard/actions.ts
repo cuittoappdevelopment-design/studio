@@ -175,7 +175,7 @@ export type UserData = {
   id: string;
   name: string;
   email: string;
-  roles: Array<'admin' | 'student' | 'employee' | 'user'>;
+  roles: Array<'admin' | 'student' | 'employee' | 'user' | 'supervisor' | 'admin_clerk'>;
   studentNumber?: string;
   employeeNumber?: string;
   userNumber?: string;

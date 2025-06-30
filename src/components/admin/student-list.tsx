@@ -18,9 +18,10 @@ import { Input } from '@/components/ui/input';
 
 interface StudentListProps {
   students: UserData[];
+  role: string | null;
 }
 
-export default function StudentList({ students }: StudentListProps) {
+export default function StudentList({ students, role }: StudentListProps) {
   const [searchTerm, setSearchTerm] = useState('');
 
   const filteredStudents = searchTerm 
@@ -30,6 +31,8 @@ export default function StudentList({ students }: StudentListProps) {
         (student.studentNumber && student.studentNumber.toLowerCase().includes(searchTerm.toLowerCase()))
       )
     : [];
+  
+  const canEdit = role === 'admin' || role === 'supervisor';
 
   return (
     <Card>
@@ -76,12 +79,14 @@ export default function StudentList({ students }: StudentListProps) {
                                 View
                             </Link>
                         </Button>
-                        <Button asChild variant="outline" size="sm">
-                            <Link href={`/admin/dashboard/students/${student.id}/edit`}>
-                                <Pencil className="mr-2 h-4 w-4" />
-                                Edit
-                            </Link>
-                        </Button>
+                        {canEdit && (
+                          <Button asChild variant="outline" size="sm">
+                              <Link href={`/admin/dashboard/students/${student.id}/edit`}>
+                                  <Pencil className="mr-2 h-4 w-4" />
+                                  Edit
+                              </Link>
+                          </Button>
+                        )}
                     </div>
                   </TableCell>
                 </TableRow>

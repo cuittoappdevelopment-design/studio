@@ -1,6 +1,5 @@
 'use server';
 
-import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
 import { collection, query, where, getDocs } from 'firebase/firestore';
@@ -8,14 +7,19 @@ import { collection, query, where, getDocs } from 'firebase/firestore';
 const LoginSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email address.' }),
   password: z.string().min(6, { message: 'Password must be at least 6 characters.' }),
+  role: z.enum(['admin', 'supervisor', 'admin_clerk'], {
+    required_error: 'Please select a role.',
+  }),
 });
 
 export type State = {
   errors?: {
     email?: string[];
     password?: string[];
+    role?: string[];
   };
   message?: string | null;
+  user?: { email: string; name: string; role: string; } | null;
 };
 
 export async function login(prevState: State, formData: FormData): Promise<State> {
@@ -30,7 +34,7 @@ export async function login(prevState: State, formData: FormData): Promise<State
     };
   }
   
-  const { email, password } = validatedFields.data;
+  const { email, password, role } = validatedFields.data;
 
   try {
     const usersRef = collection(firestore, 'users');
@@ -52,13 +56,17 @@ export async function login(prevState: State, formData: FormData): Promise<State
       };
     }
     
-    const userRoles = user.roles || (user.role ? [user.role] : []);
-    // Only users with the 'admin' role can access the admin dashboard.
-    if (!userRoles.includes('admin')) {
+    const userRoles = user.roles || [];
+    // Only users with the selected role can access the admin dashboard.
+    if (!userRoles.includes(role)) {
+      const roleName = role.replace('_', ' ');
       return {
-        message: 'Access denied. You must be an administrator to log in here.',
+        message: `Access denied. You do not have permissions for the ${roleName} role.`,
       };
     }
+
+    // On success, return user info to client to store and redirect
+    return { user: { email: user.email, name: user.name, role: role } };
 
   } catch (error) {
     console.error("Error during admin login: ", error);
@@ -69,6 +77,4 @@ export async function login(prevState: State, formData: FormData): Promise<State
       message: 'An unexpected error occurred. Please try again.'
     }
   }
-  
-  redirect('/admin/dashboard');
 }

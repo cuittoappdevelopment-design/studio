@@ -1,9 +1,49 @@
-import SettingsPage from '@/components/admin/settings-page';
-import { getAdminUser } from '@/app/admin/dashboard/actions';
+'use client';
 
-export default async function AdminSettingsPage() {
-  const adminUser = await getAdminUser();
-  const isAdmin = adminUser?.roles.includes('admin') ?? false;
+import { useState, useEffect } from 'react';
+import SettingsPage from '@/components/admin/settings-page';
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+
+function AccessDeniedCard() {
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>Access Denied</CardTitle>
+                <CardDescription>
+                    You do not have the required permissions to view this page. This feature is for administrators only.
+                </CardDescription>
+            </CardHeader>
+            <CardContent>
+                <p className="text-sm text-muted-foreground">If you believe you should have access, please contact your system administrator.</p>
+            </CardContent>
+        </Card>
+    );
+}
+
+export default function AdminSettingsPage() {
+  const [role, setRole] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const userRole = localStorage.getItem('loggedInUserRole');
+    setRole(userRole);
+    setLoading(false);
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="p-4 md:p-8">
+        <div className="max-w-4xl mx-auto space-y-8">
+          <Skeleton className="h-9 w-1/2" />
+          <Skeleton className="h-5 w-3/4" />
+          <Skeleton className="h-48 w-full" />
+        </div>
+      </div>
+    );
+  }
+
+  const isAdmin = role === 'admin';
 
   return (
     <div className="p-4 md:p-8">
