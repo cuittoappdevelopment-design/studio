@@ -9,6 +9,7 @@ const CompanyDetailsSchema = z.object({
   name: z.string().min(1, 'Company name is required.'),
   address: z.string().optional(),
   phone: z.string().optional(),
+  phone2: z.string().optional(),
   email: z.string().email('Invalid email address.').optional(),
   website: z.string().url('Invalid URL.').optional(),
 });

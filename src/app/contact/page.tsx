@@ -100,6 +100,9 @@ export default async function ContactPage() {
                             <div>
                                 <h3 className="font-semibold">Phone</h3>
                                 <p className="text-muted-foreground">{companyDetails?.phone || '(123) 456-7890'}</p>
+                                {companyDetails?.phone2 && (
+                                  <p className="text-muted-foreground mt-1">{companyDetails.phone2}</p>
+                                )}
                             </div>
                         </div>
                          <div className="flex items-start gap-4">

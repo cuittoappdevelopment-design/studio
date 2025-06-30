@@ -76,17 +76,23 @@ export default function CompanyDetailsForm({ details }: CompanyDetailsFormProps)
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="space-y-2">
-                    <Label htmlFor="phone">Phone Number</Label>
+                    <Label htmlFor="phone">Phone Number 1</Label>
                     <Input id="phone" name="phone" type="tel" defaultValue={details?.phone ?? ''} placeholder="(123) 456-7890" />
                 </div>
+                <div className="space-y-2">
+                    <Label htmlFor="phone2">Phone Number 2 (Optional)</Label>
+                    <Input id="phone2" name="phone2" type="tel" defaultValue={details?.phone2 ?? ''} placeholder="(098) 765-4321" />
+                </div>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="space-y-2">
                     <Label htmlFor="email">Contact Email</Label>
                     <Input id="email" name="email" type="email" defaultValue={details?.email ?? ''} placeholder="contact@company.com" />
                 </div>
-            </div>
-             <div className="space-y-2">
-                <Label htmlFor="website">Website URL</Label>
-                <Input id="website" name="website" type="url" defaultValue={details?.website ?? ''} placeholder="https://company.com" />
+                 <div className="space-y-2">
+                    <Label htmlFor="website">Website URL</Label>
+                    <Input id="website" name="website" type="url" defaultValue={details?.website ?? ''} placeholder="https://company.com" />
+                </div>
             </div>
         </CardContent>
         <CardFooter>
