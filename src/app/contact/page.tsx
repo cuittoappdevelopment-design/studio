@@ -105,6 +105,15 @@ export default async function ContactPage() {
                                 )}
                             </div>
                         </div>
+                        {companyDetails?.whatsapp && (
+                           <div className="flex items-start gap-4">
+                                <Phone className="h-6 w-6 text-primary mt-1 flex-shrink-0" />
+                                <div>
+                                    <h3 className="font-semibold">WhatsApp</h3>
+                                    <p className="text-muted-foreground">{companyDetails.whatsapp}</p>
+                                </div>
+                            </div>
+                        )}
                          <div className="flex items-start gap-4">
                             <Mail className="h-6 w-6 text-primary mt-1 flex-shrink-0" />
                             <div>

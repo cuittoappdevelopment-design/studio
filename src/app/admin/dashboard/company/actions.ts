@@ -10,6 +10,7 @@ const CompanyDetailsSchema = z.object({
   address: z.string().optional(),
   phone: z.string().optional(),
   phone2: z.string().optional(),
+  whatsapp: z.string().optional(),
   email: z.string().email('Invalid email address.').optional(),
   website: z.string().url('Invalid URL.').optional(),
 });

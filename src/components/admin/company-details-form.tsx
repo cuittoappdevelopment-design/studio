@@ -84,6 +84,10 @@ export default function CompanyDetailsForm({ details }: CompanyDetailsFormProps)
                     <Input id="phone2" name="phone2" type="tel" defaultValue={details?.phone2 ?? ''} placeholder="(098) 765-4321" />
                 </div>
             </div>
+            <div className="space-y-2">
+                <Label htmlFor="whatsapp">WhatsApp Number (Optional)</Label>
+                <Input id="whatsapp" name="whatsapp" type="tel" defaultValue={details?.whatsapp ?? ''} placeholder="+1234567890" />
+            </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="space-y-2">
                     <Label htmlFor="email">Contact Email</Label>
