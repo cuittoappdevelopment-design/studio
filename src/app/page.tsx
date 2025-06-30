@@ -14,7 +14,16 @@ export default async function Home() {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Link href="/" className="flex items-center gap-2">
-                <Target className="h-8 w-8 text-primary" />
+                {companyDetails?.logoUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={companyDetails.logoUrl}
+                    alt={`${appName} Logo`}
+                    className="h-8 w-8 shrink-0 object-contain"
+                  />
+                ) : (
+                  <Target className="h-8 w-8 text-primary" />
+                )}
                 <span className="text-xl font-bold font-headline">{appName}</span>
             </Link>
           </div>
