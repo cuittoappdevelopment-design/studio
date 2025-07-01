@@ -14,8 +14,9 @@ import type { UserData } from '@/app/admin/dashboard/actions';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
-import { format, add } from 'date-fns';
+import { format, add, addBusinessDays } from 'date-fns';
 import { cn } from '@/lib/utils';
+import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -53,7 +54,9 @@ export default function AddClassForm({ courses, instructors }: AddClassFormProps
     const [state, formAction] = useActionState(addClass, initialState);
     
     const [startDate, setStartDate] = useState<Date | undefined>();
-    const [duration, setDuration] = useState<number>(0);
+    const [durationWeeks, setDurationWeeks] = useState<number>(0);
+    const [durationDays, setDurationDays] = useState<number>(0);
+    const [dayType, setDayType] = useState<'consecutive' | 'working'>('working');
     const [endDate, setEndDate] = useState<string | null>(null);
 
     const [selectedCourseId, setSelectedCourseId] = useState<string>('');
@@ -64,7 +67,9 @@ export default function AddClassForm({ courses, instructors }: AddClassFormProps
         if (state.message) {
             formRef.current?.reset();
             setStartDate(undefined);
-            setDuration(0);
+            setDurationWeeks(0);
+            setDurationDays(0);
+            setDayType('working');
             setSelectedCourseId('');
             setClassroomNumber('');
             setGeneratedClassCode('');
@@ -72,13 +77,20 @@ export default function AddClassForm({ courses, instructors }: AddClassFormProps
     }, [state.message]);
 
     useEffect(() => {
-        if (startDate && duration > 0) {
-            const newEndDate = add(startDate, { weeks: duration });
+        if (startDate && (durationWeeks > 0 || durationDays > 0)) {
+             let newEndDate: Date;
+            if (dayType === 'consecutive') {
+                const totalDays = durationWeeks * 7 + durationDays;
+                newEndDate = add(startDate, { days: Math.max(0, totalDays - 1) });
+            } else { // 'working'
+                const totalBusinessDays = durationWeeks * 5 + durationDays;
+                newEndDate = addBusinessDays(startDate, Math.max(0, totalBusinessDays - 1));
+            }
             setEndDate(format(newEndDate, 'PPP'));
         } else {
             setEndDate(null);
         }
-    }, [startDate, duration]);
+    }, [startDate, durationWeeks, durationDays, dayType]);
 
     useEffect(() => {
         if (selectedCourseId && startDate) {
@@ -172,42 +184,64 @@ export default function AddClassForm({ courses, instructors }: AddClassFormProps
                         </div>
                     </div>
 
+                    <div className="space-y-2">
+                        <Label htmlFor="startDate">Start Date</Label>
+                        <Input type="hidden" name="startDate" value={startDate ? format(startDate, 'yyyy-MM-dd') : ''} />
+                        <Popover>
+                            <PopoverTrigger asChild>
+                            <Button
+                                id="startDate"
+                                variant={"outline"}
+                                className={cn(
+                                "w-full justify-start text-left font-normal",
+                                !startDate && "text-muted-foreground"
+                                )}
+                            >
+                                <CalendarIcon className="mr-2 h-4 w-4" />
+                                {startDate ? format(startDate, "PPP") : <span>Pick a date</span>}
+                            </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-auto p-0">
+                            <Calendar
+                                mode="single"
+                                selected={startDate}
+                                onSelect={setStartDate}
+                                initialFocus
+                            />
+                            </PopoverContent>
+                        </Popover>
+                        {state.errors?.startDate && <p className="text-sm font-medium text-destructive">{state.errors.startDate[0]}</p>}
+                    </div>
+                    
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div className="space-y-2">
-                            <Label htmlFor="startDate">Start Date</Label>
-                            <Input type="hidden" name="startDate" value={startDate ? format(startDate, 'yyyy-MM-dd') : ''} />
-                            <Popover>
-                                <PopoverTrigger asChild>
-                                <Button
-                                    id="startDate"
-                                    variant={"outline"}
-                                    className={cn(
-                                    "w-full justify-start text-left font-normal",
-                                    !startDate && "text-muted-foreground"
-                                    )}
-                                >
-                                    <CalendarIcon className="mr-2 h-4 w-4" />
-                                    {startDate ? format(startDate, "PPP") : <span>Pick a date</span>}
-                                </Button>
-                                </PopoverTrigger>
-                                <PopoverContent className="w-auto p-0">
-                                <Calendar
-                                    mode="single"
-                                    selected={startDate}
-                                    onSelect={setStartDate}
-                                    initialFocus
-                                />
-                                </PopoverContent>
-                            </Popover>
-                            {state.errors?.startDate && <p className="text-sm font-medium text-destructive">{state.errors.startDate[0]}</p>}
+                            <Label>Duration</Label>
+                            <div className="flex items-center gap-2">
+                                <Input id="durationWeeks" name="durationWeeks" type="number" placeholder="Weeks" min="0" defaultValue="0" onChange={(e) => setDurationWeeks(parseInt(e.target.value) || 0)} />
+                                <Input id="durationDays" name="durationDays" type="number" placeholder="Days" min="0" defaultValue="0" onChange={(e) => setDurationDays(parseInt(e.target.value) || 0)} />
+                            </div>
+                            {(state.errors?.durationWeeks || state.errors?.durationDays) && <p className="text-sm font-medium text-destructive">{state.errors.durationWeeks?.[0] || state.errors.durationDays?.[0]}</p>}
                         </div>
-
                         <div className="space-y-2">
-                            <Label htmlFor="duration">Duration (in weeks)</Label>
-                            <Input id="duration" name="duration" type="number" placeholder="e.g., 12" required min="1" onChange={(e) => setDuration(parseInt(e.target.value) || 0)} />
-                             {state.errors?.duration && <p className="text-sm font-medium text-destructive">{state.errors.duration[0]}</p>}
+                            <Label>Calculate duration using</Label>
+                             <RadioGroup 
+                                name="dayType"
+                                value={dayType} 
+                                onValueChange={(value) => setDayType(value as 'consecutive' | 'working')}
+                                className="flex items-center gap-4 pt-2"
+                            >
+                                <div className="flex items-center space-x-2">
+                                    <RadioGroupItem value="working" id="r-working" />
+                                    <Label htmlFor="r-working" className="cursor-pointer">Working Days</Label>
+                                </div>
+                                <div className="flex items-center space-x-2">
+                                    <RadioGroupItem value="consecutive" id="r-consecutive" />
+                                    <Label htmlFor="r-consecutive" className="cursor-pointer">Consecutive Days</Label>
+                                </div>
+                            </RadioGroup>
                         </div>
                     </div>
+
 
                      {endDate && (
                         <div className="space-y-2 rounded-md border bg-muted p-3">

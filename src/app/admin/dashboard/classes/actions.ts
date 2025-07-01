@@ -4,17 +4,23 @@ import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
 import { collection, addDoc, getDoc, doc, getDocs } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
-import { add, format, parseISO } from 'date-fns';
+import { add, format, parseISO, addBusinessDays } from 'date-fns';
 
 const ClassSchema = z.object({
   courseId: z.string().min(1, 'Please select a course.'),
   classCode: z.string().min(1, 'Class code is required.'),
   classroomNumber: z.string().optional(),
   startDate: z.string().min(1, 'Start date is required.'),
-  duration: z.coerce.number().min(1, 'Duration must be at least 1 week.'),
+  durationWeeks: z.coerce.number().min(0, 'Weeks must be a positive number.').default(0),
+  durationDays: z.coerce.number().min(0, 'Days must be a positive number.').default(0),
+  dayType: z.enum(['consecutive', 'working']),
   classCapacity: z.coerce.number().min(1, 'Class capacity must be at least 1.'),
   instructorId: z.string().min(1, 'Please select an instructor.'),
+}).refine(data => data.durationWeeks > 0 || data.durationDays > 0, {
+    message: 'Total duration cannot be zero.',
+    path: ['durationDays'], // assign error to one of the fields
 });
+
 
 export type ClassActionState = {
   message?: string | null;
@@ -24,7 +30,9 @@ export type ClassActionState = {
     classCode?: string[];
     classroomNumber?: string[];
     startDate?: string[];
-    duration?: string[];
+    durationWeeks?: string[];
+    durationDays?: string[];
+    dayType?: string[];
     classCapacity?: string[];
     instructorId?: string[];
   }
@@ -36,7 +44,9 @@ export async function addClass(prevState: ClassActionState, formData: FormData):
     classCode: formData.get('classCode'),
     classroomNumber: formData.get('classroomNumber'),
     startDate: formData.get('startDate'),
-    duration: formData.get('duration'),
+    durationWeeks: formData.get('durationWeeks'),
+    durationDays: formData.get('durationDays'),
+    dayType: formData.get('dayType'),
     classCapacity: formData.get('classCapacity'),
     instructorId: formData.get('instructorId'),
   });
@@ -48,7 +58,17 @@ export async function addClass(prevState: ClassActionState, formData: FormData):
     };
   }
   
-  const { courseId, classCode, classroomNumber, startDate, duration, classCapacity, instructorId } = validatedFields.data;
+  const { 
+      courseId, 
+      classCode, 
+      classroomNumber, 
+      startDate, 
+      durationWeeks,
+      durationDays,
+      dayType,
+      classCapacity, 
+      instructorId 
+    } = validatedFields.data;
 
   try {
     const courseRef = doc(firestore, 'courses', courseId);
@@ -66,7 +86,15 @@ export async function addClass(prevState: ClassActionState, formData: FormData):
     const instructorName = instructorSnap.data().name;
 
     const parsedStartDate = parseISO(startDate);
-    const endDate = add(parsedStartDate, { weeks: duration });
+    let endDate: Date;
+
+    if (dayType === 'consecutive') {
+        const totalDays = durationWeeks * 7 + durationDays;
+        endDate = add(parsedStartDate, { days: Math.max(0, totalDays - 1) });
+    } else { // 'working'
+        const totalBusinessDays = durationWeeks * 5 + durationDays;
+        endDate = addBusinessDays(parsedStartDate, Math.max(0, totalBusinessDays - 1));
+    }
 
     const classData = {
         courseId,
@@ -74,7 +102,9 @@ export async function addClass(prevState: ClassActionState, formData: FormData):
         classCode,
         classroomNumber: classroomNumber || '',
         startDate,
-        duration,
+        durationWeeks,
+        durationDays,
+        dayType,
         endDate: format(endDate, 'yyyy-MM-dd'),
         classCapacity,
         instructorId,
@@ -102,7 +132,9 @@ export type ClassData = {
   classCode: string;
   classroomNumber?: string;
   startDate: string;
-  duration: number;
+  durationWeeks: number;
+  durationDays: number;
+  dayType: 'consecutive' | 'working';
   endDate: string;
   classCapacity: number;
   instructorId: string;
@@ -117,7 +149,13 @@ export async function getClasses(): Promise<ClassData[]> {
             id: doc.id,
             ...doc.data()
         }));
-        return classesList as ClassData[];
+        // a little backward compatibility for old data that might not have the new fields
+        return classesList.map(c => ({
+            ...c,
+            durationWeeks: c.durationWeeks ?? c.duration ?? 0, // if 'duration' exists, use it
+            durationDays: c.durationDays ?? 0,
+            dayType: c.dayType ?? 'consecutive'
+        })) as ClassData[];
     } catch (e) {
         console.error('Error fetching classes:', e);
         return [];

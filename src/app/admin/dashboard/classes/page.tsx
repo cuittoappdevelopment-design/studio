@@ -8,6 +8,22 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { format, parseISO } from 'date-fns';
 
+function formatDuration(cls: ClassData): string {
+    const parts = [];
+    if (cls.durationWeeks > 0) {
+        parts.push(`${cls.durationWeeks} week${cls.durationWeeks > 1 ? 's' : ''}`);
+    }
+    if (cls.durationDays > 0) {
+        parts.push(`${cls.durationDays} day${cls.durationDays > 1 ? 's' : ''}`);
+    }
+    if (parts.length === 0) {
+        return 'N/A';
+    }
+    
+    const dayTypeLabel = cls.dayType === 'working' ? 'Working Days' : 'Consecutive Days';
+    return `${parts.join(', ')} (${dayTypeLabel})`;
+}
+
 function ClassList({ classes }: { classes: ClassData[] }) {
     if (classes.length === 0) {
         return (
@@ -44,6 +60,7 @@ function ClassList({ classes }: { classes: ClassData[] }) {
                             <TableHead>Instructor</TableHead>
                             <TableHead>Start Date</TableHead>
                             <TableHead>End Date</TableHead>
+                            <TableHead>Duration</TableHead>
                             <TableHead className="text-center">Capacity</TableHead>
                         </TableRow>
                     </TableHeader>
@@ -56,6 +73,7 @@ function ClassList({ classes }: { classes: ClassData[] }) {
                                 <TableCell>{cls.instructorName}</TableCell>
                                 <TableCell>{format(parseISO(cls.startDate), 'PPP')}</TableCell>
                                 <TableCell>{format(parseISO(cls.endDate), 'PPP')}</TableCell>
+                                <TableCell>{formatDuration(cls)}</TableCell>
                                 <TableCell className="text-center">{cls.classCapacity}</TableCell>
                             </TableRow>
                          ))}
