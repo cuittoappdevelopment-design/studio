@@ -9,7 +9,7 @@ import { add, format, parseISO, addBusinessDays } from 'date-fns';
 const ClassSchema = z.object({
   courseId: z.string().min(1, 'Please select a course.'),
   classCode: z.string().min(1, 'Class code is required.'),
-  classroomNumber: z.string().optional(),
+  classroomNumber: z.string().min(1, 'Classroom number is required.'),
   startDate: z.string().min(1, 'Start date is required.'),
   durationWeeks: z.coerce.number().min(0, 'Weeks must be a positive number.').default(0),
   durationDays: z.coerce.number().min(0, 'Days must be a positive number.').default(0),
@@ -100,7 +100,7 @@ export async function addClass(prevState: ClassActionState, formData: FormData):
         courseId,
         courseName,
         classCode,
-        classroomNumber: classroomNumber || '',
+        classroomNumber,
         startDate,
         durationWeeks,
         durationDays,
@@ -130,7 +130,7 @@ export type ClassData = {
   courseId: string;
   courseName: string;
   classCode: string;
-  classroomNumber?: string;
+  classroomNumber: string;
   startDate: string;
   durationWeeks: number;
   durationDays: number;
@@ -152,6 +152,7 @@ export async function getClasses(): Promise<ClassData[]> {
         // a little backward compatibility for old data that might not have the new fields
         return classesList.map(c => ({
             ...c,
+            classroomNumber: c.classroomNumber || '',
             durationWeeks: c.durationWeeks ?? c.duration ?? 0, // if 'duration' exists, use it
             durationDays: c.durationDays ?? 0,
             dayType: c.dayType ?? 'consecutive'

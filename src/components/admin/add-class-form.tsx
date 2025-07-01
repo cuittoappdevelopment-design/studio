@@ -159,13 +159,14 @@ export default function AddClassForm({ courses, instructors }: AddClassFormProps
 
                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div className="space-y-2">
-                            <Label htmlFor="classroomNumber">Classroom Number (Optional)</Label>
+                            <Label htmlFor="classroomNumber">Classroom Number</Label>
                             <Input 
                                 id="classroomNumber" 
                                 name="classroomNumber" 
                                 placeholder="e.g., 101"
                                 value={classroomNumber}
                                 onChange={(e) => setClassroomNumber(e.target.value)}
+                                required
                             />
                             {state.errors?.classroomNumber && <p className="text-sm font-medium text-destructive">{state.errors.classroomNumber[0]}</p>}
                         </div>
