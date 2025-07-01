@@ -155,12 +155,19 @@ export async function addCourse(prevState: CourseActionState, formData: FormData
 
         assignmentsSnapshot.forEach((doc) => {
             const masterAssignment = doc.data();
+            let weight = 0;
+            if (masterAssignment.name === 'Final Assessment') {
+                weight = 50;
+            } else if (masterAssignment.name === 'Practical Assessment') {
+                weight = 50;
+            }
+
             const newAssignment: Assignment = {
                 id: `asn_${Date.now()}_${doc.id}`,
                 masterAssignmentId: doc.id,
                 name: masterAssignment.name,
                 description: masterAssignment.description || '',
-                weight: 0, // Default weight
+                weight: weight,
             };
             assignmentsToAdd.push(newAssignment);
         });
