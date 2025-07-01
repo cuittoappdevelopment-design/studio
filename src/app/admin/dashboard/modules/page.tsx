@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { seedModules, getModules, type MasterModule } from './actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
@@ -9,7 +10,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from '@/components/ui/badge';
-import { BookMarked, CheckCircle, XCircle } from 'lucide-react';
+import { BookMarked, CheckCircle, XCircle, Pencil } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 
 async function seedDataIfNeeded() {
   let modules = await getModules();
@@ -42,7 +44,7 @@ export default async function ModuleManagementPage() {
                     Master Module List
                 </CardTitle>
                 <CardDescription>
-                    This data is pre-populated. Future updates will allow editing modules here.
+                    This data is pre-populated. You can edit a module's description and status.
                 </CardDescription>
             </CardHeader>
             <CardContent>
@@ -52,6 +54,7 @@ export default async function ModuleManagementPage() {
                             <TableHead>Course Code</TableHead>
                             <TableHead>Module Description</TableHead>
                             <TableHead className="text-center">Active</TableHead>
+                            <TableHead className="text-right">Actions</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -71,11 +74,19 @@ export default async function ModuleManagementPage() {
                                         </Badge>
                                     )}
                                 </TableCell>
+                                <TableCell className="text-right">
+                                    <Button asChild variant="outline" size="icon">
+                                        <Link href={`/admin/dashboard/modules/${mod.id}/edit`}>
+                                            <Pencil className="h-4 w-4" />
+                                            <span className="sr-only">Edit Module</span>
+                                        </Link>
+                                    </Button>
+                                </TableCell>
                             </TableRow>
                             ))
                         ) : (
                              <TableRow>
-                                <TableCell colSpan={3} className="h-24 text-center">
+                                <TableCell colSpan={4} className="h-24 text-center">
                                     No modules found. The database might be empty.
                                 </TableCell>
                             </TableRow>

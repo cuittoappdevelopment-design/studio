@@ -2,7 +2,7 @@
 
 import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
-import { collection, getDocs, doc, getDoc, writeBatch } from 'firebase/firestore';
+import { collection, getDocs, doc, getDoc, writeBatch, updateDoc } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
 
 const MasterModuleSchema = z.object({
@@ -14,6 +14,61 @@ const MasterModuleSchema = z.object({
 export type MasterModule = z.infer<typeof MasterModuleSchema> & {
     id: string;
 };
+
+const MasterModuleUpdateSchema = z.object({
+  id: z.string(),
+  description: z.string().min(1, "Description cannot be empty."),
+  active: z.boolean(),
+});
+
+export type ModuleUpdateState = {
+  message?: string | null;
+  error?: string | null;
+  errors?: {
+    description?: string[];
+    active?: string[];
+  }
+};
+
+export async function updateModule(prevState: ModuleUpdateState, formData: FormData): Promise<ModuleUpdateState> {
+    const rawData = {
+        id: formData.get('id'),
+        description: formData.get('description'),
+        active: formData.get('active') === 'on',
+    };
+
+    const validatedFields = MasterModuleUpdateSchema.safeParse(rawData);
+
+    if (!validatedFields.success) {
+        return {
+            error: 'Invalid module data.',
+            errors: validatedFields.error.flatten().fieldErrors,
+        };
+    }
+
+    const { id, description, active } = validatedFields.data;
+
+    try {
+        const moduleRef = doc(firestore, 'modules', id);
+        await updateDoc(moduleRef, {
+            description,
+            active,
+        });
+
+        revalidatePath('/admin/dashboard/modules');
+        revalidatePath(`/admin/dashboard/modules/${id}/edit`);
+
+        return { message: 'Module updated successfully.' };
+
+    } catch (e) {
+        console.error('Error updating module:', e);
+        if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
+            return { error: 'Database permission denied. Please check your Firestore security rules.' };
+        }
+        return { error: 'An unexpected error occurred while updating the module.' };
+    }
+}
+
 
 const modulesToSeed = [
   { courseCode: 'E', description: 'Personal Hygiene & General Appearance', active: true },
