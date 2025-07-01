@@ -1,0 +1,182 @@
+'use server';
+
+import { z } from 'zod';
+import { firestore } from '@/lib/firebase';
+import { collection, addDoc, getDocs, doc, getDoc, updateDoc, arrayUnion } from 'firebase/firestore';
+import { revalidatePath } from 'next/cache';
+
+// --- Course Schema and Type ---
+const CourseSchema = z.object({
+  name: z.string().min(1, 'Course name is required.'),
+  description: z.string().optional(),
+});
+
+export type Course = z.infer<typeof CourseSchema> & {
+    id: string;
+    modules?: Module[];
+    assignments?: Assignment[];
+};
+
+// --- Module Schema and Type ---
+export const ModuleSchema = z.object({
+    name: z.string().min(1, 'Module name is required.'),
+    description: z.string().optional(),
+});
+export type Module = z.infer<typeof ModuleSchema> & { id: string };
+
+// --- Assignment Schema and Type ---
+export const AssignmentSchema = z.object({
+    name: z.string().min(1, 'Assignment name is required.'),
+    weight: z.coerce.number().min(0, 'Weight must be positive.').max(100, 'Weight cannot exceed 100.'),
+});
+export type Assignment = z.infer<typeof AssignmentSchema> & { id: string };
+
+// --- State Types ---
+export type CourseActionState = {
+  message?: string | null;
+  error?: string | null;
+  errors?: {
+    name?: string[];
+    description?: string[];
+  }
+};
+
+export type ManageCourseActionState = {
+    message?: string | null;
+    error?: string | null;
+    errors?: any;
+};
+
+// --- Server Actions ---
+
+/**
+ * Adds a new course to the database.
+ */
+export async function addCourse(prevState: CourseActionState, formData: FormData): Promise<CourseActionState> {
+    const validatedFields = CourseSchema.safeParse({
+        name: formData.get('name'),
+        description: formData.get('description'),
+    });
+
+    if (!validatedFields.success) {
+        return {
+            error: 'Invalid data provided.',
+            errors: validatedFields.error.flatten().fieldErrors,
+        };
+    }
+
+    try {
+        await addDoc(collection(firestore, 'courses'), validatedFields.data);
+        revalidatePath('/admin/dashboard/courses');
+        return { message: `Course "${validatedFields.data.name}" added successfully.` };
+    } catch (e) {
+        console.error('Error adding course:', e);
+        return { error: 'An unexpected error occurred.' };
+    }
+}
+
+/**
+ * Fetches all courses from the database.
+ */
+export async function getCourses(): Promise<Course[]> {
+    try {
+        const coursesSnapshot = await getDocs(collection(firestore, 'courses'));
+        const coursesList = coursesSnapshot.docs.map(doc => ({
+            id: doc.id,
+            name: doc.data().name,
+            description: doc.data().description,
+            modules: doc.data().modules || [],
+            assignments: doc.data().assignments || [],
+        }));
+        return coursesList as Course[];
+    } catch (e) {
+        console.error('Error fetching courses:', e);
+        return [];
+    }
+}
+
+/**
+ * Fetches a single course by its ID.
+ */
+export async function getCourseById(id: string): Promise<Course | null> {
+    try {
+        const courseRef = doc(firestore, 'courses', id);
+        const docSnap = await getDoc(courseRef);
+
+        if (docSnap.exists()) {
+            const data = docSnap.data();
+            return {
+                id: docSnap.id,
+                name: data.name,
+                description: data.description,
+                modules: data.modules || [],
+                assignments: data.assignments || [],
+            } as Course;
+        }
+        return null;
+    } catch (e) {
+        console.error('Error fetching course by ID:', e);
+        return null;
+    }
+}
+
+
+/**
+ * Adds a module to a specific course.
+ */
+export async function addModuleToCourse(courseId: string, prevState: ManageCourseActionState, formData: FormData) {
+    const validatedFields = ModuleSchema.safeParse({
+        name: formData.get('name'),
+        description: formData.get('description'),
+    });
+    
+    if (!validatedFields.success) {
+        return { error: 'Invalid module data.', errors: validatedFields.error.flatten().fieldErrors };
+    }
+    
+    try {
+        const courseRef = doc(firestore, 'courses', courseId);
+        const newModule = {
+            id: `mod_${Date.now()}`, // Simple unique ID
+            ...validatedFields.data
+        };
+        await updateDoc(courseRef, {
+            modules: arrayUnion(newModule)
+        });
+        revalidatePath(`/admin/dashboard/courses/${courseId}`);
+        return { message: 'Module added successfully.' };
+    } catch (e) {
+        console.error('Error adding module:', e);
+        return { error: 'An unexpected error occurred while adding the module.' };
+    }
+}
+
+/**
+ * Adds an assignment to a specific course.
+ */
+export async function addAssignmentToCourse(courseId: string, prevState: ManageCourseActionState, formData: FormData) {
+    const validatedFields = AssignmentSchema.safeParse({
+        name: formData.get('name'),
+        weight: formData.get('weight'),
+    });
+    
+    if (!validatedFields.success) {
+        return { error: 'Invalid assignment data.', errors: validatedFields.error.flatten().fieldErrors };
+    }
+    
+    try {
+        const courseRef = doc(firestore, 'courses', courseId);
+        const newAssignment = {
+            id: `asn_${Date.now()}`, // Simple unique ID
+            ...validatedFields.data
+        };
+        await updateDoc(courseRef, {
+            assignments: arrayUnion(newAssignment)
+        });
+        revalidatePath(`/admin/dashboard/courses/${courseId}`);
+        return { message: 'Assignment added successfully.' };
+    } catch (e) {
+        console.error('Error adding assignment:', e);
+        return { error: 'An unexpected error occurred while adding the assignment.' };
+    }
+}
