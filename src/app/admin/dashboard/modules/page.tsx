@@ -47,9 +47,15 @@ export default function ModuleManagementPage() {
     return a.description.localeCompare(b.description);
   });
   
-  const filteredModules = sortedModules.filter(mod => 
-    mod.courseCode.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredModules = sortedModules.filter(mod => {
+    if (!searchTerm.trim()) {
+        return true;
+    }
+    const searchWords = searchTerm.toLowerCase().split(' ').filter(Boolean);
+    const textToSearch = `${mod.courseCode.toLowerCase()} ${mod.description.toLowerCase()}`;
+
+    return searchWords.every(word => textToSearch.includes(word));
+  });
 
   if (loading) {
       return (
@@ -91,13 +97,13 @@ export default function ModuleManagementPage() {
                     Master Module List
                 </CardTitle>
                 <CardDescription>
-                    This data is pre-populated. You can edit a module's description and status, add a new one, or search by course code.
+                    This data is pre-populated. You can edit a module's description and status, add a new one, or search by code or description.
                 </CardDescription>
                  <div className="relative pt-2">
                     <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
                         type="search"
-                        placeholder="Search by course code..."
+                        placeholder="Search by code or description..."
                         className="pl-8 w-full sm:w-1/2 md:w-1/3"
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
