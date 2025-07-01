@@ -12,9 +12,6 @@ const ClassSchema = z.object({
   duration: z.coerce.number().min(1, 'Duration must be at least 1 week.'),
   studentCount: z.coerce.number().min(1, 'Number of students must be at least 1.'),
   instructorId: z.string().min(1, 'Please select an instructor.'),
-  days: z.array(z.string()).min(1, { message: 'Please select at least one training day.' }),
-  includeSaturday: z.boolean().optional(),
-  includeSunday: z.boolean().optional(),
 });
 
 export type ClassActionState = {
@@ -26,7 +23,6 @@ export type ClassActionState = {
     duration?: string[];
     studentCount?: string[];
     instructorId?: string[];
-    days?: string[];
   }
 };
 
@@ -37,9 +33,6 @@ export async function addClass(prevState: ClassActionState, formData: FormData):
     duration: formData.get('duration'),
     studentCount: formData.get('studentCount'),
     instructorId: formData.get('instructorId'),
-    days: formData.getAll('days'),
-    includeSaturday: formData.get('includeSaturday') === 'on',
-    includeSunday: formData.get('includeSunday') === 'on',
   });
 
   if (!validatedFields.success) {
@@ -49,7 +42,7 @@ export async function addClass(prevState: ClassActionState, formData: FormData):
     };
   }
   
-  const { courseId, startDate, duration, studentCount, instructorId, days, includeSaturday, includeSunday } = validatedFields.data;
+  const { courseId, startDate, duration, studentCount, instructorId } = validatedFields.data;
 
   try {
     const courseRef = doc(firestore, 'courses', courseId);
@@ -78,9 +71,6 @@ export async function addClass(prevState: ClassActionState, formData: FormData):
         studentCount,
         instructorId,
         instructorName,
-        days,
-        includeSaturday: includeSaturday ?? false,
-        includeSunday: includeSunday ?? false,
         createdAt: new Date().toISOString(),
     };
 
@@ -108,9 +98,6 @@ export type ClassData = {
   instructorId: string;
   instructorName: string;
   createdAt: string;
-  days: string[];
-  includeSaturday: boolean;
-  includeSunday: boolean;
 }
 
 export async function getClasses(): Promise<ClassData[]> {

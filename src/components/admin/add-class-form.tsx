@@ -6,7 +6,6 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Loader2, PlusCircle, AlertCircle, CheckCircle, Calendar as CalendarIcon } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { addClass, type ClassActionState } from '@/app/admin/dashboard/classes/actions';
@@ -17,7 +16,6 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Calendar } from '@/components/ui/calendar';
 import { format, add } from 'date-fns';
 import { cn } from '@/lib/utils';
-import { Separator } from '../ui/separator';
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -49,8 +47,6 @@ type AddClassFormProps = {
     courses: Course[];
     instructors: UserData[];
 }
-
-const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
 
 export default function AddClassForm({ courses, instructors }: AddClassFormProps) {
     const formRef = useRef<HTMLFormElement>(null);
@@ -118,31 +114,6 @@ export default function AddClassForm({ courses, instructors }: AddClassFormProps
                         </Select>
                         {state.errors?.courseId && <p className="text-sm font-medium text-destructive">{state.errors.courseId[0]}</p>}
                     </div>
-
-                     <div className="space-y-4 rounded-md border p-4">
-                        <Label>Training Days</Label>
-                         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
-                            {weekdays.map(day => (
-                                <div key={day} className="flex items-center space-x-2">
-                                    <Checkbox id={`day-${day}`} name="days" value={day} />
-                                    <Label htmlFor={`day-${day}`} className="font-normal cursor-pointer">{day}</Label>
-                                </div>
-                            ))}
-                        </div>
-                        <Separator />
-                        <div className="flex items-center gap-6">
-                             <div className="flex items-center space-x-2">
-                                <Checkbox id="includeSaturday" name="includeSaturday" />
-                                <Label htmlFor="includeSaturday" className="font-normal cursor-pointer">Include Saturdays</Label>
-                            </div>
-                             <div className="flex items-center space-x-2">
-                                <Checkbox id="includeSunday" name="includeSunday" />
-                                <Label htmlFor="includeSunday" className="font-normal cursor-pointer">Include Sundays</Label>
-                            </div>
-                        </div>
-                         {state.errors?.days && <p className="text-sm font-medium text-destructive">{state.errors.days[0]}</p>}
-                    </div>
-
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div className="space-y-2">
