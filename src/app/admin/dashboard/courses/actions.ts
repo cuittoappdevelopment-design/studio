@@ -21,10 +21,8 @@ export type Course = z.infer<typeof CourseSchema> & {
 };
 
 // --- Module Schema and Type ---
-const ModuleSchema = z.object({
+const AddModuleSchema = z.object({
     moduleId: z.string().min(1, 'Please select a module.'),
-    status: z.enum(['Pending', 'Active', 'Completed']),
-    date: z.string().min(1, 'Please select a date.'),
 });
 
 export type Module = { 
@@ -219,10 +217,8 @@ export async function getCourseById(id: string): Promise<Course | null> {
  * Adds a module to a specific course.
  */
 export async function addModuleToCourse(courseId: string, prevState: ManageCourseActionState, formData: FormData) {
-    const validatedFields = ModuleSchema.safeParse({
+    const validatedFields = AddModuleSchema.safeParse({
         moduleId: formData.get('moduleId'),
-        status: formData.get('status'),
-        date: formData.get('date'),
     });
     
     if (!validatedFields.success) {
@@ -240,9 +236,9 @@ export async function addModuleToCourse(courseId: string, prevState: ManageCours
             id: `mod_${Date.now()}`, // Simple unique ID
             masterModuleId: validatedFields.data.moduleId,
             name: masterModule.description,
-            description: masterModule.description, // Can be expanded later
-            status: validatedFields.data.status,
-            date: validatedFields.data.date,
+            description: masterModule.description,
+            status: 'Pending',
+            date: new Date().toISOString(),
         };
 
         await updateDoc(courseRef, {
