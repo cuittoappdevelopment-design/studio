@@ -50,6 +50,7 @@ type AddClassFormProps = {
 }
 
 export default function AddClassForm({ courses, instructors }: AddClassFormProps) {
+    const [isFormVisible, setIsFormVisible] = useState(false);
     const formRef = useRef<HTMLFormElement>(null);
     const [state, formAction] = useActionState(addClass, initialState);
     
@@ -73,6 +74,7 @@ export default function AddClassForm({ courses, instructors }: AddClassFormProps
             setSelectedCourseId('');
             setClassroomNumber('');
             setGeneratedClassCode('');
+            setIsFormVisible(false);
         }
     }, [state.message]);
 
@@ -114,6 +116,15 @@ export default function AddClassForm({ courses, instructors }: AddClassFormProps
             setGeneratedClassCode('');
         }
     }, [selectedCourseId, classroomNumber, startDate, courses]);
+
+    if (!isFormVisible) {
+        return (
+            <Button onClick={() => setIsFormVisible(true)}>
+                <PlusCircle className="mr-2 h-4 w-4" />
+                Create New Class
+            </Button>
+        );
+    }
 
     return (
         <Card>
