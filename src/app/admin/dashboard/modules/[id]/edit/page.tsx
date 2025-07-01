@@ -67,16 +67,23 @@ export default function EditModulePage() {
   useEffect(() => {
     const userRole = localStorage.getItem('loggedInUserRole');
     setRole(userRole);
+  }, []);
 
-    if (id && (userRole === 'admin' || userRole === 'supervisor')) {
-        getModuleById(id).then(data => {
-            setModule(data);
-            setLoading(false);
-        });
-    } else {
-        setLoading(false);
+  useEffect(() => {
+    if (role === null) {
+      return;
     }
-  }, [id]);
+    
+    setLoading(true);
+    if (id && (role === 'admin' || role === 'supervisor')) {
+      getModuleById(id).then(data => {
+        setModule(data);
+        setLoading(false);
+      });
+    } else {
+      setLoading(false);
+    }
+  }, [id, role]);
 
 
   if (loading) {

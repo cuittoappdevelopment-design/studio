@@ -66,16 +66,21 @@ export default function EditStudentPage() {
   useEffect(() => {
     const userRole = localStorage.getItem('loggedInUserRole');
     setRole(userRole);
+  }, []);
 
-    if (id && (userRole === 'admin' || userRole === 'supervisor')) {
-        getStudentById(id).then(data => {
-            setStudent(data);
-            setLoading(false);
-        });
-    } else {
+  useEffect(() => {
+    if (role === null) return;
+    
+    setLoading(true);
+    if (id && (role === 'admin' || role === 'supervisor')) {
+      getStudentById(id).then(data => {
+        setStudent(data);
         setLoading(false);
+      });
+    } else {
+      setLoading(false);
     }
-  }, [id]);
+  }, [id, role]);
 
 
   if (loading) {

@@ -66,16 +66,21 @@ export default function EditEmployeePage() {
   useEffect(() => {
     const userRole = localStorage.getItem('loggedInUserRole');
     setRole(userRole);
+  }, []);
 
-    if (id && userRole === 'admin') {
-        getEmployeeById(id).then(data => {
-            setEmployee(data);
-            setLoading(false);
-        });
-    } else {
+  useEffect(() => {
+    if (role === null) return;
+    
+    setLoading(true);
+    if (id && role === 'admin') {
+      getEmployeeById(id).then(data => {
+        setEmployee(data);
         setLoading(false);
+      });
+    } else {
+      setLoading(false);
     }
-  }, [id]);
+  }, [id, role]);
 
 
   if (loading) {
