@@ -333,6 +333,17 @@ export async function deleteModule(moduleId: string): Promise<ModuleDeleteState>
     }
 
     try {
+        const moduleRef = doc(firestore, 'modules', moduleId);
+        const moduleSnap = await getDoc(moduleRef);
+
+        if (!moduleSnap.exists()) {
+             return { error: 'Module not found.' };
+        }
+
+        if (moduleSnap.data().active) {
+            return { error: 'This module is active and cannot be deleted. Please set it to inactive first.' };
+        }
+
         const coursesRef = collection(firestore, 'courses');
         const coursesSnapshot = await getDocs(coursesRef);
 
@@ -350,7 +361,6 @@ export async function deleteModule(moduleId: string): Promise<ModuleDeleteState>
             return { error: 'This module is in use by at least one course and cannot be deleted.' };
         }
 
-        const moduleRef = doc(firestore, 'modules', moduleId);
         await deleteDoc(moduleRef);
 
         revalidatePath('/admin/dashboard/modules');

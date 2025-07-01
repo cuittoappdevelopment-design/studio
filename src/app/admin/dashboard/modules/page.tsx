@@ -222,6 +222,8 @@ export default function ModuleManagementPage() {
                                                     <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
                                                     <AlertDialogDescription>
                                                         This action cannot be undone. This will permanently delete the module "{mod.description}".
+                                                        <br/><br/>
+                                                        A module can only be deleted if it is <strong>inactive</strong> and <strong>not currently in use</strong> by any course.
                                                     </AlertDialogDescription>
                                                     </AlertDialogHeader>
                                                     <AlertDialogFooter>
