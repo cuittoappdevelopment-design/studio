@@ -10,6 +10,7 @@ import { Loader2, Save, AlertCircle, CheckCircle, Calendar as CalendarIcon } fro
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { updateClass, type ClassActionState, type ClassData } from '@/app/admin/dashboard/classes/actions';
 import type { UserData } from '@/app/admin/dashboard/actions';
+import type { Course } from '@/app/admin/dashboard/courses/actions';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
@@ -43,7 +44,7 @@ const initialState: ClassActionState = {
   errors: {},
 };
 
-export default function EditClassForm({ classData, instructors }: { classData: ClassData, instructors: UserData[] }) {
+export default function EditClassForm({ classData, course, instructors }: { classData: ClassData, course: Course, instructors: UserData[] }) {
   const updateClassAction = updateClass.bind(null, classData.id);
   const [state, formAction] = useActionState(updateClassAction, initialState);
   
@@ -52,6 +53,10 @@ export default function EditClassForm({ classData, instructors }: { classData: C
   const [durationDays, setDurationDays] = useState<number>(classData.durationDays);
   const [dayType, setDayType] = useState<'consecutive' | 'working'>(classData.dayType);
   const [endDate, setEndDate] = useState<string | null>(null);
+
+  const [classroomNumber, setClassroomNumber] = useState<string>(classData.classroomNumber);
+  const [generatedClassCode, setGeneratedClassCode] = useState<string>(classData.classCode);
+
 
   useEffect(() => {
       if (startDate && (durationWeeks > 0 || durationDays > 0)) {
@@ -68,6 +73,25 @@ export default function EditClassForm({ classData, instructors }: { classData: C
           setEndDate(null);
       }
   }, [startDate, durationWeeks, durationDays, dayType]);
+
+  useEffect(() => {
+    if (course && startDate) {
+        const courseCode = course.courseCode?.toUpperCase() || 'COURSE';
+        const formattedDate = format(startDate, 'ddMMyyyy');
+        
+        const classCodeParts = [courseCode];
+        const trimmedClassroom = classroomNumber.trim();
+        if (trimmedClassroom) {
+            classCodeParts.push(trimmedClassroom);
+        }
+        classCodeParts.push(formattedDate);
+        
+        setGeneratedClassCode(classCodeParts.join('-'));
+    } else {
+        setGeneratedClassCode('');
+    }
+  }, [course, classroomNumber, startDate]);
+
 
   return (
     <Card>
@@ -101,12 +125,25 @@ export default function EditClassForm({ classData, instructors }: { classData: C
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="space-y-2">
                     <Label htmlFor="classroomNumber">Classroom Number</Label>
-                    <Input id="classroomNumber" name="classroomNumber" defaultValue={classData.classroomNumber} required />
+                    <Input 
+                        id="classroomNumber" 
+                        name="classroomNumber" 
+                        value={classroomNumber}
+                        onChange={(e) => setClassroomNumber(e.target.value)}
+                        required 
+                    />
                     {state.errors?.classroomNumber && <p className="text-sm font-medium text-destructive">{state.errors.classroomNumber[0]}</p>}
                 </div>
                 <div className="space-y-2">
-                    <Label htmlFor="classCode">Class Code</Label>
-                    <Input id="classCode" name="classCode" defaultValue={classData.classCode} required />
+                    <Label htmlFor="classCode_display">Class Code</Label>
+                    <Input 
+                        id="classCode_display" 
+                        name="classCode_display"
+                        value={generatedClassCode}
+                        disabled
+                    />
+                    <input type="hidden" name="classCode" value={generatedClassCode} />
+                    <p className="text-sm text-muted-foreground">Auto-generated from course, classroom, and date.</p>
                     {state.errors?.classCode && <p className="text-sm font-medium text-destructive">{state.errors.classCode[0]}</p>}
                 </div>
             </div>

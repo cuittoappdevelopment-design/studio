@@ -1,6 +1,7 @@
 'use server';
 
 import { getClassById } from '../actions';
+import { getCourseById } from '../../courses/actions';
 import { getUsers } from '../../actions';
 import EditClassForm from '@/components/admin/edit-class-form';
 import ManageEnrollment from '@/components/admin/manage-enrollment';
@@ -25,6 +26,33 @@ export default async function ManageClassPage({ params }: { params: { id: string
                             <CardTitle>Class Not Found</CardTitle>
                             <CardDescription>
                                 The class you are trying to manage does not exist.
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                            <Button asChild variant="outline">
+                                <Link href="/admin/dashboard/classes">
+                                    <ArrowLeft className="mr-2 h-4 w-4" />
+                                    Back to Class Management
+                                </Link>
+                            </Button>
+                        </CardContent>
+                    </Card>
+                </div>
+            </div>
+        );
+    }
+    
+    const course = await getCourseById(classData.courseId);
+
+    if (!course) {
+         return (
+            <div className="p-4 md:p-8">
+                <div className="max-w-4xl mx-auto">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Course Not Found</CardTitle>
+                            <CardDescription>
+                                The course associated with this class could not be found. It may have been deleted.
                             </CardDescription>
                         </CardHeader>
                         <CardContent>
@@ -69,7 +97,7 @@ export default async function ManageClassPage({ params }: { params: { id: string
                 </div>
 
                 <div className="grid md:grid-cols-2 gap-8 items-start">
-                    <EditClassForm classData={classData} instructors={allInstructors} />
+                    <EditClassForm classData={classData} course={course} instructors={allInstructors} />
                     <ManageEnrollment classData={classData} allStudents={allStudents} />
                 </div>
             </div>
