@@ -84,6 +84,11 @@ export type CourseAssignmentActionState = {
     reset_form?: boolean;
 };
 
+export type CourseModuleActionState = {
+    message?: string | null;
+    error?: string | null;
+};
+
 
 // --- Server Actions ---
 
@@ -240,12 +245,24 @@ export async function addModuleToCourse(courseId: string, prevState: ManageCours
     }
     
     try {
+        const courseRef = doc(firestore, 'courses', courseId);
+        const courseSnap = await getDoc(courseRef);
+
+        if (!courseSnap.exists()) {
+            return { error: 'Course not found.' };
+        }
+        
+        const courseData = courseSnap.data() as Course;
+        const alreadyExists = (courseData.modules || []).some(m => m.masterModuleId === validatedFields.data.moduleId);
+        if (alreadyExists) {
+            return { error: 'This module has already been added to the course.' };
+        }
+
         const masterModule = await getMasterModuleById(validatedFields.data.moduleId);
         if (!masterModule) {
             return { error: 'The selected module could not be found.' };
         }
 
-        const courseRef = doc(firestore, 'courses', courseId);
         const newModule: Module = {
             id: `mod_${Date.now()}`, // Simple unique ID
             masterModuleId: validatedFields.data.moduleId,
@@ -263,6 +280,9 @@ export async function addModuleToCourse(courseId: string, prevState: ManageCours
         return { message: 'Module added successfully.' };
     } catch (e) {
         console.error('Error adding module:', e);
+        if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
+            return { error: 'Database permission denied. Please check your Firestore security rules.' };
+        }
         return { error: 'An unexpected error occurred while adding the module.' };
     }
 }
@@ -406,6 +426,40 @@ export async function deleteAssignmentFromCourse(courseId: string, assignmentId:
         return { message: 'Assignment removed from course successfully.' };
     } catch (e) {
         console.error('Error deleting assignment from course:', e);
+         if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
+            return { error: 'Database permission denied. Please check your Firestore security rules.' };
+        }
+        return { error: 'An unexpected error occurred.' };
+    }
+}
+
+/**
+ * Deletes a module from a specific course.
+ */
+export async function deleteModuleFromCourse(courseId: string, moduleId: string): Promise<CourseModuleActionState> {
+    try {
+        const courseRef = doc(firestore, 'courses', courseId);
+        const courseSnap = await getDoc(courseRef);
+
+        if (!courseSnap.exists()) {
+            return { error: 'Course not found.' };
+        }
+
+        const courseData = courseSnap.data() as Course;
+        let modules = courseData.modules || [];
+        
+        const updatedModules = modules.filter(m => m.id !== moduleId);
+
+        if (updatedModules.length === modules.length) {
+            return { error: 'Module not found in this course.' };
+        }
+
+        await updateDoc(courseRef, { modules: updatedModules });
+
+        revalidatePath(`/admin/dashboard/courses/${courseId}`);
+        return { message: 'Module removed from course successfully.' };
+    } catch (e) {
+        console.error('Error deleting module from course:', e);
          if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
             return { error: 'Database permission denied. Please check your Firestore security rules.' };
         }

@@ -10,6 +10,7 @@ import AddAssignmentForm from '@/components/admin/add-assignment-form';
 import { getActiveModules } from '../../modules/actions';
 import { getAssignments } from '../../assignments/actions';
 import { Badge } from '@/components/ui/badge';
+import CourseModulesList from '@/components/admin/course-modules-list';
 
 export default async function ManageCoursePage({ params }: { params: { id: string } }) {
     const course = await getCourseById(params.id);
@@ -46,15 +47,6 @@ export default async function ManageCoursePage({ params }: { params: { id: strin
         ? allActiveModules.filter(module => module.courseCode.toUpperCase() === course.courseCode?.toUpperCase())
         : allActiveModules;
 
-    const getStatusVariant = (status: string) => {
-        switch (status) {
-            case 'Completed': return 'default';
-            case 'Active': return 'secondary';
-            case 'Pending': return 'outline';
-            default: return 'outline';
-        }
-    }
-
     return (
         <div className="p-4 md:p-8">
             <div className="max-w-4xl mx-auto space-y-8">
@@ -90,20 +82,7 @@ export default async function ManageCoursePage({ params }: { params: { id: strin
                                 <CardTitle>Existing Modules</CardTitle>
                             </CardHeader>
                             <CardContent>
-                                {course.modules && course.modules.length > 0 ? (
-                                    <ul className="space-y-3">
-                                        {course.modules.map(module => (
-                                            <li key={module.id} className="border-b pb-3 last:border-b-0">
-                                                <p className="font-semibold">{module.name}</p>
-                                                <div className="mt-1">
-                                                     <Badge variant={getStatusVariant(module.status)} className="capitalize">{module.status}</Badge>
-                                                </div>
-                                            </li>
-                                        ))}
-                                    </ul>
-                                ) : (
-                                    <p className="text-sm text-muted-foreground">No modules added yet.</p>
-                                )}
+                               <CourseModulesList courseId={course.id} modules={course.modules || []} />
                             </CardContent>
                         </Card>
                         <AddModuleForm courseId={course.id} activeModules={relevantModules} />
