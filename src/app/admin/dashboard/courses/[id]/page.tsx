@@ -7,12 +7,14 @@ import { Separator } from '@/components/ui/separator';
 import AddModuleForm from '@/components/admin/add-module-form';
 import AddAssignmentForm from '@/components/admin/add-assignment-form';
 import { getActiveModules } from '../../modules/actions';
+import { getAssignments } from '../../assignments/actions';
 import { Badge } from '@/components/ui/badge';
 import { format } from 'date-fns';
 
 export default async function ManageCoursePage({ params }: { params: { id: string } }) {
     const course = await getCourseById(params.id);
     const activeModules = await getActiveModules();
+    const masterAssignments = await getAssignments();
 
     if (!course) {
         return (
@@ -127,7 +129,7 @@ export default async function ManageCoursePage({ params }: { params: { id: strin
                                 )}
                             </CardContent>
                         </Card>
-                         <AddAssignmentForm courseId={course.id} />
+                         <AddAssignmentForm courseId={course.id} masterAssignments={masterAssignments} />
                     </div>
                 </div>
 

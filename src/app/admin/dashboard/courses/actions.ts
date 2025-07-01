@@ -5,6 +5,7 @@ import { firestore } from '@/lib/firebase';
 import { collection, addDoc, getDocs, doc, getDoc, updateDoc, arrayUnion } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
 import { getModuleById as getMasterModuleById } from '../modules/actions';
+import { getAssignmentById as getMasterAssignmentById } from '../assignments/actions';
 
 // --- Course Schema and Type ---
 const CourseSchema = z.object({
@@ -37,10 +38,16 @@ export type Module = {
 
 // --- Assignment Schema and Type ---
 const AssignmentSchema = z.object({
-    name: z.string().min(1, 'Assignment name is required.'),
+    assignmentId: z.string().min(1, 'Please select an assignment.'),
     weight: z.coerce.number().min(0, 'Weight must be positive.').max(100, 'Weight cannot exceed 100.'),
 });
-export type Assignment = z.infer<typeof AssignmentSchema> & { id: string };
+export type Assignment = {
+    id: string;
+    masterAssignmentId: string;
+    name: string;
+    description?: string;
+    weight: number;
+};
 
 // --- State Types ---
 export type CourseActionState = {
@@ -153,7 +160,7 @@ export async function addModuleToCourse(courseId: string, prevState: ManageCours
         }
 
         const courseRef = doc(firestore, 'courses', courseId);
-        const newModule = {
+        const newModule: Module = {
             id: `mod_${Date.now()}`, // Simple unique ID
             masterModuleId: validatedFields.data.moduleId,
             name: masterModule.description,
@@ -179,7 +186,7 @@ export async function addModuleToCourse(courseId: string, prevState: ManageCours
  */
 export async function addAssignmentToCourse(courseId: string, prevState: ManageCourseActionState, formData: FormData) {
     const validatedFields = AssignmentSchema.safeParse({
-        name: formData.get('name'),
+        assignmentId: formData.get('assignmentId'),
         weight: formData.get('weight'),
     });
     
@@ -188,11 +195,20 @@ export async function addAssignmentToCourse(courseId: string, prevState: ManageC
     }
     
     try {
+        const masterAssignment = await getMasterAssignmentById(validatedFields.data.assignmentId);
+        if (!masterAssignment) {
+            return { error: 'The selected assignment could not be found.' };
+        }
+
         const courseRef = doc(firestore, 'courses', courseId);
-        const newAssignment = {
-            id: `asn_${Date.now()}`, // Simple unique ID
-            ...validatedFields.data
+        const newAssignment: Assignment = {
+            id: `asn_${Date.now()}`,
+            masterAssignmentId: validatedFields.data.assignmentId,
+            name: masterAssignment.name,
+            description: masterAssignment.description,
+            weight: validatedFields.data.weight,
         };
+
         await updateDoc(courseRef, {
             assignments: arrayUnion(newAssignment)
         });

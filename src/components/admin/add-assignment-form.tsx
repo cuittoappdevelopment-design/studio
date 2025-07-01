@@ -3,12 +3,13 @@
 import { useActionState, useEffect, useRef } from 'react';
 import { useFormStatus } from 'react-dom';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Loader2, PlusCircle, AlertCircle, CheckCircle } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { addAssignmentToCourse, type ManageCourseActionState } from '@/app/admin/dashboard/courses/actions';
+import type { MasterAssignment } from '@/app/admin/dashboard/assignments/actions';
 import {
   Select,
   SelectContent,
@@ -43,15 +44,7 @@ const initialState: ManageCourseActionState = {
   errors: {},
 };
 
-const assignmentTypes = [
-    'Final Assessment',
-    'Practical Assessment',
-    'Class Test 1',
-    'Class Test 2',
-    'Class Test 3',
-];
-
-export default function AddAssignmentForm({ courseId }: { courseId: string }) {
+export default function AddAssignmentForm({ courseId, masterAssignments }: { courseId: string, masterAssignments: MasterAssignment[] }) {
     const formRef = useRef<HTMLFormElement>(null);
     const addAssignmentAction = addAssignmentToCourse.bind(null, courseId);
     const [state, formAction] = useActionState(addAssignmentAction, initialState);
@@ -84,20 +77,20 @@ export default function AddAssignmentForm({ courseId }: { courseId: string }) {
                         </Alert>
                     )}
                     <div className="space-y-2">
-                        <Label htmlFor="assignment-name">Assignment Name</Label>
-                        <Select name="name" required>
-                            <SelectTrigger id="assignment-name">
-                                <SelectValue placeholder="Select an assignment type" />
+                        <Label htmlFor="assignmentId">Assignment Name</Label>
+                        <Select name="assignmentId" required>
+                            <SelectTrigger id="assignmentId">
+                                <SelectValue placeholder="Select an assignment" />
                             </SelectTrigger>
                             <SelectContent>
-                                {assignmentTypes.map((type) => (
-                                    <SelectItem key={type} value={type}>
-                                        {type}
+                                {masterAssignments.map((asn) => (
+                                    <SelectItem key={asn.id} value={asn.id}>
+                                        {asn.name}
                                     </SelectItem>
                                 ))}
                             </SelectContent>
                         </Select>
-                        {state.errors?.name && <p className="text-sm font-medium text-destructive">{state.errors.name[0]}</p>}
+                        {state.errors?.assignmentId && <p className="text-sm font-medium text-destructive">{state.errors.assignmentId[0]}</p>}
                     </div>
                      <div className="space-y-2">
                         <Label htmlFor="assignment-weight">Weight (%)</Label>
