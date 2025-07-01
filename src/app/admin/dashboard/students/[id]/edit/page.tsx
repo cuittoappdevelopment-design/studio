@@ -56,6 +56,7 @@ function AccessDeniedCard() {
 }
 
 export default function EditStudentPage({ params }: { params: { id: string } }) {
+  const { id } = params;
   const [role, setRole] = useState<string | null>(null);
   const [student, setStudent] = useState<UserData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -65,14 +66,14 @@ export default function EditStudentPage({ params }: { params: { id: string } }) 
     setRole(userRole);
 
     if (userRole === 'admin' || userRole === 'supervisor') {
-        getStudentById(params.id).then(data => {
+        getStudentById(id).then(data => {
             setStudent(data);
             setLoading(false);
         });
     } else {
         setLoading(false);
     }
-  }, [params.id]);
+  }, [id]);
 
 
   if (loading) {

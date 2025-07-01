@@ -56,6 +56,7 @@ function AccessDeniedCard() {
 }
 
 export default function EditEmployeePage({ params }: { params: { id: string } }) {
+  const { id } = params;
   const [role, setRole] = useState<string | null>(null);
   const [employee, setEmployee] = useState<UserData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -65,14 +66,14 @@ export default function EditEmployeePage({ params }: { params: { id: string } })
     setRole(userRole);
 
     if (userRole === 'admin') {
-        getEmployeeById(params.id).then(data => {
+        getEmployeeById(id).then(data => {
             setEmployee(data);
             setLoading(false);
         });
     } else {
         setLoading(false);
     }
-  }, [params.id]);
+  }, [id]);
 
 
   if (loading) {

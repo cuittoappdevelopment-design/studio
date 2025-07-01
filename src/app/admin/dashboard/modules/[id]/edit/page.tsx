@@ -57,6 +57,7 @@ function AccessDeniedCard() {
 
 
 export default function EditModulePage({ params }: { params: { id: string } }) {
+  const { id } = params;
   const [role, setRole] = useState<string | null>(null);
   const [module, setModule] = useState<MasterModule | null>(null);
   const [loading, setLoading] = useState(true);
@@ -66,14 +67,14 @@ export default function EditModulePage({ params }: { params: { id: string } }) {
     setRole(userRole);
 
     if (userRole === 'admin' || userRole === 'supervisor') {
-        getModuleById(params.id).then(data => {
+        getModuleById(id).then(data => {
             setModule(data);
             setLoading(false);
         });
     } else {
         setLoading(false);
     }
-  }, [params.id]);
+  }, [id]);
 
 
   if (loading) {
