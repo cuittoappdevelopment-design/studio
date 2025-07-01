@@ -1,8 +1,9 @@
+
 import { getCourseById } from '../actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { ArrowLeft, BookOpen, ClipboardCheck, ListOrdered, Percent, BadgeAlert } from 'lucide-react';
+import { ArrowLeft, BookOpen, ClipboardCheck, ListOrdered } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
 import AddModuleForm from '@/components/admin/add-module-form';
 import CourseAssignmentsList from '@/components/admin/course-assignments-list';
