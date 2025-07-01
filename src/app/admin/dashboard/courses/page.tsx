@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { getCourses, type Course } from './actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
-import { BookCopy, PlusCircle, ArrowRight, Book } from 'lucide-react';
+import { BookCopy, PlusCircle, ArrowRight, Book, BookMarked } from 'lucide-react';
 
 function CourseItem({ course }: { course: Course }) {
     return (
@@ -36,12 +36,20 @@ export default async function CourseManagementPage() {
                     Create, view, and manage courses, modules, and assignments.
                 </p>
             </div>
-            <Button asChild>
-                <Link href="/admin/dashboard/courses/new">
-                    <PlusCircle className="mr-2 h-4 w-4" />
-                    Add New Course
-                </Link>
-            </Button>
+            <div className="flex items-center gap-2">
+                <Button asChild variant="outline">
+                    <Link href="/admin/dashboard/modules">
+                        <BookMarked className="mr-2 h-4 w-4" />
+                        Manage Master Modules
+                    </Link>
+                </Button>
+                <Button asChild>
+                    <Link href="/admin/dashboard/courses/new">
+                        <PlusCircle className="mr-2 h-4 w-4" />
+                        Add New Course
+                    </Link>
+                </Button>
+            </div>
         </div>
 
         <Card>

@@ -13,7 +13,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from '@/components/ui/badge';
-import { BookMarked, CheckCircle, XCircle, Pencil, PlusCircle, Search, Trash2 } from 'lucide-react';
+import { BookMarked, CheckCircle, XCircle, Pencil, PlusCircle, Search, Trash2, ArrowLeft } from 'lucide-react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { format } from 'date-fns';
@@ -120,6 +120,14 @@ export default function ModuleManagementPage() {
   return (
     <div className="p-4 md:p-8">
       <div className="max-w-4xl mx-auto">
+        <div className="mb-4">
+            <Button asChild variant="outline">
+                <Link href="/admin/dashboard/courses">
+                    <ArrowLeft className="mr-2 h-4 w-4" />
+                    Back to Course Management
+                </Link>
+            </Button>
+        </div>
         <div className="flex items-center justify-between mb-8">
             <div>
                 <h1 className="text-3xl font-bold font-headline">Module Management</h1>
