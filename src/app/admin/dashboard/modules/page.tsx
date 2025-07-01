@@ -28,14 +28,13 @@ async function seedDataIfNeeded() {
 export default async function ModuleManagementPage() {
   const modules = await seedDataIfNeeded();
 
-  // Sort by creation date, newest first. Fallback for older data.
+  // Sort by course code, then by description.
   modules.sort((a, b) => {
-    if (a.createdAt && b.createdAt) {
-      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    const courseCodeCompare = a.courseCode.localeCompare(b.courseCode);
+    if (courseCodeCompare !== 0) {
+      return courseCodeCompare;
     }
-    if (a.createdAt) return -1;
-    if (b.createdAt) return 1;
-    return 0;
+    return a.description.localeCompare(b.description);
   });
 
   return (
