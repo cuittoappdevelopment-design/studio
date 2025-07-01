@@ -10,7 +10,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from '@/components/ui/badge';
-import { BookMarked, CheckCircle, XCircle, Pencil } from 'lucide-react';
+import { BookMarked, CheckCircle, XCircle, Pencil, PlusCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 async function seedDataIfNeeded() {
@@ -30,11 +30,19 @@ export default async function ModuleManagementPage() {
   return (
     <div className="p-4 md:p-8">
       <div className="max-w-4xl mx-auto">
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold font-headline">Module Management</h1>
-          <p className="text-muted-foreground mt-1">
-            A master list of all available modules in the system.
-          </p>
+        <div className="flex items-center justify-between mb-8">
+            <div>
+                <h1 className="text-3xl font-bold font-headline">Module Management</h1>
+                <p className="text-muted-foreground mt-1">
+                    A master list of all available modules in the system.
+                </p>
+            </div>
+            <Button asChild>
+                <Link href="/admin/dashboard/modules/new">
+                    <PlusCircle className="mr-2 h-4 w-4" />
+                    Add New Module
+                </Link>
+            </Button>
         </div>
 
         <Card>
@@ -44,7 +52,7 @@ export default async function ModuleManagementPage() {
                     Master Module List
                 </CardTitle>
                 <CardDescription>
-                    This data is pre-populated. You can edit a module's description and status.
+                    This data is pre-populated. You can edit a module's description and status, or add a new one.
                 </CardDescription>
             </CardHeader>
             <CardContent>

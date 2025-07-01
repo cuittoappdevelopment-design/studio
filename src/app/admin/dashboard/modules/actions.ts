@@ -2,7 +2,7 @@
 
 import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
-import { collection, getDocs, doc, getDoc, writeBatch, updateDoc } from 'firebase/firestore';
+import { collection, addDoc, getDocs, doc, getDoc, writeBatch, updateDoc } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
 
 const MasterModuleSchema = z.object({
@@ -14,6 +14,51 @@ const MasterModuleSchema = z.object({
 export type MasterModule = z.infer<typeof MasterModuleSchema> & {
     id: string;
 };
+
+const MasterModuleAddSchema = z.object({
+  courseCode: z.string().min(1, 'Course code is required.'),
+  description: z.string().min(1, 'Description is required.'),
+  active: z.boolean(),
+});
+
+export type ModuleAddState = {
+  message?: string | null;
+  error?: string | null;
+  errors?: {
+    courseCode?: string[];
+    description?: string[];
+    active?: string[];
+  }
+};
+
+export async function addModule(prevState: ModuleAddState, formData: FormData): Promise<ModuleAddState> {
+    const rawData = {
+        courseCode: formData.get('courseCode'),
+        description: formData.get('description'),
+        active: formData.get('active') === 'on',
+    };
+
+    const validatedFields = MasterModuleAddSchema.safeParse(rawData);
+
+    if (!validatedFields.success) {
+        return {
+            error: 'Invalid module data.',
+            errors: validatedFields.error.flatten().fieldErrors,
+        };
+    }
+
+    try {
+        await addDoc(collection(firestore, 'modules'), validatedFields.data);
+        revalidatePath('/admin/dashboard/modules');
+        return { message: 'Module added successfully.' };
+    } catch (e) {
+        console.error('Error adding module:', e);
+        if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
+            return { error: 'Database permission denied. Please check your Firestore security rules.' };
+        }
+        return { error: 'An unexpected error occurred while adding the module.' };
+    }
+}
 
 const MasterModuleUpdateSchema = z.object({
   id: z.string(),
