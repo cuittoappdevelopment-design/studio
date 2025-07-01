@@ -9,6 +9,13 @@ import { Label } from '@/components/ui/label';
 import { Loader2, PlusCircle, AlertCircle, CheckCircle } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { addAssignmentToCourse, type ManageCourseActionState } from '@/app/admin/dashboard/courses/actions';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -35,6 +42,14 @@ const initialState: ManageCourseActionState = {
   error: null,
   errors: {},
 };
+
+const assignmentTypes = [
+    'Final Assessment',
+    'Practical Assessment',
+    'Class Test 1',
+    'Class Test 2',
+    'Class Test 3',
+];
 
 export default function AddAssignmentForm({ courseId }: { courseId: string }) {
     const formRef = useRef<HTMLFormElement>(null);
@@ -70,7 +85,18 @@ export default function AddAssignmentForm({ courseId }: { courseId: string }) {
                     )}
                     <div className="space-y-2">
                         <Label htmlFor="assignment-name">Assignment Name</Label>
-                        <Input id="assignment-name" name="name" placeholder="e.g., Final Assessment" required />
+                        <Select name="name" required>
+                            <SelectTrigger id="assignment-name">
+                                <SelectValue placeholder="Select an assignment type" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {assignmentTypes.map((type) => (
+                                    <SelectItem key={type} value={type}>
+                                        {type}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
                         {state.errors?.name && <p className="text-sm font-medium text-destructive">{state.errors.name[0]}</p>}
                     </div>
                      <div className="space-y-2">
