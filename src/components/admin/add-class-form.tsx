@@ -294,8 +294,11 @@ export default function AddClassForm({ courses, instructors }: AddClassFormProps
                     </div>
 
                 </CardContent>
-                <CardFooter>
+                <CardFooter className="flex items-center gap-4">
                     <SubmitButton />
+                    <Button variant="ghost" type="button" onClick={() => setIsFormVisible(false)}>
+                        Cancel
+                    </Button>
                 </CardFooter>
             </form>
         </Card>

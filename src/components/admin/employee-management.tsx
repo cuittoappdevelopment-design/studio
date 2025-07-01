@@ -36,7 +36,7 @@ const initialState: UserState = {
   error: null,
 };
 
-function UserForm() {
+function UserForm({ onCancel }: { onCancel: () => void }) {
   const [state, formAction] = useActionState(addUser, initialState);
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -96,7 +96,10 @@ function UserForm() {
             <Label htmlFor="employee-password">Password</Label>
             <Input id="employee-password" name="password" type="password" placeholder="Required for new users" />
         </div>
-        <SubmitButton />
+        <div className="flex items-center gap-4">
+          <SubmitButton />
+          <Button variant="ghost" type="button" onClick={onCancel}>Cancel</Button>
+        </div>
      </form>
   )
 }
@@ -120,7 +123,7 @@ export default function EmployeeManagement() {
         <CardDescription>Fill out the form to add a new employee. If a user with the same email already exists, they will be assigned the employee role. Otherwise, a new user will be created.</CardDescription>
       </CardHeader>
       <CardContent>
-        <UserForm />
+        <UserForm onCancel={() => setIsFormVisible(false)} />
       </CardContent>
     </Card>
   );
