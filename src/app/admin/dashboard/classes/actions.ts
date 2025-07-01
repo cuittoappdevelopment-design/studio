@@ -25,9 +25,17 @@ const ClassSchema = z.object({
 });
 
 const ClassUpdateSchema = z.object({
+  classCode: z.string().min(1, 'Class code is required.'),
   classroomNumber: z.string().min(1, 'Classroom number is required.'),
+  startDate: z.string().min(1, 'Start date is required.'),
+  durationWeeks: z.coerce.number().min(0, 'Weeks must be a positive number.').default(0),
+  durationDays: z.coerce.number().min(0, 'Days must be a positive number.').default(0),
+  dayType: z.enum(['consecutive', 'working']),
   classCapacity: z.coerce.number().min(1, 'Class capacity must be at least 1.'),
   instructorId: z.string().min(1, 'Please select an instructor.'),
+}).refine(data => data.durationWeeks > 0 || data.durationDays > 0, {
+    message: 'Total duration cannot be zero.',
+    path: ['durationDays'],
 });
 
 const EnrollStudentSchema = z.object({
@@ -150,9 +158,13 @@ export async function getClassById(id: string): Promise<ClassData | null> {
         const docSnap = await getDoc(classRef);
         if (!docSnap.exists()) return null;
         
+        const data = docSnap.data();
         return {
             id: docSnap.id,
-            ...docSnap.data()
+            ...data,
+            durationWeeks: data.durationWeeks ?? data.duration ?? 0,
+            durationDays: data.durationDays ?? 0,
+            dayType: data.dayType ?? 'consecutive'
         } as ClassData;
     } catch (e) {
         console.error('Error fetching class by ID:', e);
@@ -168,25 +180,47 @@ export async function updateClass(classId: string, prevState: ClassActionState, 
     }
 
     try {
-        const { classroomNumber, classCapacity, instructorId } = validatedFields.data;
+        const { classCode, classroomNumber, startDate, durationWeeks, durationDays, dayType, classCapacity, instructorId } = validatedFields.data;
         const classRef = doc(firestore, 'classes', classId);
 
         const instructorRef = doc(firestore, 'users', instructorId);
         const instructorSnap = await getDoc(instructorRef);
         if (!instructorSnap.exists()) return { error: 'Selected instructor not found.' };
 
-        await updateDoc(classRef, {
+        const parsedStartDate = parseISO(startDate);
+        let endDate: Date;
+
+        if (dayType === 'consecutive') {
+            const totalDays = durationWeeks * 7 + durationDays;
+            endDate = add(parsedStartDate, { days: Math.max(0, totalDays - 1) });
+        } else {
+            const totalBusinessDays = durationWeeks * 5 + durationDays;
+            endDate = addBusinessDays(parsedStartDate, Math.max(0, totalBusinessDays - 1));
+        }
+        
+        const updateData = {
+            classCode,
             classroomNumber,
+            startDate,
+            durationWeeks,
+            durationDays,
+            dayType,
             classCapacity,
             instructorId,
             instructorName: instructorSnap.data().name,
-        });
+            endDate: format(endDate, 'yyyy-MM-dd'),
+        };
+
+        await updateDoc(classRef, updateData);
 
         revalidatePath('/admin/dashboard/classes');
         revalidatePath(`/admin/dashboard/classes/${classId}`);
         return { message: 'Class details updated successfully.' };
     } catch(e) {
         console.error('Error updating class:', e);
+        if (e instanceof Error && e.message.includes('permission-denied')) {
+            return { error: 'Database permission denied.' };
+        }
         return { error: 'An unexpected error occurred.' };
     }
 }
