@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Loader2, UserPlus, AlertCircle, CheckCircle } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { addUser, type UserState } from '@/app/admin/dashboard/actions';
+import { Checkbox } from '../ui/checkbox';
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -79,6 +80,17 @@ function UserForm() {
         <div className="space-y-2">
             <Label htmlFor="employee-payroll-number">Payroll Number (Optional)</Label>
             <Input id="employee-payroll-number" name="payrollNumber" placeholder="e.g., 98765" />
+        </div>
+        <div className="flex items-center space-x-3">
+            <Checkbox id="employee-is-instructor" name="isInstructor" />
+            <div className="grid gap-1.5 leading-none">
+                <Label htmlFor="employee-is-instructor" className="cursor-pointer">
+                    Instructor
+                </Label>
+                <p className="text-sm text-muted-foreground">
+                    Mark this employee as an instructor for classes.
+                </p>
+            </div>
         </div>
         <div className="space-y-2">
             <Label htmlFor="employee-password">Password</Label>

@@ -10,6 +10,7 @@ import { Loader2, Save, AlertCircle, CheckCircle } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import type { UserData } from '@/app/admin/dashboard/actions';
 import { updateEmployee, type EmployeeUpdateState } from '@/app/admin/dashboard/employees/[id]/edit/actions';
+import { Checkbox } from '@/components/ui/checkbox';
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -87,6 +88,17 @@ export default function EditEmployeeForm({ employee }: EditEmployeeFormProps) {
                 <Label htmlFor="payrollNumber">Payroll Number</Label>
                 <Input id="payrollNumber" name="payrollNumber" defaultValue={employee.payrollNumber ?? ''} />
                 {state.errors?.payrollNumber && <p className="text-sm font-medium text-destructive">{state.errors.payrollNumber[0]}</p>}
+            </div>
+            <div className="flex items-center space-x-3">
+                <Checkbox id="isInstructor" name="isInstructor" defaultChecked={employee.isInstructor} />
+                <div className="grid gap-1.5 leading-none">
+                    <Label htmlFor="isInstructor" className="cursor-pointer">
+                        Instructor
+                    </Label>
+                    <p className="text-sm text-muted-foreground">
+                        Mark this employee as an instructor for classes.
+                    </p>
+                </div>
             </div>
             <div className="space-y-2">
                 <Label htmlFor="employeeNumber">Employee Number</Label>

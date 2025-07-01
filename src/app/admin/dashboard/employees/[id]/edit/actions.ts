@@ -12,6 +12,7 @@ const EmployeeUpdateSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email address.' }),
   identityNumber: z.string().optional(),
   payrollNumber: z.string().optional(),
+  isInstructor: z.boolean(),
 });
 
 export type EmployeeUpdateState = {
@@ -47,6 +48,7 @@ export async function getEmployeeById(id: string): Promise<UserData | null> {
             userNumber: data.userNumber,
             identityNumber: data.identityNumber,
             payrollNumber: data.payrollNumber,
+            isInstructor: data.isInstructor,
         } as UserData;
     } catch (e) {
         console.error('Error fetching employee by id:', e);
@@ -55,9 +57,10 @@ export async function getEmployeeById(id: string): Promise<UserData | null> {
 }
 
 export async function updateEmployee(prevState: EmployeeUpdateState, formData: FormData): Promise<EmployeeUpdateState> {
-    const validatedFields = EmployeeUpdateSchema.safeParse(
-        Object.fromEntries(formData.entries())
-    );
+    const validatedFields = EmployeeUpdateSchema.safeParse({
+        ...Object.fromEntries(formData.entries()),
+        isInstructor: formData.get('isInstructor') === 'on'
+    });
 
     if (!validatedFields.success) {
         return {
@@ -66,7 +69,7 @@ export async function updateEmployee(prevState: EmployeeUpdateState, formData: F
         };
     }
 
-    const { id, name, email, identityNumber, payrollNumber } = validatedFields.data;
+    const { id, name, email, identityNumber, payrollNumber, isInstructor } = validatedFields.data;
 
     try {
         const userRef = doc(firestore, 'users', id);
@@ -75,6 +78,7 @@ export async function updateEmployee(prevState: EmployeeUpdateState, formData: F
             email,
             identityNumber: identityNumber || '',
             payrollNumber: payrollNumber || '',
+            isInstructor,
         });
 
         revalidatePath('/admin/dashboard/users');

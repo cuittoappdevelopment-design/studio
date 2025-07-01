@@ -65,7 +65,7 @@ function ClassList({ classes }: { classes: ClassData[] }) {
 export default async function ClassManagementPage() {
     const courses = await getCourses();
     const allUsers = await getUsers();
-    const instructors = allUsers.filter(user => user.roles.includes('employee'));
+    const instructors = allUsers.filter(user => user.roles.includes('employee') && user.isInstructor);
     const classes = await getClasses();
 
     return (

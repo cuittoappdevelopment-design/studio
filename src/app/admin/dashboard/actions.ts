@@ -12,6 +12,7 @@ const userSchema = z.object({
     role: z.enum(['student', 'employee']),
     identityNumber: z.string().optional(),
     payrollNumber: z.string().optional(),
+    isInstructor: z.boolean().optional(),
 });
 
 export type UserState = {
@@ -20,9 +21,10 @@ export type UserState = {
 };
 
 export async function addUser(prevState: UserState, formData: FormData): Promise<UserState> {
-    const validatedFields = userSchema.safeParse(
-        Object.fromEntries(formData.entries())
-    );
+    const validatedFields = userSchema.safeParse({
+        ...Object.fromEntries(formData.entries()),
+        isInstructor: formData.get('isInstructor') === 'on'
+    });
 
     if (!validatedFields.success) {
         return {
@@ -30,7 +32,7 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
         };
     }
 
-    const { name, email, password, role, identityNumber, payrollNumber } = validatedFields.data;
+    const { name, email, password, role, identityNumber, payrollNumber, isInstructor } = validatedFields.data;
     
     if ((role === 'student' || role === 'employee') && (!identityNumber || identityNumber.trim() === '')) {
         return {
@@ -98,6 +100,7 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
                 if (payrollNumber) {
                     updateData.payrollNumber = payrollNumber;
                 }
+                updateData.isInstructor = isInstructor ?? false;
                 newNumber = newEmployeeNumber;
             }
             
@@ -152,6 +155,7 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
                 if (payrollNumber) {
                     userData.payrollNumber = payrollNumber;
                 }
+                userData.isInstructor = isInstructor ?? false;
                 newNumber = newEmployeeNumber;
             }
 
@@ -181,6 +185,7 @@ export type UserData = {
   userNumber?: string;
   identityNumber?: string;
   payrollNumber?: string;
+  isInstructor?: boolean;
 };
 
 export async function getUsers(): Promise<UserData[]> {
@@ -199,6 +204,7 @@ export async function getUsers(): Promise<UserData[]> {
                 userNumber: data.userNumber,
                 identityNumber: data.identityNumber,
                 payrollNumber: data.payrollNumber,
+                isInstructor: data.isInstructor,
             };
         });
         return usersList as UserData[];
@@ -235,6 +241,7 @@ export async function getAdminUser(): Promise<UserData | null> {
             userNumber: data.userNumber,
             identityNumber: data.identityNumber,
             payrollNumber: data.payrollNumber,
+            isInstructor: data.isInstructor,
         } as UserData;
 
     } catch (e) {
