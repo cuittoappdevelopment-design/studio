@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ArrowLeft, BookOpen, ClipboardCheck, ListOrdered, Percent, CalendarDays, BadgeAlert } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
 import AddModuleForm from '@/components/admin/add-module-form';
+import CourseAssignmentsList from '@/components/admin/course-assignments-list';
 import AddAssignmentForm from '@/components/admin/add-assignment-form';
 import { getActiveModules } from '../../modules/actions';
 import { getAssignments } from '../../assignments/actions';
@@ -114,7 +115,7 @@ export default async function ManageCoursePage({ params }: { params: { id: strin
                     </div>
 
                     {/* Assignments Section */}
-                    <div className="space-y-4">
+                     <div className="space-y-4">
                         <h2 className="text-xl font-semibold flex items-center gap-2">
                             <ClipboardCheck className="h-6 w-6" /> Assignments
                         </h2>
@@ -123,18 +124,7 @@ export default async function ManageCoursePage({ params }: { params: { id: strin
                                 <CardTitle>Existing Assignments</CardTitle>
                             </CardHeader>
                             <CardContent>
-                                {course.assignments && course.assignments.length > 0 ? (
-                                     <ul className="space-y-2">
-                                        {course.assignments.map(assignment => (
-                                            <li key={assignment.id} className="flex justify-between items-center">
-                                                <span>{assignment.name}</span>
-                                                <span className="text-sm text-muted-foreground font-mono bg-muted px-2 py-1 rounded-md">{assignment.weight}%</span>
-                                            </li>
-                                        ))}
-                                    </ul>
-                                ) : (
-                                    <p className="text-sm text-muted-foreground">No assignments added yet.</p>
-                                )}
+                                <CourseAssignmentsList assignments={course.assignments || []} courseId={course.id} />
                             </CardContent>
                         </Card>
                          <AddAssignmentForm courseId={course.id} masterAssignments={masterAssignments} />

@@ -48,6 +48,11 @@ export type Assignment = {
     weight: number;
 };
 
+const UpdateAssignmentWeightSchema = z.object({
+  weight: z.coerce.number().min(0, 'Weight must be positive.').max(100, 'Weight cannot exceed 100.'),
+});
+
+
 // --- State Types ---
 export type CourseActionState = {
   message?: string | null;
@@ -68,6 +73,15 @@ export type ManageCourseActionState = {
 export type CourseDeleteState = {
     message?: string | null;
     error?: string | null;
+};
+
+export type CourseAssignmentActionState = {
+    message?: string | null;
+    error?: string | null;
+    errors?: {
+        weight?: string[];
+    };
+    reset_form?: boolean;
 };
 
 
@@ -314,5 +328,87 @@ export async function deleteCourse(courseId: string): Promise<CourseDeleteState>
             return { error: 'Database permission denied. Please check your Firestore security rules.' };
         }
         return { error: 'An unexpected error occurred while deleting the course.' };
+    }
+}
+
+
+/**
+ * Updates the weight of a specific assignment within a course.
+ */
+export async function updateAssignmentInCourse(courseId: string, assignmentId: string, prevState: CourseAssignmentActionState, formData: FormData): Promise<CourseAssignmentActionState> {
+    const validatedFields = UpdateAssignmentWeightSchema.safeParse({
+        weight: formData.get('weight'),
+    });
+
+    if (!validatedFields.success) {
+        return { 
+            error: 'Invalid weight value.', 
+            errors: validatedFields.error.flatten().fieldErrors
+        };
+    }
+
+    try {
+        const courseRef = doc(firestore, 'courses', courseId);
+        const courseSnap = await getDoc(courseRef);
+
+        if (!courseSnap.exists()) {
+            return { error: 'Course not found.' };
+        }
+
+        const courseData = courseSnap.data() as Course;
+        const assignments = courseData.assignments || [];
+        
+        const assignmentIndex = assignments.findIndex(a => a.id === assignmentId);
+        if (assignmentIndex === -1) {
+            return { error: 'Assignment not found in this course.' };
+        }
+
+        assignments[assignmentIndex].weight = validatedFields.data.weight;
+
+        await updateDoc(courseRef, { assignments });
+
+        revalidatePath(`/admin/dashboard/courses/${courseId}`);
+        return { message: 'Assignment weight updated successfully.', reset_form: true };
+    } catch (e) {
+        console.error('Error updating assignment in course:', e);
+        if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
+            return { error: 'Database permission denied. Please check your Firestore security rules.' };
+        }
+        return { error: 'An unexpected error occurred.' };
+    }
+}
+
+
+/**
+ * Deletes an assignment from a specific course.
+ */
+export async function deleteAssignmentFromCourse(courseId: string, assignmentId: string): Promise<CourseAssignmentActionState> {
+    try {
+        const courseRef = doc(firestore, 'courses', courseId);
+        const courseSnap = await getDoc(courseRef);
+
+        if (!courseSnap.exists()) {
+            return { error: 'Course not found.' };
+        }
+
+        const courseData = courseSnap.data() as Course;
+        let assignments = courseData.assignments || [];
+        
+        const updatedAssignments = assignments.filter(a => a.id !== assignmentId);
+
+        if (updatedAssignments.length === assignments.length) {
+            return { error: 'Assignment not found in this course.' };
+        }
+
+        await updateDoc(courseRef, { assignments: updatedAssignments });
+
+        revalidatePath(`/admin/dashboard/courses/${courseId}`);
+        return { message: 'Assignment removed from course successfully.' };
+    } catch (e) {
+        console.error('Error deleting assignment from course:', e);
+         if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
+            return { error: 'Database permission denied. Please check your Firestore security rules.' };
+        }
+        return { error: 'An unexpected error occurred.' };
     }
 }
