@@ -2,7 +2,7 @@
 
 import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
-import { collection, addDoc, getDocs, doc, getDoc, updateDoc, arrayUnion } from 'firebase/firestore';
+import { collection, addDoc, getDocs, doc, getDoc, updateDoc, arrayUnion, query, where } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
 import { getModuleById as getMasterModuleById } from '../modules/actions';
 import { getAssignmentById as getMasterAssignmentById } from '../assignments/actions';
@@ -70,7 +70,8 @@ export type ManageCourseActionState = {
 // --- Server Actions ---
 
 /**
- * Adds a new course to the database.
+ * Adds a new course to the database, and automatically populates it with
+ * relevant modules and default assignments.
  */
 export async function addCourse(prevState: CourseActionState, formData: FormData): Promise<CourseActionState> {
     const validatedFields = CourseSchema.safeParse({
@@ -85,13 +86,77 @@ export async function addCourse(prevState: CourseActionState, formData: FormData
             errors: validatedFields.error.flatten().fieldErrors,
         };
     }
+    
+    const { name, description, courseCode } = validatedFields.data;
 
     try {
-        await addDoc(collection(firestore, 'courses'), validatedFields.data);
+        // 1. Create the initial course document
+        const courseData = {
+            name,
+            description: description || '',
+            courseCode: courseCode || '',
+            modules: [],
+            assignments: [],
+        };
+        const courseRef = await addDoc(collection(firestore, 'courses'), courseData);
+
+        const modulesToAdd: Module[] = [];
+        const assignmentsToAdd: Assignment[] = [];
+        const currentDate = new Date().toISOString();
+
+        // 2. If courseCode is provided, fetch and add corresponding active modules
+        if (courseCode) {
+            const modulesRef = collection(firestore, 'modules');
+            const q = query(modulesRef, where('courseCode', '==', courseCode.toUpperCase()), where('active', '==', true));
+            const modulesSnapshot = await getDocs(q);
+
+            modulesSnapshot.forEach((doc) => {
+                const masterModule = doc.data();
+                const newModule: Module = {
+                    id: `mod_${Date.now()}_${doc.id}`,
+                    masterModuleId: doc.id,
+                    name: masterModule.description,
+                    description: masterModule.description,
+                    status: 'Pending',
+                    date: currentDate,
+                };
+                modulesToAdd.push(newModule);
+            });
+        }
+
+        // 3. Fetch and add default assignments
+        const requiredAssignments = ['Final Assessment', 'Practical Assessment', 'Class Test 1'];
+        const assignmentsRef = collection(firestore, 'assignments');
+        const qAssignments = query(assignmentsRef, where('name', 'in', requiredAssignments));
+        const assignmentsSnapshot = await getDocs(qAssignments);
+
+        assignmentsSnapshot.forEach((doc) => {
+            const masterAssignment = doc.data();
+            const newAssignment: Assignment = {
+                id: `asn_${Date.now()}_${doc.id}`,
+                masterAssignmentId: doc.id,
+                name: masterAssignment.name,
+                description: masterAssignment.description || '',
+                weight: 0, // Default weight
+            };
+            assignmentsToAdd.push(newAssignment);
+        });
+        
+        // 4. Update the course with the new modules and assignments
+        if (modulesToAdd.length > 0 || assignmentsToAdd.length > 0) {
+            await updateDoc(courseRef, {
+                modules: modulesToAdd,
+                assignments: assignmentsToAdd,
+            });
+        }
+
         revalidatePath('/admin/dashboard/courses');
-        return { message: `Course "${validatedFields.data.name}" added successfully.` };
+        return { message: `Course "${name}" added successfully with default modules and assignments.` };
     } catch (e) {
         console.error('Error adding course:', e);
+        if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
+            return { error: 'Database permission denied. Please check your Firestore security rules.' };
+        }
         return { error: 'An unexpected error occurred.' };
     }
 }
