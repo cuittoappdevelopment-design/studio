@@ -1,3 +1,6 @@
+'use client';
+
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { seedModules, getModules, type MasterModule } from './actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -10,32 +13,58 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from '@/components/ui/badge';
-import { BookMarked, CheckCircle, XCircle, Pencil, PlusCircle } from 'lucide-react';
+import { BookMarked, CheckCircle, XCircle, Pencil, PlusCircle, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { format } from 'date-fns';
-
-async function seedDataIfNeeded() {
-  let modules = await getModules();
-  if (modules.length === 0) {
-    console.log('No modules found. Seeding database...');
-    await seedModules();
-    modules = await getModules(); // Refetch after seeding
-  }
-  return modules;
-}
+import { Skeleton } from '@/components/ui/skeleton';
 
 
-export default async function ModuleManagementPage() {
-  const modules = await seedDataIfNeeded();
+export default function ModuleManagementPage() {
+  const [modules, setModules] = useState<MasterModule[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState('');
 
-  // Sort by course code, then by description.
-  modules.sort((a, b) => {
+  useEffect(() => {
+    async function fetchData() {
+      let fetchedModules = await getModules();
+      if (fetchedModules.length === 0) {
+        console.log('No modules found. Seeding database...');
+        await seedModules();
+        fetchedModules = await getModules(); // Refetch after seeding
+      }
+      setModules(fetchedModules);
+      setLoading(false);
+    }
+    fetchData();
+  }, []);
+
+  const sortedModules = [...modules].sort((a, b) => {
     const courseCodeCompare = a.courseCode.localeCompare(b.courseCode);
     if (courseCodeCompare !== 0) {
       return courseCodeCompare;
     }
     return a.description.localeCompare(b.description);
   });
+  
+  const filteredModules = sortedModules.filter(mod => 
+    mod.courseCode.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
+  if (loading) {
+      return (
+          <div className="p-4 md:p-8">
+              <div className="max-w-4xl mx-auto space-y-8">
+                  <div>
+                      <Skeleton className="h-9 w-1/2" />
+                      <Skeleton className="h-5 w-3/4 mt-2" />
+                  </div>
+                  <Skeleton className="h-10 w-48" />
+                  <Skeleton className="h-64 w-full" />
+              </div>
+          </div>
+      );
+  }
 
   return (
     <div className="p-4 md:p-8">
@@ -62,8 +91,18 @@ export default async function ModuleManagementPage() {
                     Master Module List
                 </CardTitle>
                 <CardDescription>
-                    This data is pre-populated. You can edit a module's description and status, or add a new one.
+                    This data is pre-populated. You can edit a module's description and status, add a new one, or search by course code.
                 </CardDescription>
+                 <div className="relative pt-2">
+                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input
+                        type="search"
+                        placeholder="Search by course code..."
+                        className="pl-8 w-full sm:w-1/2 md:w-1/3"
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                    />
+                </div>
             </CardHeader>
             <CardContent>
                 <Table>
@@ -77,8 +116,8 @@ export default async function ModuleManagementPage() {
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {modules.length > 0 ? (
-                            modules.map(mod => (
+                        {filteredModules.length > 0 ? (
+                            filteredModules.map(mod => (
                             <TableRow key={mod.id}>
                                 <TableCell className="font-mono">{mod.courseCode}</TableCell>
                                 <TableCell>{mod.description}</TableCell>
@@ -107,7 +146,7 @@ export default async function ModuleManagementPage() {
                         ) : (
                              <TableRow>
                                 <TableCell colSpan={5} className="h-24 text-center">
-                                    No modules found. The database might be empty.
+                                    {searchTerm ? 'No modules match your search.' : 'No modules found.'}
                                 </TableCell>
                             </TableRow>
                         )}
