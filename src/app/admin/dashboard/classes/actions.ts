@@ -2,9 +2,12 @@
 
 import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
-import { collection, addDoc, getDoc, doc, getDocs } from 'firebase/firestore';
+import { collection, addDoc, getDoc, doc, getDocs, updateDoc, arrayUnion, arrayRemove, deleteDoc } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
 import { add, format, parseISO, addBusinessDays } from 'date-fns';
+import type { UserData } from '../actions';
+
+// --- SCHEMAS & TYPES ---
 
 const ClassSchema = z.object({
   courseId: z.string().min(1, 'Please select a course.'),
@@ -18,112 +21,25 @@ const ClassSchema = z.object({
   instructorId: z.string().min(1, 'Please select an instructor.'),
 }).refine(data => data.durationWeeks > 0 || data.durationDays > 0, {
     message: 'Total duration cannot be zero.',
-    path: ['durationDays'], // assign error to one of the fields
+    path: ['durationDays'],
 });
 
+const ClassUpdateSchema = z.object({
+  classroomNumber: z.string().min(1, 'Classroom number is required.'),
+  classCapacity: z.coerce.number().min(1, 'Class capacity must be at least 1.'),
+  instructorId: z.string().min(1, 'Please select an instructor.'),
+});
 
-export type ClassActionState = {
-  message?: string | null;
-  error?: string | null;
-  errors?: {
-    courseId?: string[];
-    classCode?: string[];
-    classroomNumber?: string[];
-    startDate?: string[];
-    durationWeeks?: string[];
-    durationDays?: string[];
-    dayType?: string[];
-    classCapacity?: string[];
-    instructorId?: string[];
-  }
+const EnrollStudentSchema = z.object({
+  studentId: z.string().min(1, 'Please select a student to enroll.'),
+});
+
+export type EnrolledStudent = {
+  studentId: string;
+  studentName: string;
+  studentNumber?: string;
+  enrolledAt: string;
 };
-
-export async function addClass(prevState: ClassActionState, formData: FormData): Promise<ClassActionState> {
-  const validatedFields = ClassSchema.safeParse({
-    courseId: formData.get('courseId'),
-    classCode: formData.get('classCode'),
-    classroomNumber: formData.get('classroomNumber'),
-    startDate: formData.get('startDate'),
-    durationWeeks: formData.get('durationWeeks'),
-    durationDays: formData.get('durationDays'),
-    dayType: formData.get('dayType'),
-    classCapacity: formData.get('classCapacity'),
-    instructorId: formData.get('instructorId'),
-  });
-
-  if (!validatedFields.success) {
-    return {
-      error: 'Invalid class data provided.',
-      errors: validatedFields.error.flatten().fieldErrors,
-    };
-  }
-  
-  const { 
-      courseId, 
-      classCode, 
-      classroomNumber, 
-      startDate, 
-      durationWeeks,
-      durationDays,
-      dayType,
-      classCapacity, 
-      instructorId 
-    } = validatedFields.data;
-
-  try {
-    const courseRef = doc(firestore, 'courses', courseId);
-    const courseSnap = await getDoc(courseRef);
-    if (!courseSnap.exists()) {
-        return { error: 'Selected course not found.' };
-    }
-    const courseName = courseSnap.data().name;
-
-    const instructorRef = doc(firestore, 'users', instructorId);
-    const instructorSnap = await getDoc(instructorRef);
-    if (!instructorSnap.exists()) {
-        return { error: 'Selected instructor not found.' };
-    }
-    const instructorName = instructorSnap.data().name;
-
-    const parsedStartDate = parseISO(startDate);
-    let endDate: Date;
-
-    if (dayType === 'consecutive') {
-        const totalDays = durationWeeks * 7 + durationDays;
-        endDate = add(parsedStartDate, { days: Math.max(0, totalDays - 1) });
-    } else { // 'working'
-        const totalBusinessDays = durationWeeks * 5 + durationDays;
-        endDate = addBusinessDays(parsedStartDate, Math.max(0, totalBusinessDays - 1));
-    }
-
-    const classData = {
-        courseId,
-        courseName,
-        classCode,
-        classroomNumber,
-        startDate,
-        durationWeeks,
-        durationDays,
-        dayType,
-        endDate: format(endDate, 'yyyy-MM-dd'),
-        classCapacity,
-        instructorId,
-        instructorName,
-        createdAt: new Date().toISOString(),
-    };
-
-    await addDoc(collection(firestore, 'classes'), classData);
-    
-    revalidatePath('/admin/dashboard/classes');
-    return { message: `Class "${courseName}" has been successfully created.` };
-  } catch (e) {
-      console.error('Error adding class:', e);
-      if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
-          return { error: 'Database permission denied. Please check your Firestore security rules.' };
-      }
-      return { error: 'An unexpected error occurred.' };
-  }
-}
 
 export type ClassData = {
   id: string;
@@ -140,25 +56,223 @@ export type ClassData = {
   instructorId: string;
   instructorName: string;
   createdAt: string;
+  enrolledStudents: EnrolledStudent[];
+};
+
+export type ClassActionState = {
+  message?: string | null;
+  error?: string | null;
+  errors?: any;
+};
+
+
+// --- SERVER ACTIONS ---
+
+export async function addClass(prevState: ClassActionState, formData: FormData): Promise<ClassActionState> {
+  const validatedFields = ClassSchema.safeParse(Object.fromEntries(formData.entries()));
+
+  if (!validatedFields.success) {
+    return {
+      error: 'Invalid class data provided.',
+      errors: validatedFields.error.flatten().fieldErrors,
+    };
+  }
+  
+  const { courseId, classCode, classroomNumber, startDate, durationWeeks, durationDays, dayType, classCapacity, instructorId } = validatedFields.data;
+
+  try {
+    const courseRef = doc(firestore, 'courses', courseId);
+    const courseSnap = await getDoc(courseRef);
+    if (!courseSnap.exists()) return { error: 'Selected course not found.' };
+    const courseName = courseSnap.data().name;
+
+    const instructorRef = doc(firestore, 'users', instructorId);
+    const instructorSnap = await getDoc(instructorRef);
+    if (!instructorSnap.exists()) return { error: 'Selected instructor not found.' };
+    const instructorName = instructorSnap.data().name;
+
+    const parsedStartDate = parseISO(startDate);
+    let endDate: Date;
+
+    if (dayType === 'consecutive') {
+        const totalDays = durationWeeks * 7 + durationDays;
+        endDate = add(parsedStartDate, { days: Math.max(0, totalDays - 1) });
+    } else {
+        const totalBusinessDays = durationWeeks * 5 + durationDays;
+        endDate = addBusinessDays(parsedStartDate, Math.max(0, totalBusinessDays - 1));
+    }
+
+    const classData = {
+        courseId, courseName, classCode, classroomNumber, startDate, 
+        durationWeeks, durationDays, dayType, classCapacity, instructorId, instructorName,
+        endDate: format(endDate, 'yyyy-MM-dd'),
+        createdAt: new Date().toISOString(),
+        enrolledStudents: [],
+    };
+
+    await addDoc(collection(firestore, 'classes'), classData);
+    
+    revalidatePath('/admin/dashboard/classes');
+    return { message: `Class "${courseName}" has been successfully created.` };
+  } catch (e) {
+      console.error('Error adding class:', e);
+      if (e instanceof Error && e.message.includes('permission-denied')) {
+          return { error: 'Database permission denied.' };
+      }
+      return { error: 'An unexpected error occurred.' };
+  }
 }
 
-export async function getClasses(): Promise<ClassData[]> {
+export async function getClasses(): Promise<Array<ClassData & { enrolledCount: number }>> {
     try {
         const classesSnapshot = await getDocs(collection(firestore, 'classes'));
-        const classesList = classesSnapshot.docs.map(doc => ({
-            id: doc.id,
-            ...doc.data()
-        }));
-        // a little backward compatibility for old data that might not have the new fields
-        return classesList.map(c => ({
-            ...c,
-            classroomNumber: c.classroomNumber || '',
-            durationWeeks: c.durationWeeks ?? c.duration ?? 0, // if 'duration' exists, use it
-            durationDays: c.durationDays ?? 0,
-            dayType: c.dayType ?? 'consecutive'
-        })) as ClassData[];
+        const classesList = classesSnapshot.docs.map(doc => {
+            const data = doc.data();
+            return {
+                id: doc.id,
+                ...data,
+                enrolledCount: data.enrolledStudents?.length || 0,
+                durationWeeks: data.durationWeeks ?? data.duration ?? 0,
+                durationDays: data.durationDays ?? 0,
+                dayType: data.dayType ?? 'consecutive'
+            } as ClassData & { enrolledCount: number };
+        });
+        return classesList;
     } catch (e) {
         console.error('Error fetching classes:', e);
         return [];
+    }
+}
+
+export async function getClassById(id: string): Promise<ClassData | null> {
+    try {
+        const classRef = doc(firestore, 'classes', id);
+        const docSnap = await getDoc(classRef);
+        if (!docSnap.exists()) return null;
+        
+        return {
+            id: docSnap.id,
+            ...docSnap.data()
+        } as ClassData;
+    } catch (e) {
+        console.error('Error fetching class by ID:', e);
+        return null;
+    }
+}
+
+export async function updateClass(classId: string, prevState: ClassActionState, formData: FormData): Promise<ClassActionState> {
+    const validatedFields = ClassUpdateSchema.safeParse(Object.fromEntries(formData.entries()));
+
+    if (!validatedFields.success) {
+        return { error: 'Invalid class data.', errors: validatedFields.error.flatten().fieldErrors };
+    }
+
+    try {
+        const { classroomNumber, classCapacity, instructorId } = validatedFields.data;
+        const classRef = doc(firestore, 'classes', classId);
+
+        const instructorRef = doc(firestore, 'users', instructorId);
+        const instructorSnap = await getDoc(instructorRef);
+        if (!instructorSnap.exists()) return { error: 'Selected instructor not found.' };
+
+        await updateDoc(classRef, {
+            classroomNumber,
+            classCapacity,
+            instructorId,
+            instructorName: instructorSnap.data().name,
+        });
+
+        revalidatePath('/admin/dashboard/classes');
+        revalidatePath(`/admin/dashboard/classes/${classId}`);
+        return { message: 'Class details updated successfully.' };
+    } catch(e) {
+        console.error('Error updating class:', e);
+        return { error: 'An unexpected error occurred.' };
+    }
+}
+
+export async function deleteClass(classId: string): Promise<ClassActionState> {
+    try {
+        const classRef = doc(firestore, 'classes', classId);
+        const classSnap = await getDoc(classRef);
+        if (!classSnap.exists()) return { error: 'Class not found.' };
+        
+        const classData = classSnap.data();
+        if (classData.enrolledStudents && classData.enrolledStudents.length > 0) {
+            return { error: 'Cannot delete a class with enrolled students.' };
+        }
+
+        await deleteDoc(classRef);
+        revalidatePath('/admin/dashboard/classes');
+        return { message: 'Class deleted successfully.' };
+    } catch (e) {
+        console.error('Error deleting class:', e);
+        return { error: 'An unexpected error occurred.' };
+    }
+}
+
+export async function enrollStudent(classId: string, prevState: ClassActionState, formData: FormData): Promise<ClassActionState> {
+    const validatedFields = EnrollStudentSchema.safeParse(Object.fromEntries(formData.entries()));
+    if (!validatedFields.success) {
+        return { error: 'Please select a student.' };
+    }
+    
+    const { studentId } = validatedFields.data;
+
+    try {
+        const classRef = doc(firestore, 'classes', classId);
+        const classSnap = await getDoc(classRef);
+        if (!classSnap.exists()) return { error: 'Class not found.' };
+        const classData = classSnap.data() as ClassData;
+
+        if ((classData.enrolledStudents?.length || 0) >= classData.classCapacity) {
+            return { error: 'Class is already at full capacity.' };
+        }
+
+        if (classData.enrolledStudents?.some(s => s.studentId === studentId)) {
+            return { error: 'This student is already enrolled.' };
+        }
+
+        const studentRef = doc(firestore, 'users', studentId);
+        const studentSnap = await getDoc(studentRef);
+        if (!studentSnap.exists()) return { error: 'Student not found.' };
+        const studentData = studentSnap.data() as UserData;
+
+        const newEnrolledStudent: EnrolledStudent = {
+            studentId,
+            studentName: studentData.name,
+            studentNumber: studentData.studentNumber,
+            enrolledAt: new Date().toISOString(),
+        };
+
+        await updateDoc(classRef, { enrolledStudents: arrayUnion(newEnrolledStudent) });
+
+        revalidatePath(`/admin/dashboard/classes/${classId}`);
+        return { message: `${studentData.name} enrolled successfully.` };
+    } catch (e) {
+        console.error('Error enrolling student:', e);
+        return { error: 'An unexpected error occurred.' };
+    }
+}
+
+export async function unenrollStudent(classId: string, studentId: string): Promise<ClassActionState> {
+    try {
+        const classRef = doc(firestore, 'classes', classId);
+        const classSnap = await getDoc(classRef);
+        if (!classSnap.exists()) return { error: 'Class not found.' };
+
+        const classData = classSnap.data() as ClassData;
+        const studentToRemove = classData.enrolledStudents?.find(s => s.studentId === studentId);
+        if (!studentToRemove) {
+            return { error: 'Student is not enrolled in this class.' };
+        }
+
+        await updateDoc(classRef, { enrolledStudents: arrayRemove(studentToRemove) });
+
+        revalidatePath(`/admin/dashboard/classes/${classId}`);
+        return { message: 'Student unenrolled successfully.' };
+    } catch (e) {
+        console.error('Error unenrolling student:', e);
+        return { error: 'An unexpected error occurred.' };
     }
 }

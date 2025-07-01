@@ -1,0 +1,78 @@
+'use server';
+
+import { getClassById } from '../actions';
+import { getUsers } from '../../actions';
+import EditClassForm from '@/components/admin/edit-class-form';
+import ManageEnrollment from '@/components/admin/manage-enrollment';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import Link from 'next/link';
+import { ArrowLeft } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+
+export default async function ManageClassPage({ params }: { params: { id: string }}) {
+    if (!params.id) {
+        return <div>Invalid class ID.</div>;
+    }
+    const classData = await getClassById(params.id);
+    
+    if (!classData) {
+        return (
+            <div className="p-4 md:p-8">
+                <div className="max-w-4xl mx-auto">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Class Not Found</CardTitle>
+                            <CardDescription>
+                                The class you are trying to manage does not exist.
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                            <Button asChild variant="outline">
+                                <Link href="/admin/dashboard/classes">
+                                    <ArrowLeft className="mr-2 h-4 w-4" />
+                                    Back to Class Management
+                                </Link>
+                            </Button>
+                        </CardContent>
+                    </Card>
+                </div>
+            </div>
+        );
+    }
+    
+    // Fetch all potential students and instructors
+    const allUsers = await getUsers();
+    const allStudents = allUsers.filter(u => u.roles.includes('student'));
+    const allInstructors = allUsers.filter(u => u.roles.includes('employee') && u.isInstructor);
+
+    return (
+        <div className="p-4 md:p-8">
+            <div className="max-w-6xl mx-auto space-y-8">
+                <div className="mb-4">
+                    <Button asChild variant="outline">
+                        <Link href="/admin/dashboard/classes">
+                            <ArrowLeft className="mr-2 h-4 w-4" />
+                            Back to Class Management
+                        </Link>
+                    </Button>
+                </div>
+                
+                 <div>
+                    <div className="flex items-center gap-2">
+                        <h1 className="text-3xl font-bold font-headline">{classData.courseName}</h1>
+                        <Badge variant="secondary" className="text-lg">{classData.classCode}</Badge>
+                    </div>
+                    <p className="text-muted-foreground mt-1">
+                        Manage class details and student enrollment.
+                    </p>
+                </div>
+
+                <div className="grid md:grid-cols-2 gap-8 items-start">
+                    <EditClassForm classData={classData} instructors={allInstructors} />
+                    <ManageEnrollment classData={classData} allStudents={allStudents} />
+                </div>
+            </div>
+        </div>
+    );
+}

@@ -6,7 +6,12 @@ import { getUsers } from '../actions';
 import { getClasses, type ClassData } from './actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { format, parseISO } from 'date-fns';
+import { format, parseISO, isBefore, isAfter } from 'date-fns';
+import { Clock, CheckCircle, Users, ArrowRight } from 'lucide-react';
+import Link from 'next/link';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import DeleteClassButton from '@/components/admin/delete-class-button';
 
 function formatDuration(cls: ClassData): string {
     const parts = [];
@@ -16,15 +21,27 @@ function formatDuration(cls: ClassData): string {
     if (cls.durationDays > 0) {
         parts.push(`${cls.durationDays} day${cls.durationDays > 1 ? 's' : ''}`);
     }
-    if (parts.length === 0) {
-        return 'N/A';
-    }
+    if (parts.length === 0) return 'N/A';
     
-    const dayTypeLabel = cls.dayType === 'working' ? 'Working Days' : 'Consecutive Days';
+    const dayTypeLabel = cls.dayType === 'working' ? 'Working' : 'Consecutive';
     return `${parts.join(', ')} (${dayTypeLabel})`;
 }
 
-function ClassList({ classes }: { classes: ClassData[] }) {
+function getStatus(startDate: string, endDate: string): { text: 'Upcoming' | 'Active' | 'Completed'; icon: React.ReactNode; className: string } {
+    const now = new Date();
+    const start = parseISO(startDate);
+    const end = parseISO(endDate);
+    
+    if (isBefore(now, start)) {
+        return { text: 'Upcoming', icon: <Clock className="mr-2 h-4 w-4" />, className: 'bg-yellow-100 text-yellow-800' };
+    }
+    if (isAfter(now, end)) {
+        return { text: 'Completed', icon: <CheckCircle className="mr-2 h-4 w-4" />, className: 'bg-green-100 text-green-800' };
+    }
+    return { text: 'Active', icon: <Clock className="mr-2 h-4 w-4" />, className: 'bg-blue-100 text-blue-800' };
+}
+
+function ClassList({ classes }: { classes: Array<ClassData & { enrolledCount: number }> }) {
     if (classes.length === 0) {
         return (
              <Card>
@@ -56,27 +73,45 @@ function ClassList({ classes }: { classes: ClassData[] }) {
                         <TableRow>
                             <TableHead>Course</TableHead>
                             <TableHead>Class Code</TableHead>
-                            <TableHead>Classroom</TableHead>
-                            <TableHead>Instructor</TableHead>
-                            <TableHead>Start Date</TableHead>
-                            <TableHead>End Date</TableHead>
-                            <TableHead>Duration</TableHead>
-                            <TableHead className="text-center">Capacity</TableHead>
+                            <TableHead>Dates</TableHead>
+                            <TableHead>Status</TableHead>
+                            <TableHead className="text-center">Enrolled</TableHead>
+                            <TableHead className="text-right">Actions</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                         {sortedClasses.map((cls) => (
-                            <TableRow key={cls.id}>
-                                <TableCell className="font-medium">{cls.courseName}</TableCell>
-                                <TableCell>{cls.classCode}</TableCell>
-                                <TableCell>{cls.classroomNumber || 'N/A'}</TableCell>
-                                <TableCell>{cls.instructorName}</TableCell>
-                                <TableCell>{format(parseISO(cls.startDate), 'PPP')}</TableCell>
-                                <TableCell>{format(parseISO(cls.endDate), 'PPP')}</TableCell>
-                                <TableCell>{formatDuration(cls)}</TableCell>
-                                <TableCell className="text-center">{cls.classCapacity}</TableCell>
-                            </TableRow>
-                         ))}
+                         {sortedClasses.map((cls) => {
+                            const status = getStatus(cls.startDate, cls.endDate);
+                            return (
+                                <TableRow key={cls.id}>
+                                    <TableCell>
+                                        <div className="font-medium">{cls.courseName}</div>
+                                        <div className="text-sm text-muted-foreground">{cls.instructorName}</div>
+                                    </TableCell>
+                                    <TableCell>{cls.classCode}</TableCell>
+                                    <TableCell>
+                                        {format(parseISO(cls.startDate), 'dd MMM yyyy')} - {format(parseISO(cls.endDate), 'dd MMM yyyy')}
+                                        <div className="text-sm text-muted-foreground">{formatDuration(cls)}</div>
+                                    </TableCell>
+                                    <TableCell>
+                                        <Badge variant="outline" className={status.className}>{status.icon}{status.text}</Badge>
+                                    </TableCell>
+                                    <TableCell className="text-center">
+                                        {cls.enrolledCount} / {cls.classCapacity}
+                                    </TableCell>
+                                    <TableCell className="text-right">
+                                        <div className="flex items-center justify-end gap-2">
+                                            <Button asChild variant="outline" size="sm">
+                                                <Link href={`/admin/dashboard/classes/${cls.id}`}>
+                                                    Manage <ArrowRight className="ml-1 h-4 w-4" />
+                                                </Link>
+                                            </Button>
+                                            <DeleteClassButton classId={cls.id} />
+                                        </div>
+                                    </TableCell>
+                                </TableRow>
+                            );
+                         })}
                     </TableBody>
                 </Table>
             </CardContent>
@@ -92,7 +127,7 @@ export default async function ClassManagementPage() {
 
     return (
         <div className="p-4 md:p-8">
-            <div className="max-w-4xl mx-auto space-y-8">
+            <div className="max-w-6xl mx-auto space-y-8">
                 <div>
                     <h1 className="text-3xl font-bold font-headline">Class Management</h1>
                     <p className="text-muted-foreground mt-1">

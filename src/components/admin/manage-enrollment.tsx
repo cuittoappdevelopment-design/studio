@@ -1,0 +1,142 @@
+'use client';
+
+import { useActionState, useEffect, useRef, useState, useMemo } from 'react';
+import { useFormStatus } from 'react-dom';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Label } from '@/components/ui/label';
+import { Loader2, UserPlus, AlertCircle, CheckCircle, Trash2 } from 'lucide-react';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { enrollStudent, unenrollStudent, type ClassActionState, type ClassData, type EnrolledStudent } from '@/app/admin/dashboard/classes/actions';
+import type { UserData } from '@/app/admin/dashboard/actions';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useToast } from '@/hooks/use-toast';
+import { Separator } from '../ui/separator';
+
+function SubmitButton() {
+  const { pending } = useFormStatus();
+
+  return (
+    <Button type="submit" disabled={pending} className="w-full">
+      {pending ? (
+        <>
+          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+          Enrolling...
+        </>
+      ) : (
+        <>
+          <UserPlus className="mr-2 h-4 w-4" />
+          Enroll Student
+        </>
+      )}
+    </Button>
+  );
+}
+
+function EnrolledStudentList({ classId, students }: { classId: string, students: EnrolledStudent[] }) {
+    const { toast } = useToast();
+
+    const handleUnenroll = async (studentId: string, studentName: string) => {
+        const result = await unenrollStudent(classId, studentId);
+        if (result.error) {
+            toast({ variant: 'destructive', title: 'Error', description: result.error });
+        } else {
+            toast({ title: 'Success', description: `Unenrolled ${studentName}.` });
+        }
+    }
+
+    if (students.length === 0) {
+        return <p className="text-sm text-center text-muted-foreground py-4">No students enrolled yet.</p>
+    }
+
+    return (
+        <ul className="space-y-3">
+            {students.map(student => (
+                <li key={student.studentId} className="flex justify-between items-center border-b pb-3 last:border-b-0 gap-2">
+                    <div>
+                        <p className="font-medium">{student.studentName}</p>
+                        <p className="text-sm text-muted-foreground">{student.studentNumber}</p>
+                    </div>
+                    <Button variant="outline" size="icon" onClick={() => handleUnenroll(student.studentId, student.studentName)}>
+                        <Trash2 className="h-4 w-4" />
+                        <span className="sr-only">Unenroll student</span>
+                    </Button>
+                </li>
+            ))}
+        </ul>
+    );
+}
+
+const initialState: ClassActionState = { message: null, error: null };
+
+export default function ManageEnrollment({ classData, allStudents }: { classData: ClassData, allStudents: UserData[] }) {
+    const formRef = useRef<HTMLFormElement>(null);
+    const enrollStudentAction = enrollStudent.bind(null, classData.id);
+    const [state, formAction] = useActionState(enrollStudentAction, initialState);
+
+    useEffect(() => {
+        if (state.message) {
+            formRef.current?.reset();
+        }
+    }, [state.message]);
+    
+    const availableStudents = useMemo(() => {
+        const enrolledIds = new Set(classData.enrolledStudents.map(s => s.studentId));
+        return allStudents.filter(student => !enrolledIds.has(student.id));
+    }, [allStudents, classData.enrolledStudents]);
+
+    const isFull = (classData.enrolledStudents?.length || 0) >= classData.classCapacity;
+
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>Student Enrollment</CardTitle>
+                <CardDescription>
+                    Enrolled: {classData.enrolledStudents?.length || 0} / {classData.classCapacity}
+                </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+                <EnrolledStudentList classId={classData.id} students={classData.enrolledStudents || []} />
+                
+                <Separator />
+                
+                <form ref={formRef} action={formAction} className="space-y-4">
+                    <h3 className="font-medium">Enroll New Student</h3>
+                     {state?.error && (
+                        <Alert variant="destructive">
+                            <AlertCircle className="h-4 w-4" />
+                            <AlertTitle>Error</AlertTitle>
+                            <AlertDescription>{state.error}</AlertDescription>
+                        </Alert>
+                    )}
+                    {state?.message && (
+                         <Alert variant="default" className="bg-green-50 border-green-200 text-green-800 dark:bg-green-950 dark:border-green-800 dark:text-green-200 [&>svg]:text-green-600">
+                            <CheckCircle className="h-4 w-4" />
+                            <AlertTitle>Success</AlertTitle>
+                            <AlertDescription>{state.message}</AlertDescription>
+                        </Alert>
+                    )}
+
+                    <div className="space-y-2">
+                        <Label htmlFor="studentId">Student</Label>
+                        <Select name="studentId" required disabled={isFull}>
+                            <SelectTrigger id="studentId">
+                                <SelectValue placeholder={isFull ? 'Class is full' : 'Select a student...'} />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {availableStudents.map(student => (
+                                    <SelectItem key={student.id} value={student.id}>
+                                        {student.name} ({student.studentNumber})
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+
+                    <SubmitButton />
+                    {isFull && <p className="text-sm font-medium text-destructive text-center">Cannot enroll more students, class is at full capacity.</p>}
+                </form>
+            </CardContent>
+        </Card>
+    )
+}
