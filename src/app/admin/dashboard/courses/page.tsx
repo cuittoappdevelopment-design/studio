@@ -1,34 +1,94 @@
+'use client';
+
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { getCourses, type Course } from './actions';
+import { getCourses, deleteCourse, type Course } from './actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Button } from '@/components/ui/button';
-import { BookCopy, PlusCircle, ArrowRight, Book, BookMarked, ClipboardCheck } from 'lucide-react';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { BookCopy, PlusCircle, ArrowRight, Book, BookMarked, ClipboardCheck, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { useToast } from '@/hooks/use-toast';
+import { cn } from '@/lib/utils';
 
-function CourseItem({ course }: { course: Course }) {
+
+export default function CourseManagementPage() {
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [role, setRole] = useState<string | null>(null);
+  const { toast } = useToast();
+
+  useEffect(() => {
+    const userRole = localStorage.getItem('loggedInUserRole');
+    setRole(userRole);
+
+    async function fetchData() {
+      const fetchedCourses = await getCourses();
+      setCourses(fetchedCourses);
+      setLoading(false);
+    }
+    fetchData();
+  }, []);
+
+  const canDelete = role === 'admin';
+
+  const handleDelete = async (courseId: string) => {
+    const result = await deleteCourse(courseId);
+
+    if (result.error) {
+      toast({
+        variant: 'destructive',
+        title: 'Deletion Failed',
+        description: result.error,
+      });
+    } else {
+      toast({
+        title: 'Success',
+        description: result.message,
+      });
+      setCourses(current => current.filter(c => c.id !== courseId));
+    }
+  };
+
+  if (loading) {
     return (
-        <div className="flex items-center justify-between p-4 border rounded-lg">
-            <div className="flex items-center gap-4">
-                <Book className="h-6 w-6 text-primary" />
+        <div className="p-4 md:p-8">
+            <div className="max-w-4xl mx-auto space-y-8">
                 <div>
-                    <div className="flex items-center gap-2">
-                        <p className="font-semibold">{course.name}</p>
-                        {course.courseCode && <Badge variant="secondary">{course.courseCode}</Badge>}
-                    </div>
-                    <p className="text-sm text-muted-foreground">{course.modules?.length || 0} Modules | {course.assignments?.length || 0} Assignments</p>
+                    <Skeleton className="h-9 w-1/2" />
+                    <Skeleton className="h-5 w-3/4 mt-2" />
                 </div>
+                <div className="flex flex-wrap gap-2">
+                    <Skeleton className="h-10 w-48" />
+                    <Skeleton className="h-10 w-56" />
+                    <Skeleton className="h-10 w-40" />
+                </div>
+                <Card>
+                    <CardHeader>
+                        <Skeleton className="h-6 w-1/3" />
+                        <Skeleton className="h-4 w-2/3 mt-2" />
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        <Skeleton className="h-16 w-full" />
+                        <Skeleton className="h-16 w-full" />
+                        <Skeleton className="h-16 w-full" />
+                    </CardContent>
+                </Card>
             </div>
-            <Button asChild variant="outline">
-                <Link href={`/admin/dashboard/courses/${course.id}`}>
-                    Manage <ArrowRight className="ml-2 h-4 w-4" />
-                </Link>
-            </Button>
         </div>
-    )
-}
-
-export default async function CourseManagementPage() {
-  const courses = await getCourses();
+    );
+  }
 
   return (
     <div className="p-4 md:p-8">
@@ -76,7 +136,52 @@ export default async function CourseManagementPage() {
                 {courses.length > 0 ? (
                     <div className="space-y-4">
                         {courses.map(course => (
-                           <CourseItem key={course.id} course={course} />
+                           <div key={course.id} className="flex items-center justify-between p-4 border rounded-lg gap-4">
+                                <div className="flex items-center gap-4 flex-grow">
+                                    <Book className="h-6 w-6 text-primary" />
+                                    <div>
+                                        <div className="flex items-center gap-2">
+                                            <p className="font-semibold">{course.name}</p>
+                                            {course.courseCode && <Badge variant="secondary">{course.courseCode}</Badge>}
+                                        </div>
+                                        <p className="text-sm text-muted-foreground">{course.modules?.length || 0} Modules | {course.assignments?.length || 0} Assignments</p>
+                                    </div>
+                                </div>
+                                <div className="flex items-center gap-2 flex-shrink-0">
+                                    <Button asChild variant="outline" size="sm">
+                                        <Link href={`/admin/dashboard/courses/${course.id}`}>
+                                            Manage <ArrowRight className="ml-2 h-4 w-4" />
+                                        </Link>
+                                    </Button>
+                                    {canDelete && (
+                                        <AlertDialog>
+                                            <AlertDialogTrigger asChild>
+                                                <Button variant="destructive" size="icon">
+                                                    <Trash2 className="h-4 w-4" />
+                                                    <span className="sr-only">Delete Course</span>
+                                                </Button>
+                                            </AlertDialogTrigger>
+                                            <AlertDialogContent>
+                                                <AlertDialogHeader>
+                                                <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                                                <AlertDialogDescription>
+                                                    This action cannot be undone. This will permanently delete the course "{course.name}" and all of its associated modules and assignments.
+                                                </AlertDialogDescription>
+                                                </AlertDialogHeader>
+                                                <AlertDialogFooter>
+                                                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                <AlertDialogAction
+                                                    onClick={() => handleDelete(course.id)}
+                                                    className={cn(buttonVariants({ variant: "destructive" }))}
+                                                >
+                                                    Delete
+                                                </AlertDialogAction>
+                                                </AlertDialogFooter>
+                                            </AlertDialogContent>
+                                        </AlertDialog>
+                                    )}
+                                </div>
+                           </div>
                         ))}
                     </div>
                 ) : (

@@ -2,7 +2,7 @@
 
 import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
-import { collection, addDoc, getDocs, doc, getDoc, updateDoc, arrayUnion, query, where } from 'firebase/firestore';
+import { collection, addDoc, getDocs, doc, getDoc, updateDoc, arrayUnion, query, where, deleteDoc } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
 import { getModuleById as getMasterModuleById } from '../modules/actions';
 import { getAssignmentById as getMasterAssignmentById } from '../assignments/actions';
@@ -66,6 +66,12 @@ export type ManageCourseActionState = {
     error?: string | null;
     errors?: any;
 };
+
+export type CourseDeleteState = {
+    message?: string | null;
+    error?: string | null;
+};
+
 
 // --- Server Actions ---
 
@@ -287,5 +293,30 @@ export async function addAssignmentToCourse(courseId: string, prevState: ManageC
     } catch (e) {
         console.error('Error adding assignment:', e);
         return { error: 'An unexpected error occurred while adding the assignment.' };
+    }
+}
+
+
+/**
+ * Deletes a course from the database.
+ */
+export async function deleteCourse(courseId: string): Promise<CourseDeleteState> {
+    if (!courseId) {
+        return { error: 'Course ID is missing.' };
+    }
+
+    try {
+        const courseRef = doc(firestore, 'courses', courseId);
+        await deleteDoc(courseRef);
+
+        revalidatePath('/admin/dashboard/courses');
+        return { message: 'Course deleted successfully.' };
+
+    } catch (e) {
+        console.error('Error deleting course:', e);
+        if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
+            return { error: 'Database permission denied. Please check your Firestore security rules.' };
+        }
+        return { error: 'An unexpected error occurred while deleting the course.' };
     }
 }
