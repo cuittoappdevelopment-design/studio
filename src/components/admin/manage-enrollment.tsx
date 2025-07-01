@@ -81,7 +81,7 @@ export default function ManageEnrollment({ classData, allStudents }: { classData
     }, [state.message]);
     
     const availableStudents = useMemo(() => {
-        const enrolledIds = new Set(classData.enrolledStudents.map(s => s.studentId));
+        const enrolledIds = new Set((classData.enrolledStudents || []).map(s => s.studentId));
         return allStudents.filter(student => !enrolledIds.has(student.id));
     }, [allStudents, classData.enrolledStudents]);
 
