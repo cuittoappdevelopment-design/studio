@@ -161,7 +161,7 @@ export default function AssignmentManagementPage() {
                                         {canDelete && (
                                             <AlertDialog>
                                                 <AlertDialogTrigger asChild>
-                                                    <Button variant="destructive" size="icon">
+                                                    <Button variant="outline" size="icon">
                                                         <Trash2 className="h-4 w-4" />
                                                         <span className="sr-only">Delete Assignment</span>
                                                     </Button>

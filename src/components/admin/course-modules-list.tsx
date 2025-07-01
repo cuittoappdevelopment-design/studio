@@ -44,7 +44,7 @@ export default function CourseModulesList({ modules, courseId }: { modules: Modu
                     <div className="flex-shrink-0">
                         <AlertDialog>
                             <AlertDialogTrigger asChild>
-                                <Button variant="destructive" size="icon">
+                                <Button variant="outline" size="icon">
                                     <Trash2 className="h-4 w-4" />
                                     <span className="sr-only">Remove module</span>
                                 </Button>
