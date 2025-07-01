@@ -216,9 +216,15 @@ export default function AddClassForm({ courses, instructors }: AddClassFormProps
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div className="space-y-2">
                             <Label>Duration</Label>
-                            <div className="flex items-center gap-2">
-                                <Input id="durationWeeks" name="durationWeeks" type="number" placeholder="Weeks" min="0" defaultValue="0" onChange={(e) => setDurationWeeks(parseInt(e.target.value) || 0)} />
-                                <Input id="durationDays" name="durationDays" type="number" placeholder="Days" min="0" defaultValue="0" onChange={(e) => setDurationDays(parseInt(e.target.value) || 0)} />
+                            <div className="flex items-center gap-4">
+                                <div className="flex-1 space-y-1.5">
+                                    <Label htmlFor="durationWeeks" className="text-xs text-muted-foreground">Weeks</Label>
+                                    <Input id="durationWeeks" name="durationWeeks" type="number" min="0" defaultValue="0" onChange={(e) => setDurationWeeks(parseInt(e.target.value) || 0)} />
+                                </div>
+                                <div className="flex-1 space-y-1.5">
+                                    <Label htmlFor="durationDays" className="text-xs text-muted-foreground">Days</Label>
+                                    <Input id="durationDays" name="durationDays" type="number" min="0" defaultValue="0" onChange={(e) => setDurationDays(parseInt(e.target.value) || 0)} />
+                                </div>
                             </div>
                             {(state.errors?.durationWeeks || state.errors?.durationDays) && <p className="text-sm font-medium text-destructive">{state.errors.durationWeeks?.[0] || state.errors.durationDays?.[0]}</p>}
                         </div>
