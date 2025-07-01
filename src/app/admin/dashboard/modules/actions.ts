@@ -2,7 +2,7 @@
 
 import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
-import { collection, addDoc, getDocs, doc, getDoc, writeBatch, updateDoc } from 'firebase/firestore';
+import { collection, addDoc, getDocs, doc, getDoc, writeBatch, updateDoc, deleteDoc } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
 
 const MasterModuleSchema = z.object({
@@ -319,5 +319,48 @@ export async function getModuleById(id: string): Promise<MasterModule | null> {
     } catch (e) {
         console.error('Error fetching module by ID:', e);
         return null;
+    }
+}
+
+export type ModuleDeleteState = {
+    message?: string | null;
+    error?: string | null;
+};
+
+export async function deleteModule(moduleId: string): Promise<ModuleDeleteState> {
+    if (!moduleId) {
+        return { error: 'Module ID is missing.' };
+    }
+
+    try {
+        const coursesRef = collection(firestore, 'courses');
+        const coursesSnapshot = await getDocs(coursesRef);
+
+        let isModuleInUse = false;
+        for (const courseDoc of coursesSnapshot.docs) {
+            const courseData = courseDoc.data();
+            const courseModules: any[] = courseData.modules || [];
+            if (courseModules.some(module => module.masterModuleId === moduleId)) {
+                isModuleInUse = true;
+                break;
+            }
+        }
+
+        if (isModuleInUse) {
+            return { error: 'This module is in use by at least one course and cannot be deleted.' };
+        }
+
+        const moduleRef = doc(firestore, 'modules', moduleId);
+        await deleteDoc(moduleRef);
+
+        revalidatePath('/admin/dashboard/modules');
+        return { message: 'Module deleted successfully.' };
+
+    } catch (e) {
+        console.error('Error deleting module:', e);
+        if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
+            return { error: 'Database permission denied. Please check your Firestore security rules.' };
+        }
+        return { error: 'An unexpected error occurred while deleting the module.' };
     }
 }

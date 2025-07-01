@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { seedModules, getModules, type MasterModule } from './actions';
+import { seedModules, getModules, type MasterModule, deleteModule } from './actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
   Table,
@@ -13,13 +13,26 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from '@/components/ui/badge';
-import { BookMarked, CheckCircle, XCircle, Pencil, PlusCircle, Search } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { BookMarked, CheckCircle, XCircle, Pencil, PlusCircle, Search, Trash2 } from 'lucide-react';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { format } from 'date-fns';
 import { Skeleton } from '@/components/ui/skeleton';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { useToast } from '@/hooks/use-toast';
+import { cn } from '@/lib/utils';
 
 
 export default function ModuleManagementPage() {
@@ -27,8 +40,13 @@ export default function ModuleManagementPage() {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [searchType, setSearchType] = useState<'partial' | 'full'>('partial');
+  const [role, setRole] = useState<string | null>(null);
+  const { toast } = useToast();
 
   useEffect(() => {
+    const userRole = localStorage.getItem('loggedInUserRole');
+    setRole(userRole);
+
     async function fetchData() {
       let fetchedModules = await getModules();
       if (fetchedModules.length === 0) {
@@ -41,6 +59,26 @@ export default function ModuleManagementPage() {
     }
     fetchData();
   }, []);
+
+  const canDelete = role === 'admin';
+
+  const handleDelete = async (moduleId: string) => {
+    const result = await deleteModule(moduleId);
+
+    if (result.error) {
+      toast({
+        variant: 'destructive',
+        title: 'Deletion Failed',
+        description: result.error,
+      });
+    } else {
+      toast({
+        title: 'Success',
+        description: result.message,
+      });
+      setModules(currentModules => currentModules.filter(mod => mod.id !== moduleId));
+    }
+  };
 
   const sortedModules = [...modules].sort((a, b) => {
     const courseCodeCompare = a.courseCode.localeCompare(b.courseCode);
@@ -164,12 +202,41 @@ export default function ModuleManagementPage() {
                                     )}
                                 </TableCell>
                                 <TableCell className="text-right">
-                                    <Button asChild variant="outline" size="icon">
-                                        <Link href={`/admin/dashboard/modules/${mod.id}/edit`}>
-                                            <Pencil className="h-4 w-4" />
-                                            <span className="sr-only">Edit Module</span>
-                                        </Link>
-                                    </Button>
+                                    <div className="flex justify-end items-center gap-2">
+                                        <Button asChild variant="outline" size="icon">
+                                            <Link href={`/admin/dashboard/modules/${mod.id}/edit`}>
+                                                <Pencil className="h-4 w-4" />
+                                                <span className="sr-only">Edit Module</span>
+                                            </Link>
+                                        </Button>
+                                        {canDelete && (
+                                            <AlertDialog>
+                                                <AlertDialogTrigger asChild>
+                                                    <Button variant="destructive" size="icon">
+                                                        <Trash2 className="h-4 w-4" />
+                                                        <span className="sr-only">Delete Module</span>
+                                                    </Button>
+                                                </AlertDialogTrigger>
+                                                <AlertDialogContent>
+                                                    <AlertDialogHeader>
+                                                    <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                                                    <AlertDialogDescription>
+                                                        This action cannot be undone. This will permanently delete the module "{mod.description}".
+                                                    </AlertDialogDescription>
+                                                    </AlertDialogHeader>
+                                                    <AlertDialogFooter>
+                                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                    <AlertDialogAction
+                                                        onClick={() => handleDelete(mod.id)}
+                                                        className={cn(buttonVariants({ variant: "destructive" }))}
+                                                    >
+                                                        Delete
+                                                    </AlertDialogAction>
+                                                    </AlertDialogFooter>
+                                                </AlertDialogContent>
+                                            </AlertDialog>
+                                        )}
+                                    </div>
                                 </TableCell>
                             </TableRow>
                             ))
