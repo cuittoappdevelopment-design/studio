@@ -9,6 +9,7 @@ const MasterModuleSchema = z.object({
   courseCode: z.string(),
   description: z.string(),
   active: z.boolean(),
+  createdAt: z.string().optional(),
 });
 
 export type MasterModule = z.infer<typeof MasterModuleSchema> & {
@@ -48,7 +49,11 @@ export async function addModule(prevState: ModuleAddState, formData: FormData): 
     }
 
     try {
-        await addDoc(collection(firestore, 'modules'), validatedFields.data);
+        const moduleData = {
+            ...validatedFields.data,
+            createdAt: new Date().toISOString(),
+        };
+        await addDoc(collection(firestore, 'modules'), moduleData);
         revalidatePath('/admin/dashboard/modules');
         return { message: 'Module added successfully.' };
     } catch (e) {
@@ -255,9 +260,10 @@ export async function seedModules() {
         const modulesRef = collection(firestore, 'modules');
         const batch = writeBatch(firestore);
 
+        const now = new Date().toISOString();
         modulesToSeed.forEach(moduleData => {
             const docRef = doc(modulesRef); // Automatically generate new ID
-            batch.set(docRef, moduleData);
+            batch.set(docRef, { ...moduleData, createdAt: now });
         });
 
         await batch.commit();

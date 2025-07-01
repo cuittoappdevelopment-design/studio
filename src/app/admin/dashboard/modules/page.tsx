@@ -12,6 +12,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { BookMarked, CheckCircle, XCircle, Pencil, PlusCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { format } from 'date-fns';
 
 async function seedDataIfNeeded() {
   let modules = await getModules();
@@ -26,6 +27,16 @@ async function seedDataIfNeeded() {
 
 export default async function ModuleManagementPage() {
   const modules = await seedDataIfNeeded();
+
+  // Sort by creation date, newest first. Fallback for older data.
+  modules.sort((a, b) => {
+    if (a.createdAt && b.createdAt) {
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    }
+    if (a.createdAt) return -1;
+    if (b.createdAt) return 1;
+    return 0;
+  });
 
   return (
     <div className="p-4 md:p-8">
@@ -61,6 +72,7 @@ export default async function ModuleManagementPage() {
                         <TableRow>
                             <TableHead>Course Code</TableHead>
                             <TableHead>Module Description</TableHead>
+                            <TableHead>Date Added</TableHead>
                             <TableHead className="text-center">Active</TableHead>
                             <TableHead className="text-right">Actions</TableHead>
                         </TableRow>
@@ -71,6 +83,7 @@ export default async function ModuleManagementPage() {
                             <TableRow key={mod.id}>
                                 <TableCell className="font-mono">{mod.courseCode}</TableCell>
                                 <TableCell>{mod.description}</TableCell>
+                                <TableCell>{mod.createdAt ? format(new Date(mod.createdAt), 'PPP') : 'N/A'}</TableCell>
                                 <TableCell className="text-center">
                                     {mod.active ? (
                                         <Badge variant="default" className="bg-green-600 hover:bg-green-700">
@@ -94,7 +107,7 @@ export default async function ModuleManagementPage() {
                             ))
                         ) : (
                              <TableRow>
-                                <TableCell colSpan={4} className="h-24 text-center">
+                                <TableCell colSpan={5} className="h-24 text-center">
                                     No modules found. The database might be empty.
                                 </TableCell>
                             </TableRow>
