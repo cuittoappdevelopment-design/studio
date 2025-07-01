@@ -56,11 +56,18 @@ export default function AddClassForm({ courses, instructors }: AddClassFormProps
     const [duration, setDuration] = useState<number>(0);
     const [endDate, setEndDate] = useState<string | null>(null);
 
+    const [selectedCourseId, setSelectedCourseId] = useState<string>('');
+    const [classroomNumber, setClassroomNumber] = useState<string>('');
+    const [generatedClassCode, setGeneratedClassCode] = useState<string>('');
+
     useEffect(() => {
         if (state.message) {
             formRef.current?.reset();
             setStartDate(undefined);
             setDuration(0);
+            setSelectedCourseId('');
+            setClassroomNumber('');
+            setGeneratedClassCode('');
         }
     }, [state.message]);
 
@@ -72,6 +79,29 @@ export default function AddClassForm({ courses, instructors }: AddClassFormProps
             setEndDate(null);
         }
     }, [startDate, duration]);
+
+    useEffect(() => {
+        if (selectedCourseId && startDate) {
+            const course = courses.find(c => c.id === selectedCourseId);
+            if (!course) {
+                setGeneratedClassCode('');
+                return;
+            }
+            const courseCode = course.courseCode?.toUpperCase() || 'COURSE';
+            const formattedDate = format(startDate, 'yyMMdd');
+            
+            const classCodeParts = [courseCode];
+            const trimmedClassroom = classroomNumber.trim();
+            if (trimmedClassroom) {
+                classCodeParts.push(trimmedClassroom);
+            }
+            classCodeParts.push(formattedDate);
+            
+            setGeneratedClassCode(classCodeParts.join('-'));
+        } else {
+            setGeneratedClassCode('');
+        }
+    }, [selectedCourseId, classroomNumber, startDate, courses]);
 
     return (
         <Card>
@@ -100,7 +130,7 @@ export default function AddClassForm({ courses, instructors }: AddClassFormProps
                     
                     <div className="space-y-2">
                         <Label htmlFor="courseId">Course</Label>
-                        <Select name="courseId" required>
+                        <Select name="courseId" required onValueChange={setSelectedCourseId} value={selectedCourseId || undefined}>
                             <SelectTrigger id="courseId">
                                 <SelectValue placeholder="Select a course" />
                             </SelectTrigger>
@@ -117,14 +147,28 @@ export default function AddClassForm({ courses, instructors }: AddClassFormProps
 
                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div className="space-y-2">
-                            <Label htmlFor="classCode">Class Code</Label>
-                            <Input id="classCode" name="classCode" placeholder="e.g., CPT-F24-01" required />
-                            {state.errors?.classCode && <p className="text-sm font-medium text-destructive">{state.errors.classCode[0]}</p>}
+                            <Label htmlFor="classroomNumber">Classroom Number (Optional)</Label>
+                            <Input 
+                                id="classroomNumber" 
+                                name="classroomNumber" 
+                                placeholder="e.g., 101"
+                                value={classroomNumber}
+                                onChange={(e) => setClassroomNumber(e.target.value)}
+                            />
+                            {state.errors?.classroomNumber && <p className="text-sm font-medium text-destructive">{state.errors.classroomNumber[0]}</p>}
                         </div>
                         <div className="space-y-2">
-                            <Label htmlFor="classroomNumber">Classroom Number (Optional)</Label>
-                            <Input id="classroomNumber" name="classroomNumber" placeholder="e.g., Room 101" />
-                            {state.errors?.classroomNumber && <p className="text-sm font-medium text-destructive">{state.errors.classroomNumber[0]}</p>}
+                            <Label htmlFor="classCode_display">Class Code</Label>
+                            <Input 
+                                id="classCode_display" 
+                                name="classCode_display"
+                                placeholder="Auto-generated..."
+                                value={generatedClassCode}
+                                disabled
+                            />
+                            <input type="hidden" name="classCode" value={generatedClassCode} />
+                            <p className="text-sm text-muted-foreground">Auto-generated from course, classroom, and date.</p>
+                            {state.errors?.classCode && <p className="text-sm font-medium text-destructive">{state.errors.classCode[0]}</p>}
                         </div>
                     </div>
 
@@ -175,7 +219,7 @@ export default function AddClassForm({ courses, instructors }: AddClassFormProps
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div className="space-y-2">
                             <Label htmlFor="classCapacity">Class Capacity</Label>
-                            <Input id="classCapacity" name="classCapacity" type="number" placeholder="e.g., 25" required min="1" />
+                            <Input id="classCapacity" name="classCapacity" type="number" placeholder="e.g., 25" required min="1" defaultValue="20" />
                             {state.errors?.classCapacity && <p className="text-sm font-medium text-destructive">{state.errors.classCapacity[0]}</p>}
                         </div>
 
