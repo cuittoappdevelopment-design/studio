@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
 import { collection, addDoc, getDocs, doc, getDoc, updateDoc, arrayUnion } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
+import { getModuleById as getMasterModuleById } from '../modules/actions';
 
 // --- Course Schema and Type ---
 const CourseSchema = z.object({
@@ -19,10 +20,20 @@ export type Course = z.infer<typeof CourseSchema> & {
 
 // --- Module Schema and Type ---
 const ModuleSchema = z.object({
-    name: z.string().min(1, 'Module name is required.'),
-    description: z.string().optional(),
+    moduleId: z.string().min(1, 'Please select a module.'),
+    status: z.enum(['Pending', 'Active', 'Completed']),
+    date: z.string().min(1, 'Please select a date.'),
 });
-export type Module = z.infer<typeof ModuleSchema> & { id: string };
+
+export type Module = { 
+    id: string;
+    masterModuleId: string;
+    name: string; 
+    description?: string; 
+    status: 'Pending' | 'Active' | 'Completed';
+    date: string;
+};
+
 
 // --- Assignment Schema and Type ---
 const AssignmentSchema = z.object({
@@ -126,8 +137,9 @@ export async function getCourseById(id: string): Promise<Course | null> {
  */
 export async function addModuleToCourse(courseId: string, prevState: ManageCourseActionState, formData: FormData) {
     const validatedFields = ModuleSchema.safeParse({
-        name: formData.get('name'),
-        description: formData.get('description'),
+        moduleId: formData.get('moduleId'),
+        status: formData.get('status'),
+        date: formData.get('date'),
     });
     
     if (!validatedFields.success) {
@@ -135,14 +147,25 @@ export async function addModuleToCourse(courseId: string, prevState: ManageCours
     }
     
     try {
+        const masterModule = await getMasterModuleById(validatedFields.data.moduleId);
+        if (!masterModule) {
+            return { error: 'The selected module could not be found.' };
+        }
+
         const courseRef = doc(firestore, 'courses', courseId);
         const newModule = {
             id: `mod_${Date.now()}`, // Simple unique ID
-            ...validatedFields.data
+            masterModuleId: validatedFields.data.moduleId,
+            name: masterModule.description,
+            description: masterModule.description, // Can be expanded later
+            status: validatedFields.data.status,
+            date: validatedFields.data.date,
         };
+
         await updateDoc(courseRef, {
             modules: arrayUnion(newModule)
         });
+
         revalidatePath(`/admin/dashboard/courses/${courseId}`);
         return { message: 'Module added successfully.' };
     } catch (e) {

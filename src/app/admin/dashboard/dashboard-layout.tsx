@@ -15,7 +15,7 @@ import {
   SidebarFooter,
   SidebarSeparator,
 } from '@/components/ui/sidebar';
-import { User, Building, LogOut, Users, Settings, Briefcase, BookCopy, Presentation, Landmark } from 'lucide-react';
+import { User, Building, LogOut, Users, Settings, Briefcase, BookCopy, Presentation, Landmark, BookMarked } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { logout } from './actions';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -54,6 +54,7 @@ export default function AdminDashboardClientLayout({
     { href: '/admin/dashboard/students', icon: <User />, label: 'Students', roles: ['admin', 'supervisor', 'admin_clerk'] },
     { href: '/admin/dashboard/employees', icon: <Building />, label: 'Employees', roles: ['admin'] },
     { href: '/admin/dashboard/courses', icon: <BookCopy />, label: 'Course Management', roles: ['admin', 'supervisor'] },
+    { href: '/admin/dashboard/modules', icon: <BookMarked />, label: 'Module Management', roles: ['admin', 'supervisor'] },
     { href: '/admin/dashboard/roll-call', icon: <Presentation />, label: 'Class Management', roles: ['admin', 'supervisor', 'admin_clerk'] },
     { href: '/admin/dashboard/finance', icon: <Landmark />, label: 'Finance Management', roles: ['admin'] },
     { href: '/admin/dashboard/company', icon: <Briefcase />, label: 'Company', roles: ['admin'] },

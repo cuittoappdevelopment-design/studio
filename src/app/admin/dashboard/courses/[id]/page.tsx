@@ -2,13 +2,17 @@ import { getCourseById } from '../actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { ArrowLeft, BookOpen, ClipboardCheck, ListOrdered, Percent } from 'lucide-react';
+import { ArrowLeft, BookOpen, ClipboardCheck, ListOrdered, Percent, CalendarDays, BadgeAlert } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
 import AddModuleForm from '@/components/admin/add-module-form';
 import AddAssignmentForm from '@/components/admin/add-assignment-form';
+import { getActiveModules } from '../../modules/actions';
+import { Badge } from '@/components/ui/badge';
+import { format } from 'date-fns';
 
 export default async function ManageCoursePage({ params }: { params: { id: string } }) {
     const course = await getCourseById(params.id);
+    const activeModules = await getActiveModules();
 
     if (!course) {
         return (
@@ -33,6 +37,15 @@ export default async function ManageCoursePage({ params }: { params: { id: strin
                 </div>
             </div>
         );
+    }
+
+    const getStatusVariant = (status: string) => {
+        switch (status) {
+            case 'Completed': return 'default';
+            case 'Active': return 'secondary';
+            case 'Pending': return 'outline';
+            default: return 'outline';
+        }
     }
 
     return (
@@ -68,9 +81,18 @@ export default async function ManageCoursePage({ params }: { params: { id: strin
                             </CardHeader>
                             <CardContent>
                                 {course.modules && course.modules.length > 0 ? (
-                                    <ul className="space-y-2 list-decimal list-inside">
+                                    <ul className="space-y-3">
                                         {course.modules.map(module => (
-                                            <li key={module.id}>{module.name}</li>
+                                            <li key={module.id} className="border-b pb-3 last:border-b-0">
+                                                <p className="font-semibold">{module.name}</p>
+                                                <div className="flex items-center justify-between mt-1 text-sm text-muted-foreground">
+                                                     <Badge variant={getStatusVariant(module.status)} className="capitalize">{module.status}</Badge>
+                                                    <div className="flex items-center gap-2">
+                                                        <CalendarDays className="h-4 w-4" />
+                                                        <span>{format(new Date(module.date), 'PPP')}</span>
+                                                    </div>
+                                                </div>
+                                            </li>
                                         ))}
                                     </ul>
                                 ) : (
@@ -78,7 +100,7 @@ export default async function ManageCoursePage({ params }: { params: { id: strin
                                 )}
                             </CardContent>
                         </Card>
-                        <AddModuleForm courseId={course.id} />
+                        <AddModuleForm courseId={course.id} activeModules={activeModules} />
                     </div>
 
                     {/* Assignments Section */}

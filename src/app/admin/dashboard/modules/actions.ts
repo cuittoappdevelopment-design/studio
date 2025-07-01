@@ -1,0 +1,217 @@
+'use server';
+
+import { z } from 'zod';
+import { firestore } from '@/lib/firebase';
+import { collection, getDocs, doc, getDoc, writeBatch } from 'firebase/firestore';
+import { revalidatePath } from 'next/cache';
+
+const MasterModuleSchema = z.object({
+  courseCode: z.string(),
+  description: z.string(),
+  active: z.boolean(),
+});
+
+export type MasterModule = z.infer<typeof MasterModuleSchema> & {
+    id: string;
+};
+
+const modulesToSeed = [
+  { courseCode: 'E', description: 'Personal Hygiene & General Appearance', active: true },
+  { courseCode: 'E', description: 'Basic Occupational Safety', active: true },
+  { courseCode: 'E', description: 'Basic Public Relations', active: true },
+  { courseCode: 'E', description: 'Role And Function', active: true },
+  { courseCode: 'E', description: 'Bombs, Explosives, Devices & Fire-Arms', active: true },
+  { courseCode: 'E', description: 'Discipline', active: true },
+  { courseCode: 'E', description: 'Basic Self Defence', active: true },
+  { courseCode: 'E', description: 'Observation', active: true },
+  { courseCode: 'E', description: 'Guarding and Patrolling', active: true },
+  { courseCode: 'E', description: 'Use of Fire Extinguisher', active: true },
+  { courseCode: 'E', description: 'Basic Radio and Telephone Communications', active: true },
+  { courseCode: 'E', description: 'Basic Legal Aspects', active: true },
+  { courseCode: 'E', description: 'Industrial Relations', active: true },
+  { courseCode: 'D', description: 'Basic Fire Fighting', active: true },
+  { courseCode: 'D', description: 'Radio Communication', active: true },
+  { courseCode: 'D', description: 'Basic Occupational Safety', active: true },
+  { courseCode: 'D', description: 'Public Relations', active: true },
+  { courseCode: 'D', description: 'Pocket Books', active: true },
+  { courseCode: 'D', description: 'Access Control', active: true },
+  { courseCode: 'D', description: 'Searching Procedures & Techniques', active: true },
+  { courseCode: 'D', description: 'Legal Aspects II', active: true },
+  { courseCode: 'D', description: 'Self Defence & Minimum Force', active: true },
+  { courseCode: 'D', description: 'Use of FIRE Extinguisher', active: false },
+  { courseCode: 'D', description: 'Basic Radio & Tel. Communication', active: false },
+  { courseCode: 'D', description: 'Basic Legal Aspects', active: false },
+  { courseCode: 'D', description: 'Industrial Relations', active: false },
+  { courseCode: 'C', description: 'Legal Aspects', active: true },
+  { courseCode: 'C', description: 'Protection of Information', active: true },
+  { courseCode: 'C', description: 'Role in Emergency', active: true },
+  { courseCode: 'C', description: 'Self Defence & Minimum Force', active: true },
+  { courseCode: 'C', description: 'Bomb Threats', active: true },
+  { courseCode: 'C', description: 'The Threat', active: true },
+  { courseCode: 'C', description: 'Occupational Safety', active: true },
+  { courseCode: 'C', description: 'Fire Prevention & Protection', active: true },
+  { courseCode: 'C', description: 'Written Reports', active: true },
+  { courseCode: 'B', description: 'Physical Security & Technology', active: true },
+  { courseCode: 'B', description: 'Planned Inspections', active: true },
+  { courseCode: 'B', description: 'Role In Emergency', active: true },
+  { courseCode: 'B', description: 'Statements', active: true },
+  { courseCode: 'B', description: 'Communist Explosives & Fire-Arms', active: true },
+  { courseCode: 'B', description: 'Orders / Instructions', active: true },
+  { courseCode: 'B', description: 'On - The - Job - Training', active: true },
+  { courseCode: 'B', description: 'Supervision', active: true },
+  { courseCode: 'B', description: 'Group Relations', active: true },
+  { courseCode: 'A', description: 'Handling Of Parades', active: true },
+  { courseCode: 'A', description: 'Basic Principles of Investigation', active: false },
+  { courseCode: 'A', description: 'Action At The Scene Of An Incident', active: false },
+  { courseCode: 'A', description: 'Questioning Of Witnesses', active: false },
+  { courseCode: 'A', description: 'Principles Of Giving Evidence', active: false },
+  { courseCode: 'A', description: 'Courts And Court Procedures', active: false },
+  { courseCode: 'A', description: 'Human Behaviour', active: false },
+  { courseCode: 'A', description: 'Motivation And Gaining Co-Operation', active: false },
+  { courseCode: 'A', description: 'Report Writing', active: false },
+  { courseCode: 'A', description: 'Security Registers', active: false },
+  { courseCode: 'A', description: 'Interaction', active: false },
+  { courseCode: 'AR', description: 'Introduction to Reaction Services', active: true },
+  { courseCode: 'AR', description: 'Customer Relations', active: true },
+  { courseCode: 'AR', description: 'Emergency Procedures', active: true },
+  { courseCode: 'AR', description: 'Communication', active: true },
+  { courseCode: 'AR', description: 'Legal Aspects', active: true },
+  { courseCode: 'AR', description: 'Crime Scene Procedures & Identify Principles & Categories', active: true },
+  { courseCode: 'AR', description: 'Inspection and Challenge Procedure', active: true },
+  { courseCode: 'AR', description: 'Handling of Victim', active: true },
+  { courseCode: 'AR', description: 'Report writing and Statements', active: true },
+  { courseCode: 'AR', description: 'Court Procedures and giving Evidence', active: true },
+  { courseCode: 'AR', description: 'Specific Fire-Arm Techniques', active: true },
+  { courseCode: 'E_DL', description: 'Personal Hygiene & General Appearance', active: true },
+  { courseCode: 'E_DL', description: 'Basic Occupational Safety', active: true },
+  { courseCode: 'E_DL', description: 'Basic Public Relations', active: true },
+  { courseCode: 'E_DL', description: 'Role And Function', active: true },
+  { courseCode: 'E_DL', description: 'Bombs, Explosives, Devices & Fire-Arms', active: true },
+  { courseCode: 'E_DL', description: 'Discipline', active: true },
+  { courseCode: 'E_DL', description: 'Basic Self Defence', active: true },
+  { courseCode: 'E_DL', description: 'Observation', active: true },
+  { courseCode: 'E_DL', description: 'Guarding and Patrolling', active: true },
+  { courseCode: 'E_DL', description: 'Use of Fire Extinguisher', active: true },
+  { courseCode: 'E_DL', description: 'Basic Radio and Telephone Communications', active: true },
+  { courseCode: 'E_DL', description: 'Basic Legal Aspects', active: true },
+  { courseCode: 'E_DL', description: 'Industrial Relations', active: true },
+  { courseCode: 'D_DL', description: 'Basic Fire Fighting', active: true },
+  { courseCode: 'D_DL', description: 'Radio Communication', active: true },
+  { courseCode: 'D_DL', description: 'Basic Occupational Safety', active: true },
+  { courseCode: 'D_DL', description: 'Public Relations', active: true },
+  { courseCode: 'D_DL', description: 'Pocket Books', active: true },
+  { courseCode: 'D_DL', description: 'Access Control', active: true },
+  { courseCode: 'D_DL', description: 'Searching Procedures & Techniques', active: true },
+  { courseCode: 'D_DL', description: 'Legal Aspects II', active: true },
+  { courseCode: 'D_DL', description: 'Self Defence & Minimum Force', active: true },
+  { courseCode: 'D_DL', description: 'Use of FIRE Extinguisher', active: false },
+  { courseCode: 'D_DL', description: 'Basic Radio & Tel. Communication', active: false },
+  { courseCode: 'D_DL', description: 'Basic Legal Aspects', active: false },
+  { courseCode: 'D_DL', description: 'Industrial Relations', active: false },
+  { courseCode: 'C_DL', description: 'Legal Aspects', active: true },
+  { courseCode: 'C_DL', description: 'Protection of Information', active: true },
+  { courseCode: 'C_DL', description: 'Role in Emergency', active: true },
+  { courseCode: 'C_DL', description: 'Self Defence & Minimum Force', active: true },
+  { courseCode: 'C_DL', description: 'Bomb Threats', active: true },
+  { courseCode: 'C_DL', description: 'The Threat', active: true },
+  { courseCode: 'C_DL', description: 'Occupational Safety', active: true },
+  { courseCode: 'C_DL', description: 'Fire Prevention & Protection', active: true },
+  { courseCode: 'C_DL', description: 'Written Reports', active: true },
+  { courseCode: 'B_DL', description: 'Physical Security & Technology', active: true },
+  { courseCode: 'B_DL', description: 'Planned Inspections', active: true },
+  { courseCode: 'B_DL', description: 'Role In Emergency', active: true },
+  { courseCode: 'B_DL', description: 'Statements', active: true },
+  { courseCode: 'B_DL', description: 'Communist Explosives & Fire-Arms', active: true },
+  { courseCode: 'B_DL', description: 'Orders / Instructions', active: true },
+  { courseCode: 'B_DL', description: 'On - The - Job - Training', active: true },
+  { courseCode: 'B_DL', description: 'Supervision', active: true },
+  { courseCode: 'B_DL', description: 'Group Relations', active: true },
+  { courseCode: 'A_DL', description: 'Handling Of Parades', active: true },
+  { courseCode: 'A_DL', description: 'Basic Principles of Investigation', active: true },
+  { courseCode: 'A_DL', description: 'Action At The Scene Of An Incident', active: true },
+  { courseCode: 'A_DL', description: 'Questioning Of Witnesses', active: true },
+  { courseCode: 'A_DL', description: 'Principles Of Giving Evidence', active: true },
+  { courseCode: 'A_DL', description: 'Courts And Court Procedures', active: true },
+  { courseCode: 'A_DL', description: 'Human Behaviour', active: true },
+  { courseCode: 'A_DL', description: 'Motivation And Gaining Co-Operation', active: true },
+  { courseCode: 'A_DL', description: 'Report Writing', active: true },
+  { courseCode: 'A_DL', description: 'Security Registers', active: true },
+  { courseCode: 'A_DL', description: 'Interaction', active: true },
+  { courseCode: 'AR_DL', description: 'Introduction to Reaction Services', active: true },
+  { courseCode: 'AR_DL', description: 'Customer Relations', active: true },
+  { courseCode: 'AR_DL', description: 'Emergency Procedures', active: true },
+  { courseCode: 'AR_DL', description: 'Communication', active: true },
+  { courseCode: 'AR_DL', description: 'Legal Aspects', active: true },
+  { courseCode: 'AR_DL', description: 'Crime Scene Procedures & Identify Principles & Categories', active: true },
+  { courseCode: 'AR_DL', description: 'Inspection and Challenge Procedure', active: true },
+  { courseCode: 'AR_DL', description: 'Handling of Victim', active: true },
+  { courseCode: 'AR_DL', description: 'Report writing and Statements', active: true },
+  { courseCode: 'AR_DL', description: 'Court Procedures and giving Evidence', active: true },
+  { courseCode: 'AR_DL', description: 'Specific Fire Arm Techniques', active: true },
+];
+
+export async function seedModules() {
+    try {
+        const modulesRef = collection(firestore, 'modules');
+        const batch = writeBatch(firestore);
+
+        modulesToSeed.forEach(moduleData => {
+            const docRef = doc(modulesRef); // Automatically generate new ID
+            batch.set(docRef, moduleData);
+        });
+
+        await batch.commit();
+        console.log('Successfully seeded modules.');
+        revalidatePath('/admin/dashboard/modules');
+        return { success: true };
+    } catch (e) {
+        console.error('Error seeding modules:', e);
+        return { success: false, error: 'Failed to seed modules.' };
+    }
+}
+
+export async function getModules(): Promise<MasterModule[]> {
+    try {
+        const modulesSnapshot = await getDocs(collection(firestore, 'modules'));
+        if (modulesSnapshot.empty) {
+            return [];
+        }
+        const modulesList = modulesSnapshot.docs.map(doc => ({
+            id: doc.id,
+            ...doc.data()
+        }));
+        return modulesList as MasterModule[];
+    } catch (e) {
+        console.error('Error fetching modules:', e);
+        return [];
+    }
+}
+
+
+export async function getActiveModules(): Promise<MasterModule[]> {
+    try {
+        const allModules = await getModules();
+        return allModules.filter(module => module.active);
+    } catch (e) {
+        console.error('Error fetching active modules:', e);
+        return [];
+    }
+}
+
+export async function getModuleById(id: string): Promise<MasterModule | null> {
+    try {
+        const moduleRef = doc(firestore, 'modules', id);
+        const docSnap = await getDoc(moduleRef);
+
+        if (docSnap.exists()) {
+            return {
+                id: docSnap.id,
+                ...docSnap.data()
+            } as MasterModule;
+        }
+        return null;
+    } catch (e) {
+        console.error('Error fetching module by ID:', e);
+        return null;
+    }
+}
