@@ -1,0 +1,194 @@
+'use client';
+
+import { useActionState, useEffect, useRef, useState } from 'react';
+import { useFormStatus } from 'react-dom';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Loader2, PlusCircle, AlertCircle, CheckCircle, Calendar as CalendarIcon } from 'lucide-react';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { addClass, type ClassActionState } from '@/app/admin/dashboard/classes/actions';
+import type { Course } from '@/app/admin/dashboard/courses/actions';
+import type { UserData } from '@/app/admin/dashboard/actions';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
+import { format, add } from 'date-fns';
+import { cn } from '@/lib/utils';
+
+function SubmitButton() {
+  const { pending } = useFormStatus();
+
+  return (
+    <Button type="submit" disabled={pending}>
+      {pending ? (
+        <>
+          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+          Adding Class...
+        </>
+      ) : (
+        <>
+          <PlusCircle className="mr-2 h-4 w-4" />
+          Add Class
+        </>
+      )}
+    </Button>
+  );
+}
+
+const initialState: ClassActionState = {
+  message: null,
+  error: null,
+  errors: {},
+};
+
+type AddClassFormProps = {
+    courses: Course[];
+    instructors: UserData[];
+}
+
+export default function AddClassForm({ courses, instructors }: AddClassFormProps) {
+    const formRef = useRef<HTMLFormElement>(null);
+    const [state, formAction] = useActionState(addClass, initialState);
+    
+    const [startDate, setStartDate] = useState<Date | undefined>();
+    const [duration, setDuration] = useState<number>(0);
+    const [endDate, setEndDate] = useState<string | null>(null);
+
+    useEffect(() => {
+        if (state.message) {
+            formRef.current?.reset();
+            setStartDate(undefined);
+            setDuration(0);
+        }
+    }, [state.message]);
+
+    useEffect(() => {
+        if (startDate && duration > 0) {
+            const newEndDate = add(startDate, { weeks: duration });
+            setEndDate(format(newEndDate, 'PPP'));
+        } else {
+            setEndDate(null);
+        }
+    }, [startDate, duration]);
+
+    return (
+        <Card>
+            <form ref={formRef} action={formAction}>
+                <CardHeader>
+                    <CardTitle>Create a New Class</CardTitle>
+                    <CardDescription>
+                        Schedule a new class offering for a specific course, instructor, and duration.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                    {state?.error && (
+                        <Alert variant="destructive">
+                        <AlertCircle className="h-4 w-4" />
+                        <AlertTitle>Error</AlertTitle>
+                        <AlertDescription>{state.error}</AlertDescription>
+                        </Alert>
+                    )}
+                    {state?.message && (
+                        <Alert variant="default" className="bg-green-50 border-green-200 text-green-800 dark:bg-green-950 dark:border-green-800 dark:text-green-200 [&>svg]:text-green-600">
+                        <CheckCircle className="h-4 w-4" />
+                        <AlertTitle>Success</AlertTitle>
+                        <AlertDescription>{state.message}</AlertDescription>
+                        </Alert>
+                    )}
+                    
+                    <div className="space-y-2">
+                        <Label htmlFor="courseId">Course</Label>
+                        <Select name="courseId" required>
+                            <SelectTrigger id="courseId">
+                                <SelectValue placeholder="Select a course" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {courses.map((course) => (
+                                    <SelectItem key={course.id} value={course.id}>
+                                        {course.name}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                        {state.errors?.courseId && <p className="text-sm font-medium text-destructive">{state.errors.courseId[0]}</p>}
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div className="space-y-2">
+                            <Label htmlFor="startDate">Start Date</Label>
+                            <Input type="hidden" name="startDate" value={startDate ? format(startDate, 'yyyy-MM-dd') : ''} />
+                            <Popover>
+                                <PopoverTrigger asChild>
+                                <Button
+                                    id="startDate"
+                                    variant={"outline"}
+                                    className={cn(
+                                    "w-full justify-start text-left font-normal",
+                                    !startDate && "text-muted-foreground"
+                                    )}
+                                >
+                                    <CalendarIcon className="mr-2 h-4 w-4" />
+                                    {startDate ? format(startDate, "PPP") : <span>Pick a date</span>}
+                                </Button>
+                                </PopoverTrigger>
+                                <PopoverContent className="w-auto p-0">
+                                <Calendar
+                                    mode="single"
+                                    selected={startDate}
+                                    onSelect={setStartDate}
+                                    initialFocus
+                                />
+                                </PopoverContent>
+                            </Popover>
+                            {state.errors?.startDate && <p className="text-sm font-medium text-destructive">{state.errors.startDate[0]}</p>}
+                        </div>
+
+                        <div className="space-y-2">
+                            <Label htmlFor="duration">Duration (in weeks)</Label>
+                            <Input id="duration" name="duration" type="number" placeholder="e.g., 12" required min="1" onChange={(e) => setDuration(parseInt(e.target.value) || 0)} />
+                             {state.errors?.duration && <p className="text-sm font-medium text-destructive">{state.errors.duration[0]}</p>}
+                        </div>
+                    </div>
+
+                     {endDate && (
+                        <div className="space-y-2 rounded-md border bg-muted p-3">
+                            <Label>Calculated End Date</Label>
+                            <p className="font-medium">{endDate}</p>
+                        </div>
+                    )}
+                    
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div className="space-y-2">
+                            <Label htmlFor="studentCount">Number of Students</Label>
+                            <Input id="studentCount" name="studentCount" type="number" placeholder="e.g., 25" required min="1" />
+                            {state.errors?.studentCount && <p className="text-sm font-medium text-destructive">{state.errors.studentCount[0]}</p>}
+                        </div>
+
+                        <div className="space-y-2">
+                            <Label htmlFor="instructorId">Instructor</Label>
+                             <Select name="instructorId" required>
+                                <SelectTrigger id="instructorId">
+                                    <SelectValue placeholder="Select an instructor" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {instructors.map((instructor) => (
+                                        <SelectItem key={instructor.id} value={instructor.id}>
+                                            {instructor.name}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                            {state.errors?.instructorId && <p className="text-sm font-medium text-destructive">{state.errors.instructorId[0]}</p>}
+                        </div>
+                    </div>
+
+                </CardContent>
+                <CardFooter>
+                    <SubmitButton />
+                </CardFooter>
+            </form>
+        </Card>
+    );
+}

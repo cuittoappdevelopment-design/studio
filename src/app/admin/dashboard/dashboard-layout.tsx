@@ -54,7 +54,7 @@ export default function AdminDashboardClientLayout({
     { href: '/admin/dashboard/students', icon: <User />, label: 'Students', roles: ['admin', 'supervisor', 'admin_clerk'] },
     { href: '/admin/dashboard/employees', icon: <Building />, label: 'Employees', roles: ['admin'] },
     { href: '/admin/dashboard/courses', icon: <BookCopy />, label: 'Course Management', roles: ['admin', 'supervisor'] },
-    { href: '/admin/dashboard/roll-call', icon: <Presentation />, label: 'Class Management', roles: ['admin', 'supervisor', 'admin_clerk'] },
+    { href: '/admin/dashboard/classes', icon: <Presentation />, label: 'Class Management', roles: ['admin', 'supervisor', 'admin_clerk'] },
     { href: '/admin/dashboard/finance', icon: <Landmark />, label: 'Finance Management', roles: ['admin'] },
     { href: '/admin/dashboard/company', icon: <Briefcase />, label: 'Company', roles: ['admin'] },
     { href: '/admin/dashboard/settings', icon: <Settings />, label: 'Settings', roles: ['admin'] },
