@@ -168,6 +168,7 @@ export default async function ViewUsersPage() {
                   <TableHead className="w-[180px]">Payroll Number</TableHead>
                   <TableHead className="w-[180px]">All Roles</TableHead>
                   <TableHead className="w-[150px]">Identity Number</TableHead>
+                  <TableHead className="w-[120px]">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -192,11 +193,19 @@ export default async function ViewUsersPage() {
                         </div>
                       </TableCell>
                       <TableCell>{user.identityNumber ?? 'N/A'}</TableCell>
+                      <TableCell>
+                        <Button asChild variant="outline" size="icon">
+                            <Link href={`/admin/dashboard/employees/${user.docId}/edit`}>
+                                <Pencil className="h-4 w-4" />
+                                <span className="sr-only">Edit Employee</span>
+                            </Link>
+                        </Button>
+                      </TableCell>
                     </TableRow>
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={6} className="h-24 text-center">
+                    <TableCell colSpan={7} className="h-24 text-center">
                       No employees or staff found.
                     </TableCell>
                   </TableRow>
