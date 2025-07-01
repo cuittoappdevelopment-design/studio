@@ -15,7 +15,7 @@ import {
   SidebarFooter,
   SidebarSeparator,
 } from '@/components/ui/sidebar';
-import { User, Building, LogOut, Users, Settings, Briefcase, BookCopy, Presentation, Landmark } from 'lucide-react';
+import { User, Building, LogOut, Users, Settings, Briefcase, BookCopy, Presentation, Landmark, LayoutDashboard } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { logout } from './actions';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -50,6 +50,7 @@ export default function AdminDashboardClientLayout({
   };
 
   const menuItems = [
+    { href: '/admin/dashboard', icon: <LayoutDashboard />, label: 'Dashboard', roles: ['admin', 'supervisor', 'admin_clerk'] },
     { href: '/admin/dashboard/users', icon: <Users />, label: 'All Users', roles: ['admin', 'supervisor', 'admin_clerk'] },
     { href: '/admin/dashboard/students', icon: <User />, label: 'Students', roles: ['admin', 'supervisor', 'admin_clerk'] },
     { href: '/admin/dashboard/employees', icon: <Building />, label: 'Employees', roles: ['admin'] },
@@ -79,7 +80,15 @@ export default function AdminDashboardClientLayout({
             ) : (
               visibleMenuItems.map(item => (
                 <SidebarMenuItem key={item.href}>
-                  <SidebarMenuButton asChild isActive={pathname.startsWith(item.href)} tooltip={item.label}>
+                  <SidebarMenuButton
+                    asChild
+                    isActive={
+                        item.href === '/admin/dashboard'
+                        ? pathname === item.href
+                        : pathname.startsWith(item.href)
+                    }
+                    tooltip={item.label}
+                  >
                     <Link href={item.href}>
                       {item.icon}
                       <span>{item.label}</span>

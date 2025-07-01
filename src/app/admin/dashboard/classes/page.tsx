@@ -6,7 +6,7 @@ import { getUsers } from '../actions';
 import { getClasses, type ClassData } from './actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { format, parseISO, isBefore, isAfter } from 'date-fns';
+import { format, parseISO, isBefore, isAfter, endOfDay } from 'date-fns';
 import { Clock, CheckCircle, Users, ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
@@ -30,7 +30,7 @@ function formatDuration(cls: ClassData): string {
 function getStatus(startDate: string, endDate: string): { text: 'Upcoming' | 'Active' | 'Completed'; icon: React.ReactNode; className: string } {
     const now = new Date();
     const start = parseISO(startDate);
-    const end = parseISO(endDate);
+    const end = endOfDay(parseISO(endDate));
     
     if (isBefore(now, start)) {
         return { text: 'Upcoming', icon: <Clock className="mr-2 h-4 w-4" />, className: 'bg-yellow-100 text-yellow-800' };
