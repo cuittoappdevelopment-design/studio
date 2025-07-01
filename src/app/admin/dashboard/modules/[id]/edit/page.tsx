@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useParams } from 'next/navigation';
 import { getModuleById } from '../../actions';
 import EditModuleForm from '@/components/admin/edit-module-form';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -56,8 +57,9 @@ function AccessDeniedCard() {
 }
 
 
-export default function EditModulePage({ params }: { params: { id: string } }) {
-  const { id } = params;
+export default function EditModulePage() {
+  const params = useParams();
+  const id = typeof params.id === 'string' ? params.id : '';
   const [role, setRole] = useState<string | null>(null);
   const [module, setModule] = useState<MasterModule | null>(null);
   const [loading, setLoading] = useState(true);
@@ -66,7 +68,7 @@ export default function EditModulePage({ params }: { params: { id: string } }) {
     const userRole = localStorage.getItem('loggedInUserRole');
     setRole(userRole);
 
-    if (userRole === 'admin' || userRole === 'supervisor') {
+    if (id && (userRole === 'admin' || userRole === 'supervisor')) {
         getModuleById(id).then(data => {
             setModule(data);
             setLoading(false);

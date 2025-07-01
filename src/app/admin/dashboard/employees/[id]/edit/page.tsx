@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useParams } from 'next/navigation';
 import { getEmployeeById } from './actions';
 import EditEmployeeForm from '@/components/admin/edit-employee-form';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -55,8 +56,9 @@ function AccessDeniedCard() {
     );
 }
 
-export default function EditEmployeePage({ params }: { params: { id: string } }) {
-  const { id } = params;
+export default function EditEmployeePage() {
+  const params = useParams();
+  const id = typeof params.id === 'string' ? params.id : '';
   const [role, setRole] = useState<string | null>(null);
   const [employee, setEmployee] = useState<UserData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -65,7 +67,7 @@ export default function EditEmployeePage({ params }: { params: { id: string } })
     const userRole = localStorage.getItem('loggedInUserRole');
     setRole(userRole);
 
-    if (userRole === 'admin') {
+    if (id && userRole === 'admin') {
         getEmployeeById(id).then(data => {
             setEmployee(data);
             setLoading(false);

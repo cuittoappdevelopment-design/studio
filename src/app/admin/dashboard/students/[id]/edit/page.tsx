@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useParams } from 'next/navigation';
 import { getStudentById } from './actions';
 import EditStudentForm from '@/components/admin/edit-student-form';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -55,8 +56,9 @@ function AccessDeniedCard() {
     );
 }
 
-export default function EditStudentPage({ params }: { params: { id: string } }) {
-  const { id } = params;
+export default function EditStudentPage() {
+  const params = useParams();
+  const id = typeof params.id === 'string' ? params.id : '';
   const [role, setRole] = useState<string | null>(null);
   const [student, setStudent] = useState<UserData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -65,7 +67,7 @@ export default function EditStudentPage({ params }: { params: { id: string } }) 
     const userRole = localStorage.getItem('loggedInUserRole');
     setRole(userRole);
 
-    if (userRole === 'admin' || userRole === 'supervisor') {
+    if (id && (userRole === 'admin' || userRole === 'supervisor')) {
         getStudentById(id).then(data => {
             setStudent(data);
             setLoading(false);
