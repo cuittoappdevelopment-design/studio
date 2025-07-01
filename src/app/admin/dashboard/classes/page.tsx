@@ -8,6 +8,20 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { format, parseISO } from 'date-fns';
 
+function formatSchedule(cls: ClassData) {
+    let schedule = cls.days ? [...cls.days] : [];
+    if (cls.includeSaturday) {
+        schedule.push('Saturday');
+    }
+    if (cls.includeSunday) {
+        schedule.push('Sunday');
+    }
+    if (schedule.length === 0) {
+        return 'N/A';
+    }
+    return schedule.map(day => day.substring(0, 3)).join(', ');
+}
+
 function ClassList({ classes }: { classes: ClassData[] }) {
     if (classes.length === 0) {
         return (
@@ -42,6 +56,7 @@ function ClassList({ classes }: { classes: ClassData[] }) {
                             <TableHead>Instructor</TableHead>
                             <TableHead>Start Date</TableHead>
                             <TableHead>End Date</TableHead>
+                            <TableHead>Schedule</TableHead>
                             <TableHead className="text-center">Students</TableHead>
                         </TableRow>
                     </TableHeader>
@@ -52,6 +67,7 @@ function ClassList({ classes }: { classes: ClassData[] }) {
                                 <TableCell>{cls.instructorName}</TableCell>
                                 <TableCell>{format(parseISO(cls.startDate), 'PPP')}</TableCell>
                                 <TableCell>{format(parseISO(cls.endDate), 'PPP')}</TableCell>
+                                <TableCell>{formatSchedule(cls)}</TableCell>
                                 <TableCell className="text-center">{cls.studentCount}</TableCell>
                             </TableRow>
                          ))}
