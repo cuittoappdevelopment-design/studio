@@ -2,7 +2,7 @@ import { getCourseById } from '../actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { ArrowLeft, BookOpen, ClipboardCheck, ListOrdered, Percent, CalendarDays, BadgeAlert } from 'lucide-react';
+import { ArrowLeft, BookOpen, ClipboardCheck, ListOrdered, Percent, BadgeAlert } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
 import AddModuleForm from '@/components/admin/add-module-form';
 import CourseAssignmentsList from '@/components/admin/course-assignments-list';
@@ -10,7 +10,6 @@ import AddAssignmentForm from '@/components/admin/add-assignment-form';
 import { getActiveModules } from '../../modules/actions';
 import { getAssignments } from '../../assignments/actions';
 import { Badge } from '@/components/ui/badge';
-import { format } from 'date-fns';
 
 export default async function ManageCoursePage({ params }: { params: { id: string } }) {
     const course = await getCourseById(params.id);
@@ -96,12 +95,8 @@ export default async function ManageCoursePage({ params }: { params: { id: strin
                                         {course.modules.map(module => (
                                             <li key={module.id} className="border-b pb-3 last:border-b-0">
                                                 <p className="font-semibold">{module.name}</p>
-                                                <div className="flex items-center justify-between mt-1 text-sm text-muted-foreground">
+                                                <div className="mt-1">
                                                      <Badge variant={getStatusVariant(module.status)} className="capitalize">{module.status}</Badge>
-                                                    <div className="flex items-center gap-2">
-                                                        <CalendarDays className="h-4 w-4" />
-                                                        <span>{format(new Date(module.date), 'PPP')}</span>
-                                                    </div>
                                                 </div>
                                             </li>
                                         ))}
