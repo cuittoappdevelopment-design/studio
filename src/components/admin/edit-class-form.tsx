@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Loader2, Save, AlertCircle, CheckCircle, Calendar as CalendarIcon } from 'lucide-react';
+import { Loader2, Save, AlertCircle, CheckCircle, Calendar as CalendarIcon, Pencil } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { updateClass, type ClassActionState, type ClassData } from '@/app/admin/dashboard/classes/actions';
 import type { UserData } from '@/app/admin/dashboard/actions';
@@ -45,6 +45,7 @@ const initialState: ClassActionState = {
 };
 
 export default function EditClassForm({ classData, course, instructors }: { classData: ClassData, course: Course, instructors: UserData[] }) {
+  const [isEditing, setIsEditing] = useState(false);
   const updateClassAction = updateClass.bind(null, classData.id);
   const [state, formAction] = useActionState(updateClassAction, initialState);
   
@@ -91,7 +92,42 @@ export default function EditClassForm({ classData, course, instructors }: { clas
         setGeneratedClassCode('');
     }
   }, [course, classroomNumber, startDate]);
+  
+  useEffect(() => {
+      if (state.message) {
+          setIsEditing(false);
+      }
+  }, [state.message]);
 
+
+  if (!isEditing) {
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>Class Details</CardTitle>
+                <CardDescription>
+                    Review and update the class configuration.
+                </CardDescription>
+            </CardHeader>
+            <CardContent>
+                <p className="text-sm text-muted-foreground">Click the button below to make changes to the class schedule, instructor, capacity, and other details.</p>
+                {state?.message && !state.error && (
+                    <Alert variant="default" className="mt-4 bg-green-50 border-green-200 text-green-800 dark:bg-green-950 dark:border-green-800 dark:text-green-200 [&>svg]:text-green-600">
+                    <CheckCircle className="h-4 w-4" />
+                    <AlertTitle>Success</AlertTitle>
+                    <AlertDescription>{state.message}</AlertDescription>
+                    </Alert>
+                )}
+            </CardContent>
+            <CardFooter>
+                <Button onClick={() => setIsEditing(true)}>
+                    <Pencil className="mr-2 h-4 w-4" />
+                    Edit Details
+                </Button>
+            </CardFooter>
+        </Card>
+    );
+  }
 
   return (
     <Card>
@@ -108,13 +144,6 @@ export default function EditClassForm({ classData, course, instructors }: { clas
                 <AlertCircle className="h-4 w-4" />
                 <AlertTitle>Error</AlertTitle>
                 <AlertDescription>{state.error}</AlertDescription>
-                </Alert>
-            )}
-            {state?.message && (
-                <Alert variant="default" className="bg-green-50 border-green-200 text-green-800 dark:bg-green-950 dark:border-green-800 dark:text-green-200 [&>svg]:text-green-600">
-                <CheckCircle className="h-4 w-4" />
-                <AlertTitle>Success</AlertTitle>
-                <AlertDescription>{state.message}</AlertDescription>
                 </Alert>
             )}
             <div className="space-y-2">
@@ -245,8 +274,9 @@ export default function EditClassForm({ classData, course, instructors }: { clas
             </div>
             
         </CardContent>
-        <CardFooter>
+        <CardFooter className="flex justify-between">
             <SubmitButton />
+            <Button variant="ghost" type="button" onClick={() => setIsEditing(false)}>Cancel</Button>
         </CardFooter>
       </form>
     </Card>
