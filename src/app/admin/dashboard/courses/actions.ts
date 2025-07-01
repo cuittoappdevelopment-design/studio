@@ -308,12 +308,34 @@ export async function addAssignmentToCourse(courseId: string, prevState: ManageC
     }
     
     try {
+        const courseRef = doc(firestore, 'courses', courseId);
+        const courseSnap = await getDoc(courseRef);
+
+        if (!courseSnap.exists()) {
+            return { error: 'Course not found.' };
+        }
+        
+        const courseData = courseSnap.data() as Course;
+        const existingAssignments = courseData.assignments || [];
+        
+        // Prevent duplicate assignments
+        const alreadyExists = existingAssignments.some(a => a.masterAssignmentId === validatedFields.data.assignmentId);
+        if (alreadyExists) {
+            return { error: 'This assignment has already been added to the course.' };
+        }
+
+        // Prevent total weight from exceeding 100%
+        const totalWeight = existingAssignments.reduce((sum, a) => sum + a.weight, 0);
+        const newWeight = validatedFields.data.weight;
+        if (totalWeight + newWeight > 100) {
+            return { error: `Adding this assignment would exceed 100%. Current total weight is ${totalWeight}%.` };
+        }
+        
         const masterAssignment = await getMasterAssignmentById(validatedFields.data.assignmentId);
         if (!masterAssignment) {
             return { error: 'The selected assignment could not be found.' };
         }
 
-        const courseRef = doc(firestore, 'courses', courseId);
         const newAssignment: Assignment = {
             id: `asn_${Date.now()}`,
             masterAssignmentId: validatedFields.data.assignmentId,
@@ -329,6 +351,9 @@ export async function addAssignmentToCourse(courseId: string, prevState: ManageC
         return { message: 'Assignment added successfully.' };
     } catch (e) {
         console.error('Error adding assignment:', e);
+        if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
+            return { error: 'Database permission denied. Please check your Firestore security rules.' };
+        }
         return { error: 'An unexpected error occurred while adding the assignment.' };
     }
 }
@@ -390,7 +415,17 @@ export async function updateAssignmentInCourse(courseId: string, assignmentId: s
             return { error: 'Assignment not found in this course.' };
         }
 
-        assignments[assignmentIndex].weight = validatedFields.data.weight;
+        // Check that new weight doesn't cause total to exceed 100%
+        const newWeight = validatedFields.data.weight;
+        const otherAssignmentsWeight = assignments
+            .filter(a => a.id !== assignmentId)
+            .reduce((sum, a) => sum + a.weight, 0);
+
+        if (otherAssignmentsWeight + newWeight > 100) {
+            return { error: `Updating this weight would exceed 100%. The weight of other assignments is ${otherAssignmentsWeight}%.` };
+        }
+
+        assignments[assignmentIndex].weight = newWeight;
 
         await updateDoc(courseRef, { assignments });
 
