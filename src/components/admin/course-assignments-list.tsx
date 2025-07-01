@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { useFormState, useFormStatus } from 'react-dom';
+import { useState, useEffect, useActionState } from 'react';
+import { useFormStatus } from 'react-dom';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
@@ -24,7 +24,7 @@ import {
 function EditForm({ courseId, assignment, onDone }: { courseId: string, assignment: Assignment, onDone: () => void }) {
     const { pending } = useFormStatus();
     const updateAction = updateAssignmentInCourse.bind(null, courseId, assignment.id);
-    const [state, formAction] = useFormState(updateAction, { message: null, error: null, errors: null, reset_form: false });
+    const [state, formAction] = useActionState(updateAction, { message: null, error: null, errors: null, reset_form: false });
     const { toast } = useToast();
 
     useEffect(() => {
