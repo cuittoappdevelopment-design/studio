@@ -18,14 +18,14 @@ export type Course = z.infer<typeof CourseSchema> & {
 };
 
 // --- Module Schema and Type ---
-export const ModuleSchema = z.object({
+const ModuleSchema = z.object({
     name: z.string().min(1, 'Module name is required.'),
     description: z.string().optional(),
 });
 export type Module = z.infer<typeof ModuleSchema> & { id: string };
 
 // --- Assignment Schema and Type ---
-export const AssignmentSchema = z.object({
+const AssignmentSchema = z.object({
     name: z.string().min(1, 'Assignment name is required.'),
     weight: z.coerce.number().min(0, 'Weight must be positive.').max(100, 'Weight cannot exceed 100.'),
 });
