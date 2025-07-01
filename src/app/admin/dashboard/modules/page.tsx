@@ -18,12 +18,15 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { format } from 'date-fns';
 import { Skeleton } from '@/components/ui/skeleton';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Label } from '@/components/ui/label';
 
 
 export default function ModuleManagementPage() {
   const [modules, setModules] = useState<MasterModule[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
+  const [searchType, setSearchType] = useState<'partial' | 'full'>('partial');
 
   useEffect(() => {
     async function fetchData() {
@@ -51,10 +54,14 @@ export default function ModuleManagementPage() {
     if (!searchTerm.trim()) {
         return true;
     }
-    const searchWords = searchTerm.toLowerCase().split(' ').filter(Boolean);
-    const textToSearch = `${mod.courseCode.toLowerCase()} ${mod.description.toLowerCase()}`;
+    const lowerCaseSearchTerm = searchTerm.toLowerCase();
+    const lowerCaseCourseCode = mod.courseCode.toLowerCase();
 
-    return searchWords.every(word => textToSearch.includes(word));
+    if (searchType === 'full') {
+        return lowerCaseCourseCode === lowerCaseSearchTerm;
+    }
+    
+    return lowerCaseCourseCode.includes(lowerCaseSearchTerm);
   });
 
   if (loading) {
@@ -97,17 +104,34 @@ export default function ModuleManagementPage() {
                     Master Module List
                 </CardTitle>
                 <CardDescription>
-                    This data is pre-populated. You can edit a module's description and status, add a new one, or search by code or description.
+                    This data is pre-populated. You can edit a module's description and status, add a new one, or search by code.
                 </CardDescription>
-                 <div className="relative pt-2">
-                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input
-                        type="search"
-                        placeholder="Search by code or description..."
-                        className="pl-8 w-full sm:w-1/2 md:w-1/3"
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                    />
+                 <div className="pt-2 space-y-4">
+                    <div className="relative">
+                        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                        <Input
+                            type="search"
+                            placeholder="Search by course code..."
+                            className="pl-8 w-full sm:w-1/2 md:w-1/3"
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                        />
+                    </div>
+                    <RadioGroup 
+                        defaultValue="partial" 
+                        onValueChange={(value) => setSearchType(value as 'partial' | 'full')}
+                        className="flex items-center gap-4"
+                    >
+                        <Label>Search type:</Label>
+                        <div className="flex items-center space-x-2">
+                            <RadioGroupItem value="partial" id="r1" />
+                            <Label htmlFor="r1" className="cursor-pointer">Partial Match</Label>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                            <RadioGroupItem value="full" id="r2" />
+                            <Label htmlFor="r2" className="cursor-pointer">Full Match</Label>
+                        </div>
+                    </RadioGroup>
                 </div>
             </CardHeader>
             <CardContent>
