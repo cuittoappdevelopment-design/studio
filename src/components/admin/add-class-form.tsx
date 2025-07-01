@@ -88,7 +88,7 @@ export default function AddClassForm({ courses, instructors }: AddClassFormProps
                 return;
             }
             const courseCode = course.courseCode?.toUpperCase() || 'COURSE';
-            const formattedDate = format(startDate, 'yyMMdd');
+            const formattedDate = format(startDate, 'ddMMyyyy');
             
             const classCodeParts = [courseCode];
             const trimmedClassroom = classroomNumber.trim();
