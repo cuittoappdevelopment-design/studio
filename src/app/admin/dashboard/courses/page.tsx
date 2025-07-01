@@ -3,6 +3,7 @@ import { getCourses, type Course } from './actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import { BookCopy, PlusCircle, ArrowRight, Book, BookMarked, ClipboardCheck } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 
 function CourseItem({ course }: { course: Course }) {
     return (
@@ -10,7 +11,10 @@ function CourseItem({ course }: { course: Course }) {
             <div className="flex items-center gap-4">
                 <Book className="h-6 w-6 text-primary" />
                 <div>
-                    <p className="font-semibold">{course.name}</p>
+                    <div className="flex items-center gap-2">
+                        <p className="font-semibold">{course.name}</p>
+                        {course.courseCode && <Badge variant="secondary">{course.courseCode}</Badge>}
+                    </div>
                     <p className="text-sm text-muted-foreground">{course.modules?.length || 0} Modules | {course.assignments?.length || 0} Assignments</p>
                 </div>
             </div>

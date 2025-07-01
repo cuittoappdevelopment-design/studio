@@ -11,6 +11,7 @@ import { getAssignmentById as getMasterAssignmentById } from '../assignments/act
 const CourseSchema = z.object({
   name: z.string().min(1, 'Course name is required.'),
   description: z.string().optional(),
+  courseCode: z.string().optional(),
 });
 
 export type Course = z.infer<typeof CourseSchema> & {
@@ -56,6 +57,7 @@ export type CourseActionState = {
   errors?: {
     name?: string[];
     description?: string[];
+    courseCode?: string[];
   }
 };
 
@@ -74,6 +76,7 @@ export async function addCourse(prevState: CourseActionState, formData: FormData
     const validatedFields = CourseSchema.safeParse({
         name: formData.get('name'),
         description: formData.get('description'),
+        courseCode: formData.get('courseCode'),
     });
 
     if (!validatedFields.success) {
@@ -103,6 +106,7 @@ export async function getCourses(): Promise<Course[]> {
             id: doc.id,
             name: doc.data().name,
             description: doc.data().description,
+            courseCode: doc.data().courseCode,
             modules: doc.data().modules || [],
             assignments: doc.data().assignments || [],
         }));
@@ -127,6 +131,7 @@ export async function getCourseById(id: string): Promise<Course | null> {
                 id: docSnap.id,
                 name: data.name,
                 description: data.description,
+                courseCode: data.courseCode,
                 modules: data.modules || [],
                 assignments: data.assignments || [],
             } as Course;

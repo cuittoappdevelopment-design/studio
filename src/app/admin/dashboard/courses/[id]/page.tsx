@@ -13,7 +13,7 @@ import { format } from 'date-fns';
 
 export default async function ManageCoursePage({ params }: { params: { id: string } }) {
     const course = await getCourseById(params.id);
-    const activeModules = await getActiveModules();
+    const allActiveModules = await getActiveModules();
     const masterAssignments = await getAssignments();
 
     if (!course) {
@@ -40,6 +40,11 @@ export default async function ManageCoursePage({ params }: { params: { id: strin
             </div>
         );
     }
+    
+    // Filter modules based on courseCode if it exists
+    const relevantModules = course.courseCode
+        ? allActiveModules.filter(module => module.courseCode.toUpperCase() === course.courseCode?.toUpperCase())
+        : allActiveModules;
 
     const getStatusVariant = (status: string) => {
         switch (status) {
@@ -63,7 +68,10 @@ export default async function ManageCoursePage({ params }: { params: { id: strin
                 </div>
                 
                 <div>
-                    <h1 className="text-3xl font-bold font-headline">{course.name}</h1>
+                    <div className="flex items-center gap-2">
+                        <h1 className="text-3xl font-bold font-headline">{course.name}</h1>
+                        {course.courseCode && <Badge variant="secondary" className="text-lg">{course.courseCode}</Badge>}
+                    </div>
                     <p className="text-muted-foreground mt-1">
                         {course.description || 'Manage modules and assignments for this course.'}
                     </p>
@@ -102,7 +110,7 @@ export default async function ManageCoursePage({ params }: { params: { id: strin
                                 )}
                             </CardContent>
                         </Card>
-                        <AddModuleForm courseId={course.id} activeModules={activeModules} />
+                        <AddModuleForm courseId={course.id} activeModules={relevantModules} />
                     </div>
 
                     {/* Assignments Section */}
