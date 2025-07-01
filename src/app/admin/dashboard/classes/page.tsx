@@ -39,20 +39,24 @@ function ClassList({ classes }: { classes: ClassData[] }) {
                     <TableHeader>
                         <TableRow>
                             <TableHead>Course</TableHead>
+                            <TableHead>Class Code</TableHead>
+                            <TableHead>Classroom</TableHead>
                             <TableHead>Instructor</TableHead>
                             <TableHead>Start Date</TableHead>
                             <TableHead>End Date</TableHead>
-                            <TableHead className="text-center">Students</TableHead>
+                            <TableHead className="text-center">Capacity</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
                          {sortedClasses.map((cls) => (
                             <TableRow key={cls.id}>
                                 <TableCell className="font-medium">{cls.courseName}</TableCell>
+                                <TableCell>{cls.classCode}</TableCell>
+                                <TableCell>{cls.classroomNumber || 'N/A'}</TableCell>
                                 <TableCell>{cls.instructorName}</TableCell>
                                 <TableCell>{format(parseISO(cls.startDate), 'PPP')}</TableCell>
                                 <TableCell>{format(parseISO(cls.endDate), 'PPP')}</TableCell>
-                                <TableCell className="text-center">{cls.studentCount}</TableCell>
+                                <TableCell className="text-center">{cls.classCapacity}</TableCell>
                             </TableRow>
                          ))}
                     </TableBody>

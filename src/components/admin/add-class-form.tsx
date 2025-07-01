@@ -115,6 +115,19 @@ export default function AddClassForm({ courses, instructors }: AddClassFormProps
                         {state.errors?.courseId && <p className="text-sm font-medium text-destructive">{state.errors.courseId[0]}</p>}
                     </div>
 
+                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div className="space-y-2">
+                            <Label htmlFor="classCode">Class Code</Label>
+                            <Input id="classCode" name="classCode" placeholder="e.g., CPT-F24-01" required />
+                            {state.errors?.classCode && <p className="text-sm font-medium text-destructive">{state.errors.classCode[0]}</p>}
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="classroomNumber">Classroom Number (Optional)</Label>
+                            <Input id="classroomNumber" name="classroomNumber" placeholder="e.g., Room 101" />
+                            {state.errors?.classroomNumber && <p className="text-sm font-medium text-destructive">{state.errors.classroomNumber[0]}</p>}
+                        </div>
+                    </div>
+
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div className="space-y-2">
                             <Label htmlFor="startDate">Start Date</Label>
@@ -161,9 +174,9 @@ export default function AddClassForm({ courses, instructors }: AddClassFormProps
                     
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div className="space-y-2">
-                            <Label htmlFor="studentCount">Number of Students</Label>
-                            <Input id="studentCount" name="studentCount" type="number" placeholder="e.g., 25" required min="1" />
-                            {state.errors?.studentCount && <p className="text-sm font-medium text-destructive">{state.errors.studentCount[0]}</p>}
+                            <Label htmlFor="classCapacity">Class Capacity</Label>
+                            <Input id="classCapacity" name="classCapacity" type="number" placeholder="e.g., 25" required min="1" />
+                            {state.errors?.classCapacity && <p className="text-sm font-medium text-destructive">{state.errors.classCapacity[0]}</p>}
                         </div>
 
                         <div className="space-y-2">

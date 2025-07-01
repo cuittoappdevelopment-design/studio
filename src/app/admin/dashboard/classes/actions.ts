@@ -8,9 +8,11 @@ import { add, format, parseISO } from 'date-fns';
 
 const ClassSchema = z.object({
   courseId: z.string().min(1, 'Please select a course.'),
+  classCode: z.string().min(1, 'Class code is required.'),
+  classroomNumber: z.string().optional(),
   startDate: z.string().min(1, 'Start date is required.'),
   duration: z.coerce.number().min(1, 'Duration must be at least 1 week.'),
-  studentCount: z.coerce.number().min(1, 'Number of students must be at least 1.'),
+  classCapacity: z.coerce.number().min(1, 'Class capacity must be at least 1.'),
   instructorId: z.string().min(1, 'Please select an instructor.'),
 });
 
@@ -19,9 +21,11 @@ export type ClassActionState = {
   error?: string | null;
   errors?: {
     courseId?: string[];
+    classCode?: string[];
+    classroomNumber?: string[];
     startDate?: string[];
     duration?: string[];
-    studentCount?: string[];
+    classCapacity?: string[];
     instructorId?: string[];
   }
 };
@@ -29,9 +33,11 @@ export type ClassActionState = {
 export async function addClass(prevState: ClassActionState, formData: FormData): Promise<ClassActionState> {
   const validatedFields = ClassSchema.safeParse({
     courseId: formData.get('courseId'),
+    classCode: formData.get('classCode'),
+    classroomNumber: formData.get('classroomNumber'),
     startDate: formData.get('startDate'),
     duration: formData.get('duration'),
-    studentCount: formData.get('studentCount'),
+    classCapacity: formData.get('classCapacity'),
     instructorId: formData.get('instructorId'),
   });
 
@@ -42,7 +48,7 @@ export async function addClass(prevState: ClassActionState, formData: FormData):
     };
   }
   
-  const { courseId, startDate, duration, studentCount, instructorId } = validatedFields.data;
+  const { courseId, classCode, classroomNumber, startDate, duration, classCapacity, instructorId } = validatedFields.data;
 
   try {
     const courseRef = doc(firestore, 'courses', courseId);
@@ -65,10 +71,12 @@ export async function addClass(prevState: ClassActionState, formData: FormData):
     const classData = {
         courseId,
         courseName,
+        classCode,
+        classroomNumber: classroomNumber || '',
         startDate,
         duration,
         endDate: format(endDate, 'yyyy-MM-dd'),
-        studentCount,
+        classCapacity,
         instructorId,
         instructorName,
         createdAt: new Date().toISOString(),
@@ -91,10 +99,12 @@ export type ClassData = {
   id: string;
   courseId: string;
   courseName: string;
+  classCode: string;
+  classroomNumber?: string;
   startDate: string;
   duration: number;
   endDate: string;
-  studentCount: number;
+  classCapacity: number;
   instructorId: string;
   instructorName: string;
   createdAt: string;
