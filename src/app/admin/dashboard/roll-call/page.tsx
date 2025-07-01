@@ -18,9 +18,9 @@ export default async function RollCallPage() {
     <div className="p-4 md:p-8">
       <div className="max-w-4xl mx-auto">
         <div className="mb-8">
-          <h1 className="text-3xl font-bold font-headline">Student Roll Call</h1>
+          <h1 className="text-3xl font-bold font-headline">Class Management</h1>
           <p className="text-muted-foreground mt-1">
-            Mark attendance for students for {today}.
+            Take student attendance for {today}. Future updates will include more class management features here.
           </p>
         </div>
         <RollCallForm students={students} todaysAttendance={todaysAttendance} />
