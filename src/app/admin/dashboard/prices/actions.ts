@@ -2,7 +2,7 @@
 
 import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
-import { collection, addDoc, getDocs, query, where, orderBy } from 'firebase/firestore';
+import { collection, addDoc, getDocs, query, where } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
 
 const CoursePriceSchema = z.object({
@@ -61,7 +61,7 @@ export async function addCoursePrice(courseId: string, prevState: CoursePriceAct
 export async function getPricesForCourse(courseId: string): Promise<CoursePrice[]> {
     try {
         const pricesRef = collection(firestore, 'coursePrices');
-        const q = query(pricesRef, where('courseId', '==', courseId), orderBy('validFrom', 'desc'));
+        const q = query(pricesRef, where('courseId', '==', courseId));
         const pricesSnapshot = await getDocs(q);
 
         const pricesList = pricesSnapshot.docs.map(doc => {
@@ -71,6 +71,9 @@ export async function getPricesForCourse(courseId: string): Promise<CoursePrice[
                 ...data,
             } as CoursePrice;
         });
+
+        pricesList.sort((a, b) => new Date(b.validFrom).getTime() - new Date(a.validFrom).getTime());
+
         return pricesList;
     } catch (e) {
         console.error('Error fetching prices for course:', e);
