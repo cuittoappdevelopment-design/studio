@@ -1,27 +1,30 @@
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+'use server';
 
-export default function FinanceManagementPage() {
-  return (
-    <div className="p-4 md:p-8">
-      <div className="max-w-4xl mx-auto">
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold font-headline">Finance Management</h1>
-          <p className="text-muted-foreground mt-1">
-            Manage financial records, invoices, and payments.
-          </p>
+import { getPayments } from './actions';
+import { getUsers } from '../actions';
+import AddPaymentForm from '@/components/admin/add-payment-form';
+import PaymentsList from '@/components/admin/payments-list';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+
+export default async function FinanceManagementPage() {
+    const payments = await getPayments();
+    const allUsers = await getUsers();
+    const students = allUsers.filter(user => user.roles.includes('student'));
+
+    return (
+        <div className="p-4 md:p-8">
+            <div className="max-w-4xl mx-auto space-y-8">
+                <div>
+                    <h1 className="text-3xl font-bold font-headline">Finance Management</h1>
+                    <p className="text-muted-foreground mt-1">
+                        Record and view student payments.
+                    </p>
+                </div>
+                
+                <AddPaymentForm students={students} />
+
+                <PaymentsList payments={payments} />
+            </div>
         </div>
-        <Card>
-            <CardHeader>
-                <CardTitle>Coming Soon</CardTitle>
-                <CardDescription>
-                    This feature is under construction.
-                </CardDescription>
-            </CardHeader>
-            <CardContent>
-                <p>You will be able to manage your finances here.</p>
-            </CardContent>
-        </Card>
-      </div>
-    </div>
-  );
+    );
 }
