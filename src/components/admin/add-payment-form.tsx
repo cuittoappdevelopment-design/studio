@@ -165,12 +165,14 @@ export default function AddPaymentForm({ students }: AddPaymentFormProps) {
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                        <div className="space-y-2">
-                           <Label htmlFor="bankReference">Bank Reference (Optional)</Label>
-                           <Input id="bankReference" name="bankReference" placeholder="e.g., BR12345" />
+                           <Label htmlFor="bankReference">Bank Reference</Label>
+                           <Input id="bankReference" name="bankReference" placeholder="e.g., BR12345" required />
+                           {state.errors?.bankReference && <p className="text-sm font-medium text-destructive">{state.errors.bankReference[0]}</p>}
                        </div>
                        <div className="space-y-2">
-                           <Label htmlFor="companyReference">Company Reference (Optional)</Label>
-                           <Input id="companyReference" name="companyReference" placeholder="e.g., CR67890" />
+                           <Label htmlFor="companyReference">Company Reference</Label>
+                           <Input id="companyReference" name="companyReference" placeholder="e.g., CR67890" required />
+                            {state.errors?.companyReference && <p className="text-sm font-medium text-destructive">{state.errors.companyReference[0]}</p>}
                        </div>
                     </div>
 

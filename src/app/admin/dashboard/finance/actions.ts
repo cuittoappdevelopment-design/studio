@@ -15,8 +15,8 @@ const PaymentSchema = z.object({
     required_error: 'Please select a payment method.',
   }),
   notes: z.string().optional(),
-  bankReference: z.string().optional(),
-  companyReference: z.string().optional(),
+  bankReference: z.string().min(1, 'Bank reference is required.'),
+  companyReference: z.string().min(1, 'Company reference is required.'),
 });
 
 export type Payment = {
@@ -70,8 +70,8 @@ export async function addPayment(prevState: PaymentActionState, formData: FormDa
       paymentDate,
       paymentMethod,
       notes: notes || '',
-      bankReference: bankReference || '',
-      companyReference: companyReference || '',
+      bankReference,
+      companyReference,
       createdAt: new Date().toISOString(),
     };
 
