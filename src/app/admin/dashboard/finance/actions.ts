@@ -2,14 +2,13 @@
 
 import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
-import { collection, addDoc, getDocs, doc, getDoc, query, orderBy } from 'firebase/firestore';
+import { collection, addDoc, getDocs, doc, getDoc, query, orderBy, updateDoc } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
 import type { UserData } from '../actions';
 
 // --- Payment Schema and Type ---
-const PaymentSchema = z.object({
+const RecordPaymentSchema = z.object({
   studentId: z.string().min(1, 'Please select a student.'),
-  courseIds: z.array(z.string()).min(1, { message: 'Please select at least one course.' }),
   amount: z.coerce.number().positive('Amount must be a positive number.'),
   paymentDate: z.string().min(1, 'Payment date is required.'),
   paymentMethod: z.enum(['Cash', 'Card', 'Bank Transfer', 'Other'], {
@@ -25,7 +24,7 @@ export type Payment = {
   studentId: string;
   studentName: string;
   studentNumber?: string;
-  courses: Array<{ courseId: string, courseName: string }>;
+  courses?: Array<{ courseId: string, courseName: string }>;
   amount: number;
   paymentDate: string;
   paymentMethod: 'Cash' | 'Card' | 'Bank Transfer' | 'Other';
@@ -33,6 +32,7 @@ export type Payment = {
   bankReference?: string;
   companyReference?: string;
   createdAt: string;
+  allocated: boolean;
 };
 
 export type PaymentActionState = {
@@ -44,12 +44,9 @@ export type PaymentActionState = {
 // --- Server Actions ---
 
 export async function addPayment(prevState: PaymentActionState, formData: FormData): Promise<PaymentActionState> {
-  const courseIds = formData.getAll('courseIds').map(String);
-
-  const validatedFields = PaymentSchema.safeParse({
-    ...Object.fromEntries(formData.entries()),
-    courseIds,
-  });
+  const validatedFields = RecordPaymentSchema.safeParse(
+    Object.fromEntries(formData.entries())
+  );
   
   if (!validatedFields.success) {
     return {
@@ -69,30 +66,10 @@ export async function addPayment(prevState: PaymentActionState, formData: FormDa
     }
     const studentData = studentSnap.data() as UserData;
     
-    // Fetch course details
-    const courseDetails = await Promise.all(
-        courseIds.map(async (courseId) => {
-            const courseRef = doc(firestore, 'courses', courseId);
-            const courseSnap = await getDoc(courseRef);
-            if (courseSnap.exists()) {
-                return { courseId, courseName: courseSnap.data().name };
-            }
-            return null;
-        })
-    );
-
-    const validCourseDetails = courseDetails.filter(c => c !== null) as Array<{ courseId: string; courseName: string }>;
-
-    if (validCourseDetails.length !== courseIds.length) {
-        return { error: 'One or more selected courses were not found.' };
-    }
-
-
     const paymentData = {
       studentId,
       studentName: studentData.name,
       studentNumber: studentData.studentNumber || 'N/A',
-      courses: validCourseDetails,
       amount,
       paymentDate,
       paymentMethod,
@@ -100,6 +77,8 @@ export async function addPayment(prevState: PaymentActionState, formData: FormDa
       bankReference,
       companyReference,
       createdAt: new Date().toISOString(),
+      allocated: false,
+      courses: [],
     };
 
     await addDoc(collection(firestore, 'payments'), paymentData);
@@ -132,5 +111,74 @@ export async function getPayments(): Promise<Payment[]> {
     } catch (e) {
         console.error('Error fetching payments:', e);
         return [];
+    }
+}
+
+export async function getPaymentById(id: string): Promise<Payment | null> {
+    try {
+        const paymentRef = doc(firestore, 'payments', id);
+        const docSnap = await getDoc(paymentRef);
+        if (!docSnap.exists()) return null;
+        return { id: docSnap.id, ...docSnap.data() } as Payment;
+    } catch (e) {
+        console.error('Error fetching payment by ID:', e);
+        return null;
+    }
+}
+
+const AllocationSchema = z.object({
+  courseIds: z.array(z.string()).min(1, { message: 'Please select at least one course to allocate.' }),
+});
+
+export type AllocationState = {
+  message?: string | null;
+  error?: string | null;
+  errors?: any;
+}
+
+export async function allocatePayment(paymentId: string, prevState: AllocationState, formData: FormData): Promise<AllocationState> {
+    const courseIds = formData.getAll('courseIds').map(String);
+    const validatedFields = AllocationSchema.safeParse({ courseIds });
+
+    if (!validatedFields.success) {
+        return {
+            error: 'Invalid allocation data.',
+            errors: validatedFields.error.flatten().fieldErrors,
+        };
+    }
+
+    try {
+        const paymentRef = doc(firestore, 'payments', paymentId);
+        const paymentSnap = await getDoc(paymentRef);
+        if (!paymentSnap.exists()) {
+            return { error: 'Payment not found.' };
+        }
+        
+        const courseDetails = await Promise.all(
+            courseIds.map(async (courseId) => {
+                const courseRef = doc(firestore, 'courses', courseId);
+                const courseSnap = await getDoc(courseRef);
+                return courseSnap.exists() ? { courseId, courseName: courseSnap.data().name } : null;
+            })
+        );
+        const validCourseDetails = courseDetails.filter(c => c !== null) as Array<{ courseId: string; courseName: string }>;
+        if (validCourseDetails.length !== courseIds.length) {
+            return { error: 'One or more selected courses were not found.' };
+        }
+
+        await updateDoc(paymentRef, {
+            courses: validCourseDetails,
+            allocated: true,
+        });
+
+        revalidatePath('/admin/dashboard/finance');
+        revalidatePath(`/admin/dashboard/finance/allocate/${paymentId}`);
+        return { message: 'Payment allocated successfully.' };
+    } catch (e) {
+        console.error('Error allocating payment:', e);
+        if (e instanceof Error && e.message.includes('permission-denied')) {
+          return { error: 'Database permission denied.' };
+      }
+        return { error: 'An unexpected error occurred.' };
     }
 }

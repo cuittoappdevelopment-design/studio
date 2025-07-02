@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState } from 'react';
 import { useFormStatus } from 'react-dom';
+import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -10,14 +11,12 @@ import { Loader2, DollarSign, AlertCircle, CheckCircle, Calendar as CalendarIcon
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { addPayment, type PaymentActionState } from '@/app/admin/dashboard/finance/actions';
 import type { UserData } from '@/app/admin/dashboard/actions';
-import type { Course } from '@/app/admin/dashboard/courses/actions';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { Textarea } from '../ui/textarea';
-import { Checkbox } from '../ui/checkbox';
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -47,29 +46,27 @@ const initialState: PaymentActionState = {
 
 type AddPaymentFormProps = {
     students: UserData[];
-    courses: Course[];
 }
 
-export default function AddPaymentForm({ students, courses }: AddPaymentFormProps) {
-    const formRef = useRef<HTMLFormElement>(null);
+export default function AddPaymentForm({ students }: AddPaymentFormProps) {
+    const router = useRouter();
     const [state, formAction] = useActionState(addPayment, initialState);
     
     const [paymentDate, setPaymentDate] = useState<Date | undefined>(new Date());
 
     useEffect(() => {
         if (state.message) {
-            formRef.current?.reset();
-            setPaymentDate(new Date());
+            router.push('/admin/dashboard/finance');
         }
-    }, [state.message]);
+    }, [state.message, router]);
 
     return (
         <Card>
-            <form ref={formRef} action={formAction}>
+            <form action={formAction}>
                 <CardHeader>
                     <CardTitle>Record New Payment</CardTitle>
                     <CardDescription>
-                        Log a new payment received from a student.
+                        Log a new payment received from a student. You can allocate it to courses on the next screen.
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
@@ -80,14 +77,7 @@ export default function AddPaymentForm({ students, courses }: AddPaymentFormProp
                         <AlertDescription>{state.error}</AlertDescription>
                         </Alert>
                     )}
-                    {state?.message && (
-                        <Alert variant="default" className="bg-green-50 border-green-200 text-green-800 dark:bg-green-950 dark:border-green-800 dark:text-green-200 [&>svg]:text-green-600">
-                        <CheckCircle className="h-4 w-4" />
-                        <AlertTitle>Success</AlertTitle>
-                        <AlertDescription>{state.message}</AlertDescription>
-                        </Alert>
-                    )}
-                    
+                                        
                     <div className="space-y-2">
                         <Label htmlFor="studentId">Student</Label>
                         <Select name="studentId" required>
@@ -103,30 +93,6 @@ export default function AddPaymentForm({ students, courses }: AddPaymentFormProp
                             </SelectContent>
                         </Select>
                         {state.errors?.studentId && <p className="text-sm font-medium text-destructive">{state.errors.studentId[0]}</p>}
-                    </div>
-
-                    <div className="space-y-2">
-                        <Label>Allocate to Courses</Label>
-                        <Card className="p-4 max-h-48 overflow-y-auto">
-                            <div className="space-y-3">
-                                {courses.map(course => (
-                                    <div key={course.id} className="flex items-center space-x-3">
-                                        <Checkbox 
-                                            id={`course-${course.id}`} 
-                                            name="courseIds" 
-                                            value={course.id} 
-                                        />
-                                        <Label 
-                                            htmlFor={`course-${course.id}`} 
-                                            className="font-normal cursor-pointer"
-                                        >
-                                            {course.name}
-                                        </Label>
-                                    </div>
-                                ))}
-                            </div>
-                        </Card>
-                        {state.errors?.courseIds && <p className="text-sm font-medium text-destructive">{state.errors.courseIds[0]}</p>}
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

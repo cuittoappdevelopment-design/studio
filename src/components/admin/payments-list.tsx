@@ -5,6 +5,9 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { format, parseISO } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
+import Link from 'next/link';
+import { Button } from '../ui/button';
+import { ArrowRight } from 'lucide-react';
 
 function getMethodBadgeVariant(method: string) {
     switch (method) {
@@ -31,7 +34,7 @@ export default async function PaymentsList({ payments }: { payments: Payment[] }
                 <CardContent>
                     <div className="text-center py-12 text-muted-foreground">
                         <p>No payments have been recorded yet.</p>
-                        <p>Use the form above to log the first one.</p>
+                        <p>Use the "Record New Payment" button to log the first one.</p>
                     </div>
                 </CardContent>
             </Card>
@@ -52,10 +55,9 @@ export default async function PaymentsList({ payments }: { payments: Payment[] }
                             <TableHead>Courses</TableHead>
                             <TableHead>Date</TableHead>
                             <TableHead className="text-right">Amount</TableHead>
-                            <TableHead className="text-center">Method</TableHead>
-                            <TableHead>Notes</TableHead>
-                            <TableHead>Bank Ref</TableHead>
-                            <TableHead>Company Ref</TableHead>
+                            <TableHead>Status</TableHead>
+                            <TableHead>Method</TableHead>
+                            <TableHead className="text-right">Actions</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -82,17 +84,24 @@ export default async function PaymentsList({ payments }: { payments: Payment[] }
                                 <TableCell className="text-right font-mono">
                                     ${payment.amount.toFixed(2)}
                                 </TableCell>
-                                <TableCell className="text-center">
+                                <TableCell>
+                                     {payment.allocated ? (
+                                        <Badge variant="default" className="bg-green-100 text-green-800">Allocated</Badge>
+                                    ) : (
+                                        <Badge variant="secondary">Pending</Badge>
+                                    )}
+                                </TableCell>
+                                <TableCell>
                                     <Badge variant={getMethodBadgeVariant(payment.paymentMethod)}>{payment.paymentMethod}</Badge>
                                 </TableCell>
-                                <TableCell>
-                                    {payment.notes || 'N/A'}
-                                </TableCell>
-                                <TableCell>
-                                    {payment.bankReference || 'N/A'}
-                                </TableCell>
-                                <TableCell>
-                                    {payment.companyReference || 'N/A'}
+                                <TableCell className="text-right">
+                                    {!payment.allocated && (
+                                        <Button asChild variant="outline" size="sm">
+                                            <Link href={`/admin/dashboard/finance/allocate/${payment.id}`}>
+                                                Allocate <ArrowRight className="ml-1 h-4 w-4" />
+                                            </Link>
+                                        </Button>
+                                    )}
                                 </TableCell>
                             </TableRow>
                          ))}
