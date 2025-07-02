@@ -14,6 +14,7 @@ export type AllocatedCourse = {
     allocationId: string;
     courseId: string;
     courseName: string;
+    coursePrice: number;
     allocatedAmount: number;
 };
 
@@ -178,9 +179,10 @@ export async function getPaymentById(id: string): Promise<Payment | null> {
 }
 
 export async function allocatePayment(paymentId: string, prevState: AllocationState, formData: FormData): Promise<AllocationState> {
-    const validatedFields = AllocationSchema.safeParse({
-        courseIds: formData.getAll('courseIds[]')
-    });
+    const rawData = Object.fromEntries(formData.getAll('courseIds[]').map(id => [`courseIds[${id}]`, id]));
+    const courseIds = Object.values(rawData);
+    
+    const validatedFields = AllocationSchema.safeParse({ courseIds });
 
     if (!validatedFields.success) {
         return {
@@ -188,8 +190,6 @@ export async function allocatePayment(paymentId: string, prevState: AllocationSt
             errors: validatedFields.error.flatten().fieldErrors,
         };
     }
-    
-    const { courseIds } = validatedFields.data;
 
     try {
         const paymentRef = doc(firestore, 'payments', paymentId);
@@ -226,6 +226,7 @@ export async function allocatePayment(paymentId: string, prevState: AllocationSt
                 allocationId,
                 courseId: course.id,
                 courseName: course.name,
+                coursePrice: coursePrice,
                 allocatedAmount: amountToAllocate,
             });
 

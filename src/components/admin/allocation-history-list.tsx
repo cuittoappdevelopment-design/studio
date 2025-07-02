@@ -67,50 +67,54 @@ export default async function AllocationHistoryList({
                         <TableRow>
                             <TableHead>Course</TableHead>
                             <TableHead>Student Number</TableHead>
+                            <TableHead className="text-right">Course Price</TableHead>
                             <TableHead className="text-right">Amount Allocated</TableHead>
                             <TableHead>Allocation Date</TableHead>
                             <TableHead>Allocation Code</TableHead>
                             <TableHead>Payment Code</TableHead>
-                            <TableHead className="text-right">Payment Balance</TableHead>
+                            <TableHead className="text-right">Course Balance</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                         {allAllocations.map((allocation, index) => (
-                            <TableRow key={allocation.allocationId || `${allocation.payment.id}-${allocation.courseId}-${index}`}>
-                                <TableCell className="font-medium">
-                                    {allocation.courseName}
-                                </TableCell>
-                                <TableCell>
-                                    <div className="font-medium">{allocation.payment.studentNumber}</div>
-                                </TableCell>
-                                <TableCell className="text-right font-mono">
-                                    {allocation.allocatedAmount.toFixed(2)}
-                                </TableCell>
-                                <TableCell>
-                                    {allocation.payment.allocatedAt ? format(parseISO(allocation.payment.allocatedAt), 'dd MMM yyyy') : 'N/A'}
-                                </TableCell>
-                                <TableCell className="font-mono">
-                                    {allocation.allocationId ?? 'N/A'}
-                                </TableCell>
-                                <TableCell className="font-mono">
-                                    {allocation.payment.paymentNumber ?? 'N/A'}
-                                </TableCell>
-                                <TableCell className="text-right">
-                                    {(() => {
-                                        const totalAllocated = (allocation.payment.courses || []).reduce((sum, course) => sum + course.allocatedAmount, 0);
-                                        // Use Math.round to handle potential floating point inaccuracies
-                                        const balance = Math.round((allocation.payment.amount - totalAllocated) * 100) / 100;
-                                        return (
-                                            <span className={cn('font-mono', 
-                                                balance < 0 && 'text-destructive'
-                                            )}>
-                                                {balance.toFixed(2)}
-                                            </span>
-                                        );
-                                    })()}
-                                </TableCell>
-                            </TableRow>
-                         ))}
+                         {allAllocations.map((allocation, index) => {
+                            const courseBalance = (allocation.coursePrice ?? 0) - allocation.allocatedAmount;
+                            // Use Math.round to handle potential floating point inaccuracies
+                            const balance = Math.round(courseBalance * 100) / 100;
+
+                            return (
+                                <TableRow key={allocation.allocationId || `${allocation.payment.id}-${allocation.courseId}-${index}`}>
+                                    <TableCell className="font-medium">
+                                        {allocation.courseName}
+                                    </TableCell>
+                                    <TableCell>
+                                        <div className="font-medium">{allocation.payment.studentNumber}</div>
+                                    </TableCell>
+                                    <TableCell className="text-right font-mono">
+                                        {(allocation.coursePrice ?? 0).toFixed(2)}
+                                    </TableCell>
+                                    <TableCell className="text-right font-mono">
+                                        {allocation.allocatedAmount.toFixed(2)}
+                                    </TableCell>
+                                    <TableCell>
+                                        {allocation.payment.allocatedAt ? format(parseISO(allocation.payment.allocatedAt), 'dd MMM yyyy') : 'N/A'}
+                                    </TableCell>
+                                    <TableCell className="font-mono">
+                                        {allocation.allocationId ?? 'N/A'}
+                                    </TableCell>
+                                    <TableCell className="font-mono">
+                                        {allocation.payment.paymentNumber ?? 'N/A'}
+                                    </TableCell>
+                                    <TableCell className="text-right">
+                                        <span className={cn('font-mono', 
+                                            balance > 0 && 'text-destructive',
+                                            balance === 0 && 'text-green-600 font-semibold'
+                                        )}>
+                                            {balance.toFixed(2)}
+                                        </span>
+                                    </TableCell>
+                                </TableRow>
+                            );
+                         })}
                     </TableBody>
                 </Table>
             </CardContent>
