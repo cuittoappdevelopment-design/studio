@@ -64,7 +64,7 @@ export default async function AllocationHistoryList({
                     <TableHeader>
                         <TableRow>
                             <TableHead>Course</TableHead>
-                            <TableHead>Student</TableHead>
+                            <TableHead>Student Number</TableHead>
                             <TableHead className="text-right">Amount Allocated</TableHead>
                             <TableHead>Allocation Date</TableHead>
                             <TableHead>Payment Code</TableHead>
@@ -77,8 +77,7 @@ export default async function AllocationHistoryList({
                                     {allocation.courseName}
                                 </TableCell>
                                 <TableCell>
-                                    <div className="font-medium">{allocation.payment.studentName}</div>
-                                    <div className="text-sm text-muted-foreground">{allocation.payment.studentNumber}</div>
+                                    <div className="font-medium">{allocation.payment.studentNumber}</div>
                                 </TableCell>
                                 <TableCell className="text-right font-mono">
                                     {allocation.allocatedAmount.toFixed(2)}

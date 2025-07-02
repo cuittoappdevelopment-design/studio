@@ -62,7 +62,7 @@ export default async function PaymentHistoryList({
                 <Table>
                     <TableHeader>
                         <TableRow>
-                            <TableHead>Student</TableHead>
+                            <TableHead>Student Number</TableHead>
                             <TableHead>Payment Code</TableHead>
                             <TableHead>References</TableHead>
                             <TableHead>Date</TableHead>
@@ -76,8 +76,7 @@ export default async function PaymentHistoryList({
                          {payments.map((payment) => (
                             <TableRow key={payment.id}>
                                 <TableCell>
-                                    <div className="font-medium">{payment.studentName}</div>
-                                    <div className="text-sm text-muted-foreground">{payment.studentNumber}</div>
+                                    <div className="font-medium">{payment.studentNumber}</div>
                                 </TableCell>
                                 <TableCell className="font-mono">
                                     {payment.paymentCode || 'N/A'}
