@@ -69,13 +69,14 @@ export default async function AllocationHistoryList({
                             <TableHead>Student Number</TableHead>
                             <TableHead className="text-right">Amount Allocated</TableHead>
                             <TableHead>Allocation Date</TableHead>
+                            <TableHead>Allocation Code</TableHead>
                             <TableHead>Payment Code</TableHead>
                             <TableHead className="text-right">Payment Balance</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
                          {allAllocations.map((allocation, index) => (
-                            <TableRow key={`${allocation.payment.id}-${allocation.courseId}-${index}`}>
+                            <TableRow key={allocation.allocationId || `${allocation.payment.id}-${allocation.courseId}-${index}`}>
                                 <TableCell className="font-medium">
                                     {allocation.courseName}
                                 </TableCell>
@@ -87,6 +88,9 @@ export default async function AllocationHistoryList({
                                 </TableCell>
                                 <TableCell>
                                     {allocation.payment.allocatedAt ? format(parseISO(allocation.payment.allocatedAt), 'dd MMM yyyy') : 'N/A'}
+                                </TableCell>
+                                <TableCell className="font-mono">
+                                    {allocation.allocationId ?? 'N/A'}
                                 </TableCell>
                                 <TableCell className="font-mono">
                                     {allocation.payment.paymentNumber ?? 'N/A'}

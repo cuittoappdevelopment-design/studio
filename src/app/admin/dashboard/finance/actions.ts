@@ -11,6 +11,7 @@ import { format, parseISO } from 'date-fns';
 
 // --- Types ---
 export type AllocatedCourse = {
+    allocationId: string;
     courseId: string;
     courseName: string;
     allocatedAmount: number;
@@ -194,6 +195,7 @@ export async function allocatePayment(paymentId: string, prevState: AllocationSt
             return { error: 'Payment not found.' };
         }
         
+        const paymentData = paymentSnap.data() as Payment;
         const coursesWithPrices = await getCoursesWithCurrentPrices();
         const coursesToAllocate = coursesWithPrices.filter(c => courseIds.includes(c.id) && c.price !== undefined);
         
@@ -201,11 +203,15 @@ export async function allocatePayment(paymentId: string, prevState: AllocationSt
             return { error: 'One or more selected courses were not found or have no current price.' };
         }
 
-        const allocationData: AllocatedCourse[] = coursesToAllocate.map(course => ({
-            courseId: course.id,
-            courseName: course.name,
-            allocatedAmount: course.price!,
-        }));
+        const allocationData: AllocatedCourse[] = coursesToAllocate.map(course => {
+            const courseCodePart = course.courseCode || course.id.substring(0, 3);
+            return {
+                allocationId: `ALC${String(paymentData.paymentNumber || '0').padStart(5, '0')}-${courseCodePart}`.toUpperCase(),
+                courseId: course.id,
+                courseName: course.name,
+                allocatedAmount: course.price!,
+            };
+        });
 
         await updateDoc(paymentRef, {
             courses: allocationData,
