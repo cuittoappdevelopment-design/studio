@@ -97,7 +97,8 @@ export async function addPayment(prevState: PaymentActionState, formData: FormDa
         
         let newSequence = 1;
         if (counterSnap.exists()) {
-            newSequence = (counterSnap.data().currentNumber || 0) + 1;
+            // Explicitly cast to number to handle bad data, default to 0 if invalid.
+            newSequence = (Number(counterSnap.data().currentNumber) || 0) + 1;
         }
         
         transaction.set(counterRef, { currentNumber: newSequence }, { merge: true });
