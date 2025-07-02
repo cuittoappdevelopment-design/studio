@@ -1,3 +1,4 @@
+
 'use server';
 
 import type { Payment, AllocatedCourse } from '@/app/admin/dashboard/finance/actions';
@@ -93,7 +94,8 @@ export default async function AllocationHistoryList({
                                 <TableCell className="text-right">
                                     {(() => {
                                         const totalAllocated = (allocation.payment.courses || []).reduce((sum, course) => sum + course.allocatedAmount, 0);
-                                        const balance = allocation.payment.amount - totalAllocated;
+                                        // Use Math.round to handle potential floating point inaccuracies
+                                        const balance = Math.round((allocation.payment.amount - totalAllocated) * 100) / 100;
                                         return (
                                             <span className={cn('font-mono', 
                                                 balance < 0 ? 'text-destructive' : 
