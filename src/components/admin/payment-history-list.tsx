@@ -63,7 +63,7 @@ export default async function PaymentHistoryList({
                     <TableHeader>
                         <TableRow>
                             <TableHead>Student</TableHead>
-                            <TableHead>References</TableHead>
+                            <TableHead>Payment Code</TableHead>
                             <TableHead>Date</TableHead>
                             <TableHead>Method</TableHead>
                             <TableHead className="text-right">Amount</TableHead>
@@ -79,10 +79,9 @@ export default async function PaymentHistoryList({
                                     <div className="text-sm text-muted-foreground">{payment.studentNumber}</div>
                                 </TableCell>
                                 <TableCell>
-                                    <div className="flex flex-col gap-1">
-                                      <span className="text-xs text-muted-foreground">Bank: {payment.bankReference}</span>
-                                      <span className="text-xs text-muted-foreground">Company: {payment.companyReference}</span>
-                                    </div>
+                                    <div className="font-medium font-mono">{payment.paymentCode}</div>
+                                    <div className="text-xs text-muted-foreground">Bank: {payment.bankReference}</div>
+                                    <div className="text-xs text-muted-foreground">Company: {payment.companyReference}</div>
                                 </TableCell>
                                 <TableCell>
                                     {format(parseISO(payment.paymentDate), 'dd MMM yyyy')}
@@ -96,7 +95,7 @@ export default async function PaymentHistoryList({
                                 <TableCell>
                                      {payment.allocated ? (
                                         <Badge variant="default" className="bg-green-100 text-green-800">
-                                            Allocated
+                                            Allocated {payment.allocatedAt ? `on ${format(parseISO(payment.allocatedAt), 'dd/MM/yy')}` : ''}
                                         </Badge>
                                     ) : (
                                         <Badge variant="secondary">Pending</Badge>

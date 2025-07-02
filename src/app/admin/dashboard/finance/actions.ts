@@ -3,10 +3,11 @@
 
 import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
-import { collection, addDoc, getDocs, doc, getDoc, query, orderBy, updateDoc } from 'firebase/firestore';
+import { collection, addDoc, getDocs, doc, getDoc, query, orderBy, updateDoc, where, limit } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
 import type { UserData } from '../actions';
 import { getCoursesWithCurrentPrices } from '../prices/actions';
+import { format } from 'date-fns';
 
 // --- Types ---
 export type AllocatedCourse = {
@@ -17,6 +18,7 @@ export type AllocatedCourse = {
 
 export type Payment = {
   id: string;
+  paymentCode: string;
   studentId: string;
   studentName: string;
   studentNumber?: string;
@@ -89,6 +91,28 @@ export async function addPayment(prevState: PaymentActionState, formData: FormDa
     }
     const studentData = studentSnap.data() as UserData;
     
+    const today = new Date();
+    const datePrefix = `PAY-${format(today, 'yyyyMMdd')}-`;
+
+    const paymentsRef = collection(firestore, 'payments');
+    const q = query(
+        paymentsRef, 
+        where('paymentCode', '>=', datePrefix), 
+        where('paymentCode', '<', `PAY-${format(today, 'yyyyMMdd')}\uf8ff`),
+        orderBy('paymentCode', 'desc'),
+        limit(1)
+    );
+    
+    const lastPaymentSnapshot = await getDocs(q);
+    let newSequence = 1;
+    if (!lastPaymentSnapshot.empty) {
+        const lastPaymentCode = lastPaymentSnapshot.docs[0].data().paymentCode as string;
+        const lastSequence = parseInt(lastPaymentCode.split('-')[2], 10);
+        newSequence = lastSequence + 1;
+    }
+    
+    const paymentCode = `${datePrefix}${newSequence.toString().padStart(4, '0')}`;
+    
     const paymentData = {
       studentId,
       studentName: studentData.name,
@@ -102,6 +126,7 @@ export async function addPayment(prevState: PaymentActionState, formData: FormDa
       createdAt: new Date().toISOString(),
       allocated: false,
       courses: [],
+      paymentCode,
     };
 
     await addDoc(collection(firestore, 'payments'), paymentData);

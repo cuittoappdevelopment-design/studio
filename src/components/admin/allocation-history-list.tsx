@@ -67,7 +67,7 @@ export default async function AllocationHistoryList({
                             <TableHead>Student</TableHead>
                             <TableHead className="text-right">Amount Allocated</TableHead>
                             <TableHead>Allocation Date</TableHead>
-                            <TableHead>Payment Reference</TableHead>
+                            <TableHead>Payment Code</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -86,11 +86,8 @@ export default async function AllocationHistoryList({
                                 <TableCell>
                                     {allocation.payment.allocatedAt ? format(parseISO(allocation.payment.allocatedAt), 'dd MMM yyyy') : 'N/A'}
                                 </TableCell>
-                                <TableCell>
-                                    <div className="flex flex-col gap-1">
-                                      <span className="text-xs text-muted-foreground">Bank: {allocation.payment.bankReference}</span>
-                                      <span className="text-xs text-muted-foreground">Company: {allocation.payment.companyReference}</span>
-                                    </div>
+                                <TableCell className="font-mono">
+                                    {allocation.payment.paymentCode}
                                 </TableCell>
                             </TableRow>
                          ))}
