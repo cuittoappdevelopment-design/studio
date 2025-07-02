@@ -76,7 +76,7 @@ export default function AllocationForm({ payment, courses }: { payment: Payment,
                             </div>
                             <div className="space-y-1">
                                 <p className="text-sm text-muted-foreground">Amount</p>
-                                <p className="font-medium font-mono">${payment.amount.toFixed(2)}</p>
+                                <p className="font-medium font-mono">{payment.amount.toFixed(2)}</p>
                             </div>
                             <div className="space-y-1">
                                 <p className="text-sm text-muted-foreground">Payment Date</p>

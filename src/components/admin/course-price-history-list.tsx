@@ -53,7 +53,7 @@ export default function CoursePriceHistoryList({ prices }: { prices: CoursePrice
                             return (
                                 <TableRow key={price.id} className={isActive ? 'bg-secondary' : ''}>
                                     <TableCell className="font-mono font-semibold">
-                                        ${price.price.toFixed(2)}
+                                        {price.price.toFixed(2)}
                                     </TableCell>
                                     <TableCell>
                                         {format(validFromDate, 'dd MMM yyyy')}

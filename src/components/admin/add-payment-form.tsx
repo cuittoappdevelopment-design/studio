@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Loader2, DollarSign, AlertCircle, CheckCircle, Calendar as CalendarIcon } from 'lucide-react';
+import { Loader2, Wallet, AlertCircle, CheckCircle, Calendar as CalendarIcon } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { addPayment, type PaymentActionState } from '@/app/admin/dashboard/finance/actions';
 import type { UserData } from '@/app/admin/dashboard/actions';
@@ -30,7 +30,7 @@ function SubmitButton() {
         </>
       ) : (
         <>
-          <DollarSign className="mr-2 h-4 w-4" />
+          <Wallet className="mr-2 h-4 w-4" />
           Record Payment
         </>
       )}
@@ -98,10 +98,7 @@ export default function AddPaymentForm({ students }: AddPaymentFormProps) {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                        <div className="space-y-2">
                            <Label htmlFor="amount">Amount</Label>
-                           <div className="relative">
-                               <DollarSign className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                               <Input id="amount" name="amount" type="number" placeholder="0.00" required step="0.01" className="pl-8" />
-                           </div>
+                           <Input id="amount" name="amount" type="number" placeholder="0.00" required step="0.01" />
                            {state.errors?.amount && <p className="text-sm font-medium text-destructive">{state.errors.amount[0]}</p>}
                        </div>
 

@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Loader2, DollarSign, AlertCircle, CheckCircle, Calendar as CalendarIcon } from 'lucide-react';
+import { Loader2, PlusCircle, AlertCircle, CheckCircle, Calendar as CalendarIcon } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { addCoursePrice, type CoursePriceActionState } from '@/app/admin/dashboard/prices/actions';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -26,7 +26,7 @@ function SubmitButton() {
         </>
       ) : (
         <>
-          <DollarSign className="mr-2 h-4 w-4" />
+          <PlusCircle className="mr-2 h-4 w-4" />
           Add Price
         </>
       )}
@@ -81,10 +81,7 @@ export default function AddCoursePriceForm({ courseId }: { courseId: string }) {
 
                     <div className="space-y-2">
                        <Label htmlFor="price">Price</Label>
-                       <div className="relative">
-                           <DollarSign className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                           <Input id="price" name="price" type="number" placeholder="0.00" required step="0.01" className="pl-8" />
-                       </div>
+                       <Input id="price" name="price" type="number" placeholder="0.00" required step="0.01" />
                        {state.errors?.price && <p className="text-sm font-medium text-destructive">{state.errors.price[0]}</p>}
                    </div>
 

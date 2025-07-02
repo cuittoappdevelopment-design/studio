@@ -82,7 +82,7 @@ export default async function PaymentsList({ payments }: { payments: Payment[] }
                                     {format(parseISO(payment.paymentDate), 'dd MMM yyyy')}
                                 </TableCell>
                                 <TableCell className="text-right font-mono">
-                                    ${payment.amount.toFixed(2)}
+                                    {payment.amount.toFixed(2)}
                                 </TableCell>
                                 <TableCell>
                                      {payment.allocated ? (
