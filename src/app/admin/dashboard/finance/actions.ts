@@ -263,6 +263,8 @@ export async function updatePayment(paymentId: string, prevState: PaymentActionS
     };
   }
 
+  const { amount: newAmount, ...otherData } = validatedFields.data;
+
   try {
     const paymentRef = doc(firestore, 'payments', paymentId);
     const paymentSnap = await getDoc(paymentRef);
@@ -270,11 +272,39 @@ export async function updatePayment(paymentId: string, prevState: PaymentActionS
         return { error: 'Payment not found.' };
     }
 
-    await updateDoc(paymentRef, validatedFields.data);
+    const paymentData = paymentSnap.data() as Payment;
+
+    const updateData: any = {
+        ...otherData,
+        amount: newAmount,
+    };
+
+    // If payment is allocated and amount has changed, re-calculate allocations
+    if (paymentData.allocated && paymentData.amount !== newAmount) {
+        let remainingPayment = newAmount;
+        const newAllocationData: AllocatedCourse[] = [];
+
+        for (const course of (paymentData.courses || [])) {
+            // Even if no more funds, carry over the allocation record with 0 amount
+            const coursePrice = course.coursePrice;
+            const amountToAllocate = Math.min(coursePrice, remainingPayment > 0 ? remainingPayment : 0);
+
+            newAllocationData.push({
+                ...course,
+                allocatedAmount: amountToAllocate,
+            });
+
+            remainingPayment -= amountToAllocate;
+        }
+        updateData.courses = newAllocationData;
+    }
+
+    await updateDoc(paymentRef, updateData);
     
     revalidatePath('/admin/dashboard/finance');
     revalidatePath(`/admin/dashboard/finance/${paymentId}/edit`);
-    return { message: 'Payment updated successfully.' };
+    revalidatePath(`/admin/dashboard/finance/allocate/${paymentId}/view`);
+    return { message: 'Payment updated successfully. Allocations have been automatically adjusted if applicable.' };
   } catch (e) {
       console.error('Error updating payment:', e);
       if (e instanceof Error && e.message.includes('permission-denied')) {

@@ -76,6 +76,15 @@ export default function EditPaymentForm({ payment }: EditPaymentFormProps) {
                             <AlertDescription>{state.message}</AlertDescription>
                         </Alert>
                     )}
+                    {payment.allocated && (
+                        <Alert>
+                            <AlertCircle className="h-4 w-4" />
+                            <AlertTitle>Note: Allocated Payment</AlertTitle>
+                            <AlertDescription>
+                                Changing the amount will automatically adjust the course allocations for this payment. Other details can be safely edited without affecting allocations.
+                            </AlertDescription>
+                        </Alert>
+                    )}
                                         
                     <div className="space-y-2">
                         <Label>Student</Label>
