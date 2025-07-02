@@ -102,8 +102,7 @@ export default async function AllocationHistoryList({
                                         const balance = Math.round((allocation.payment.amount - totalAllocated) * 100) / 100;
                                         return (
                                             <span className={cn('font-mono', 
-                                                balance < 0 ? 'text-destructive' : 
-                                                balance > 0 ? 'text-yellow-600' : 'text-green-600'
+                                                balance < 0 && 'text-destructive'
                                             )}>
                                                 {balance.toFixed(2)}
                                             </span>
