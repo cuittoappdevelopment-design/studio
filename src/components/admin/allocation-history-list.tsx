@@ -4,6 +4,7 @@ import type { Payment, AllocatedCourse } from '@/app/admin/dashboard/finance/act
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { format, parseISO } from 'date-fns';
+import { cn } from '@/lib/utils';
 
 interface AllocationHistoryListProps {
     title: string;
@@ -68,6 +69,7 @@ export default async function AllocationHistoryList({
                             <TableHead className="text-right">Amount Allocated</TableHead>
                             <TableHead>Allocation Date</TableHead>
                             <TableHead>Payment Code</TableHead>
+                            <TableHead className="text-right">Payment Balance</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -87,6 +89,20 @@ export default async function AllocationHistoryList({
                                 </TableCell>
                                 <TableCell className="font-mono">
                                     {allocation.payment.paymentCode}
+                                </TableCell>
+                                <TableCell className="text-right">
+                                    {(() => {
+                                        const totalAllocated = (allocation.payment.courses || []).reduce((sum, course) => sum + course.allocatedAmount, 0);
+                                        const balance = allocation.payment.amount - totalAllocated;
+                                        return (
+                                            <span className={cn('font-mono', 
+                                                balance < 0 ? 'text-destructive' : 
+                                                balance > 0 ? 'text-yellow-600' : 'text-green-600'
+                                            )}>
+                                                {balance.toFixed(2)}
+                                            </span>
+                                        );
+                                    })()}
                                 </TableCell>
                             </TableRow>
                          ))}
