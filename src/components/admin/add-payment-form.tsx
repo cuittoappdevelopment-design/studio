@@ -10,12 +10,14 @@ import { Loader2, DollarSign, AlertCircle, CheckCircle, Calendar as CalendarIcon
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { addPayment, type PaymentActionState } from '@/app/admin/dashboard/finance/actions';
 import type { UserData } from '@/app/admin/dashboard/actions';
+import type { Course } from '@/app/admin/dashboard/courses/actions';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { Textarea } from '../ui/textarea';
+import { Checkbox } from '../ui/checkbox';
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -45,9 +47,10 @@ const initialState: PaymentActionState = {
 
 type AddPaymentFormProps = {
     students: UserData[];
+    courses: Course[];
 }
 
-export default function AddPaymentForm({ students }: AddPaymentFormProps) {
+export default function AddPaymentForm({ students, courses }: AddPaymentFormProps) {
     const formRef = useRef<HTMLFormElement>(null);
     const [state, formAction] = useActionState(addPayment, initialState);
     
@@ -100,6 +103,30 @@ export default function AddPaymentForm({ students }: AddPaymentFormProps) {
                             </SelectContent>
                         </Select>
                         {state.errors?.studentId && <p className="text-sm font-medium text-destructive">{state.errors.studentId[0]}</p>}
+                    </div>
+
+                    <div className="space-y-2">
+                        <Label>Allocate to Courses</Label>
+                        <Card className="p-4 max-h-48 overflow-y-auto">
+                            <div className="space-y-3">
+                                {courses.map(course => (
+                                    <div key={course.id} className="flex items-center space-x-3">
+                                        <Checkbox 
+                                            id={`course-${course.id}`} 
+                                            name="courseIds" 
+                                            value={course.id} 
+                                        />
+                                        <Label 
+                                            htmlFor={`course-${course.id}`} 
+                                            className="font-normal cursor-pointer"
+                                        >
+                                            {course.name}
+                                        </Label>
+                                    </div>
+                                ))}
+                            </div>
+                        </Card>
+                        {state.errors?.courseIds && <p className="text-sm font-medium text-destructive">{state.errors.courseIds[0]}</p>}
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

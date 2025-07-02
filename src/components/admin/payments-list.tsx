@@ -49,6 +49,7 @@ export default async function PaymentsList({ payments }: { payments: Payment[] }
                     <TableHeader>
                         <TableRow>
                             <TableHead>Student</TableHead>
+                            <TableHead>Courses</TableHead>
                             <TableHead>Date</TableHead>
                             <TableHead className="text-right">Amount</TableHead>
                             <TableHead className="text-center">Method</TableHead>
@@ -63,6 +64,17 @@ export default async function PaymentsList({ payments }: { payments: Payment[] }
                                 <TableCell>
                                     <div className="font-medium">{payment.studentName}</div>
                                     <div className="text-sm text-muted-foreground">{payment.studentNumber}</div>
+                                </TableCell>
+                                <TableCell>
+                                    {payment.courses && payment.courses.length > 0 ? (
+                                        <div className="flex flex-wrap gap-1">
+                                            {payment.courses.map(course => (
+                                                <Badge key={course.courseId} variant="outline">{course.courseName}</Badge>
+                                            ))}
+                                        </div>
+                                    ) : (
+                                        'N/A'
+                                    )}
                                 </TableCell>
                                 <TableCell>
                                     {format(parseISO(payment.paymentDate), 'dd MMM yyyy')}

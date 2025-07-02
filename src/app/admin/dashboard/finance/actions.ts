@@ -9,6 +9,7 @@ import type { UserData } from '../actions';
 // --- Payment Schema and Type ---
 const PaymentSchema = z.object({
   studentId: z.string().min(1, 'Please select a student.'),
+  courseIds: z.array(z.string()).min(1, { message: 'Please select at least one course.' }),
   amount: z.coerce.number().positive('Amount must be a positive number.'),
   paymentDate: z.string().min(1, 'Payment date is required.'),
   paymentMethod: z.enum(['Cash', 'Card', 'Bank Transfer', 'Other'], {
@@ -24,6 +25,7 @@ export type Payment = {
   studentId: string;
   studentName: string;
   studentNumber?: string;
+  courses: Array<{ courseId: string, courseName: string }>;
   amount: number;
   paymentDate: string;
   paymentMethod: 'Cash' | 'Card' | 'Bank Transfer' | 'Other';
@@ -42,8 +44,13 @@ export type PaymentActionState = {
 // --- Server Actions ---
 
 export async function addPayment(prevState: PaymentActionState, formData: FormData): Promise<PaymentActionState> {
-  const validatedFields = PaymentSchema.safeParse(Object.fromEntries(formData.entries()));
+  const courseIds = formData.getAll('courseIds').map(String);
 
+  const validatedFields = PaymentSchema.safeParse({
+    ...Object.fromEntries(formData.entries()),
+    courseIds,
+  });
+  
   if (!validatedFields.success) {
     return {
       error: 'Invalid payment data provided.',
@@ -61,11 +68,31 @@ export async function addPayment(prevState: PaymentActionState, formData: FormDa
       return { error: 'Selected student not found.' };
     }
     const studentData = studentSnap.data() as UserData;
+    
+    // Fetch course details
+    const courseDetails = await Promise.all(
+        courseIds.map(async (courseId) => {
+            const courseRef = doc(firestore, 'courses', courseId);
+            const courseSnap = await getDoc(courseRef);
+            if (courseSnap.exists()) {
+                return { courseId, courseName: courseSnap.data().name };
+            }
+            return null;
+        })
+    );
+
+    const validCourseDetails = courseDetails.filter(c => c !== null) as Array<{ courseId: string; courseName: string }>;
+
+    if (validCourseDetails.length !== courseIds.length) {
+        return { error: 'One or more selected courses were not found.' };
+    }
+
 
     const paymentData = {
       studentId,
       studentName: studentData.name,
       studentNumber: studentData.studentNumber || 'N/A',
+      courses: validCourseDetails,
       amount,
       paymentDate,
       paymentMethod,
