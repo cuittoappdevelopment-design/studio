@@ -163,6 +163,17 @@ export default function AddPaymentForm({ students }: AddPaymentFormProps) {
                         <Textarea id="notes" name="notes" placeholder="e.g., Invoice #1234, Course Fee" />
                     </div>
 
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                       <div className="space-y-2">
+                           <Label htmlFor="bankReference">Bank Reference (Optional)</Label>
+                           <Input id="bankReference" name="bankReference" placeholder="e.g., BR12345" />
+                       </div>
+                       <div className="space-y-2">
+                           <Label htmlFor="companyReference">Company Reference (Optional)</Label>
+                           <Input id="companyReference" name="companyReference" placeholder="e.g., CR67890" />
+                       </div>
+                    </div>
+
                 </CardContent>
                 <CardFooter>
                     <SubmitButton />

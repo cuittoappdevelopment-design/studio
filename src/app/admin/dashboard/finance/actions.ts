@@ -15,6 +15,8 @@ const PaymentSchema = z.object({
     required_error: 'Please select a payment method.',
   }),
   notes: z.string().optional(),
+  bankReference: z.string().optional(),
+  companyReference: z.string().optional(),
 });
 
 export type Payment = {
@@ -26,6 +28,8 @@ export type Payment = {
   paymentDate: string;
   paymentMethod: 'Cash' | 'Card' | 'Bank Transfer' | 'Other';
   notes?: string;
+  bankReference?: string;
+  companyReference?: string;
   createdAt: string;
 };
 
@@ -47,7 +51,7 @@ export async function addPayment(prevState: PaymentActionState, formData: FormDa
     };
   }
   
-  const { studentId, amount, paymentDate, paymentMethod, notes } = validatedFields.data;
+  const { studentId, amount, paymentDate, paymentMethod, notes, bankReference, companyReference } = validatedFields.data;
 
   try {
     const studentRef = doc(firestore, 'users', studentId);
@@ -66,6 +70,8 @@ export async function addPayment(prevState: PaymentActionState, formData: FormDa
       paymentDate,
       paymentMethod,
       notes: notes || '',
+      bankReference: bankReference || '',
+      companyReference: companyReference || '',
       createdAt: new Date().toISOString(),
     };
 

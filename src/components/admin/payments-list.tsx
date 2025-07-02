@@ -53,6 +53,8 @@ export default async function PaymentsList({ payments }: { payments: Payment[] }
                             <TableHead className="text-right">Amount</TableHead>
                             <TableHead className="text-center">Method</TableHead>
                             <TableHead>Notes</TableHead>
+                            <TableHead>Bank Ref</TableHead>
+                            <TableHead>Company Ref</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -73,6 +75,12 @@ export default async function PaymentsList({ payments }: { payments: Payment[] }
                                 </TableCell>
                                 <TableCell>
                                     {payment.notes || 'N/A'}
+                                </TableCell>
+                                <TableCell>
+                                    {payment.bankReference || 'N/A'}
+                                </TableCell>
+                                <TableCell>
+                                    {payment.companyReference || 'N/A'}
                                 </TableCell>
                             </TableRow>
                          ))}
