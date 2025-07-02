@@ -23,18 +23,33 @@ function getMethodBadgeVariant(method: string) {
     }
 }
 
-export default async function PaymentsList({ payments }: { payments: Payment[] }) {
+interface PaymentsListProps {
+    title: string;
+    description: string;
+    icon: React.ReactNode;
+    payments: Payment[];
+    showAllocateButton: boolean;
+    emptyMessage: string;
+}
+
+export default async function PaymentsList({ 
+    title, 
+    description,
+    icon,
+    payments,
+    showAllocateButton,
+    emptyMessage
+}: PaymentsListProps) {
     if (payments.length === 0) {
         return (
              <Card>
                 <CardHeader>
-                    <CardTitle>Payment History</CardTitle>
-                    <CardDescription>A list of all recorded payments.</CardDescription>
+                    <CardTitle className="flex items-center gap-2">{icon}{title}</CardTitle>
+                    <CardDescription>{description}</CardDescription>
                 </CardHeader>
                 <CardContent>
                     <div className="text-center py-12 text-muted-foreground">
-                        <p>No payments have been recorded yet.</p>
-                        <p>Use the "Record New Payment" button to log the first one.</p>
+                        <p>{emptyMessage}</p>
                     </div>
                 </CardContent>
             </Card>
@@ -44,8 +59,8 @@ export default async function PaymentsList({ payments }: { payments: Payment[] }
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Payment History</CardTitle>
-                <CardDescription>A list of all recorded payments.</CardDescription>
+                <CardTitle className="flex items-center gap-2">{icon}{title}</CardTitle>
+                <CardDescription>{description}</CardDescription>
             </CardHeader>
             <CardContent>
                 <Table>
@@ -57,7 +72,7 @@ export default async function PaymentsList({ payments }: { payments: Payment[] }
                             <TableHead className="text-right">Amount</TableHead>
                             <TableHead>Status</TableHead>
                             <TableHead>Method</TableHead>
-                            <TableHead className="text-right">Actions</TableHead>
+                            {showAllocateButton && <TableHead className="text-right">Actions</TableHead>}
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -104,15 +119,17 @@ export default async function PaymentsList({ payments }: { payments: Payment[] }
                                 <TableCell>
                                     <Badge variant={getMethodBadgeVariant(payment.paymentMethod)}>{payment.paymentMethod}</Badge>
                                 </TableCell>
-                                <TableCell className="text-right">
-                                    {!payment.allocated && (
-                                        <Button asChild variant="outline" size="sm">
-                                            <Link href={`/admin/dashboard/finance/allocate/${payment.id}`}>
-                                                Allocate <ArrowRight className="ml-1 h-4 w-4" />
-                                            </Link>
-                                        </Button>
-                                    )}
-                                </TableCell>
+                                {showAllocateButton && (
+                                    <TableCell className="text-right">
+                                        {!payment.allocated && (
+                                            <Button asChild variant="outline" size="sm">
+                                                <Link href={`/admin/dashboard/finance/allocate/${payment.id}`}>
+                                                    Allocate <ArrowRight className="ml-1 h-4 w-4" />
+                                                </Link>
+                                            </Button>
+                                        )}
+                                    </TableCell>
+                                )}
                             </TableRow>
                          ))}
                     </TableBody>
