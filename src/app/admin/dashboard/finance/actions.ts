@@ -179,7 +179,7 @@ export async function getPaymentById(id: string): Promise<Payment | null> {
 
 export async function allocatePayment(paymentId: string, prevState: AllocationState, formData: FormData): Promise<AllocationState> {
     const validatedFields = AllocationSchema.safeParse({
-        courseIds: formData.getAll('courseIds')
+        courseIds: formData.getAll('courseIds[]')
     });
 
     if (!validatedFields.success) {
@@ -239,6 +239,7 @@ export async function allocatePayment(paymentId: string, prevState: AllocationSt
         });
 
         revalidatePath('/admin/dashboard/finance');
+        revalidatePath(`/admin/dashboard/finance/allocate/${paymentId}/view`);
         return { message: 'Payment allocated successfully.' };
     } catch (e) {
         console.error('Error allocating payment:', e);
