@@ -179,6 +179,7 @@ export async function getPaymentById(id: string): Promise<Payment | null> {
 
 export async function allocatePayment(paymentId: string, prevState: AllocationState, formData: FormData): Promise<AllocationState> {
     const courseIds = formData.getAll('courseIds').map(String);
+    // Allow empty array for de-allocation
     const validatedFields = AllocationSchema.safeParse({ courseIds });
 
     if (!validatedFields.success) {
@@ -205,8 +206,11 @@ export async function allocatePayment(paymentId: string, prevState: AllocationSt
 
         const allocationData: AllocatedCourse[] = coursesToAllocate.map(course => {
             const courseCodePart = course.courseCode || course.id.substring(0, 3);
+            const existingAllocation = (paymentData.courses || []).find(c => c.courseId === course.id);
+            const allocationId = existingAllocation?.allocationId || `ALC${String(paymentData.paymentNumber || '0').padStart(5, '0')}-${courseCodePart}`.toUpperCase();
+
             return {
-                allocationId: `ALC${String(paymentData.paymentNumber || '0').padStart(5, '0')}-${courseCodePart}`.toUpperCase(),
+                allocationId,
                 courseId: course.id,
                 courseName: course.name,
                 allocatedAmount: course.price!,
@@ -215,13 +219,13 @@ export async function allocatePayment(paymentId: string, prevState: AllocationSt
 
         await updateDoc(paymentRef, {
             courses: allocationData,
-            allocated: true,
+            allocated: allocationData.length > 0,
             allocatedAt: new Date().toISOString(),
         });
 
         revalidatePath('/admin/dashboard/finance');
         revalidatePath(`/admin/dashboard/finance/allocate/${paymentId}`);
-        return { message: 'Payment allocated successfully.' };
+        return { message: 'Payment allocation updated successfully.' };
     } catch (e) {
         console.error('Error allocating payment:', e);
         if (e instanceof Error && e.message.includes('permission-denied')) {
@@ -289,7 +293,7 @@ export async function deletePayment(paymentId: string): Promise<PaymentActionSta
     }
 }
 
-export async function getPaidCourseIdsForStudent(studentId: string): Promise<Set<string>> {
+export async function getPaidCourseIdsForStudent(studentId: string, paymentIdToExclude?: string): Promise<Set<string>> {
     const paidCourseIds = new Set<string>();
     if (!studentId) {
         return paidCourseIds;
@@ -301,6 +305,9 @@ export async function getPaidCourseIdsForStudent(studentId: string): Promise<Set
         const querySnapshot = await getDocs(q);
 
         querySnapshot.forEach(doc => {
+            if (doc.id === paymentIdToExclude) {
+                return; // Skip the payment being edited
+            }
             const payment = doc.data() as Payment;
             if (payment.courses && payment.courses.length > 0) {
                 payment.courses.forEach(course => {

@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useActionState, useEffect, useState, useMemo } from 'react';
@@ -15,20 +16,20 @@ import { type CourseWithPrice } from '@/app/admin/dashboard/prices/actions';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 
-function SubmitButton({ disabled }: { disabled?: boolean }) {
+function SubmitButton({ isEditing }: { isEditing: boolean }) {
   const { pending } = useFormStatus();
 
   return (
-    <Button type="submit" disabled={pending || disabled}>
+    <Button type="submit" disabled={pending}>
       {pending ? (
         <>
           <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-          Allocating...
+          {isEditing ? 'Updating...' : 'Allocating...'}
         </>
       ) : (
         <>
           <Wallet className="mr-2 h-4 w-4" />
-          Allocate Payment
+          {isEditing ? 'Update Allocation' : 'Allocate Payment'}
         </>
       )}
     </Button>
@@ -46,7 +47,24 @@ export default function AllocationForm({ payment, courses, paidCourseIds = [] }:
     const allocatePaymentAction = allocatePayment.bind(null, payment.id);
     const [state, formAction] = useActionState(allocatePaymentAction, initialState);
     
-    const [selectedCourses, setSelectedCourses] = useState<CourseWithPrice[]>([]);
+    const isEditing = payment.allocated;
+
+    const [selectedCourses, setSelectedCourses] = useState<CourseWithPrice[]>(() => {
+        if (!payment.courses || payment.courses.length === 0) {
+            return [];
+        }
+        const initialCourses = payment.courses.map(allocatedCourse => {
+            const fullCourse = courses.find(c => c.id === allocatedCourse.courseId);
+            return {
+                ...(fullCourse || {}), // handle case where course might not exist anymore
+                id: allocatedCourse.courseId,
+                name: allocatedCourse.courseName,
+                price: allocatedCourse.allocatedAmount,
+            } as CourseWithPrice;
+        }).filter(c => c && c.id);
+        return initialCourses;
+    });
+    
     const [courseToAdd, setCourseToAdd] = useState<string>('');
     
     const paidCourseIdsSet = useMemo(() => new Set(paidCourseIds), [paidCourseIds]);
@@ -88,8 +106,8 @@ export default function AllocationForm({ payment, courses, paidCourseIds = [] }:
         <Card>
             <form action={formAction}>
                 <CardHeader>
-                    <CardTitle>Allocate Payment</CardTitle>
-                    <CardDescription>Allocate this payment to one or more courses.</CardDescription>
+                    <CardTitle>{isEditing ? 'Edit Allocation' : 'Allocate Payment'}</CardTitle>
+                    <CardDescription>{isEditing ? 'Modify the courses this payment is allocated to.' : 'Allocate this payment to one or more courses.'}</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
                     {state?.error && (
@@ -208,7 +226,7 @@ export default function AllocationForm({ payment, courses, paidCourseIds = [] }:
 
                 </CardContent>
                 <CardFooter>
-                    <SubmitButton disabled={selectedCourses.length === 0} />
+                    <SubmitButton isEditing={isEditing} />
                 </CardFooter>
             </form>
         </Card>

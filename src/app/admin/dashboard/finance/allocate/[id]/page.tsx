@@ -1,3 +1,4 @@
+
 'use server';
 
 import { getPaymentById, getPaidCourseIdsForStudent } from '../../actions';
@@ -7,7 +8,6 @@ import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import AllocationForm from '@/components/admin/allocation-form';
-import ViewAllocationDetails from '@/components/admin/view-allocation-details';
 
 export default async function AllocatePaymentPage({ params }: { params: { id: string }}) {
     const payment = await getPaymentById(params.id);
@@ -33,16 +33,9 @@ export default async function AllocatePaymentPage({ params }: { params: { id: st
         );
     }
 
-    let pageContent;
-
-    if (payment.allocated) {
-        pageContent = <ViewAllocationDetails payment={payment} />;
-    } else {
-        const coursesWithPrices = await getCoursesWithCurrentPrices();
-        const paidCourseIdsSet = await getPaidCourseIdsForStudent(payment.studentId);
-        const paidCourseIds = Array.from(paidCourseIdsSet);
-        pageContent = <AllocationForm payment={payment} courses={coursesWithPrices} paidCourseIds={paidCourseIds} />;
-    }
+    const coursesWithPrices = await getCoursesWithCurrentPrices();
+    const paidCourseIdsSet = await getPaidCourseIdsForStudent(payment.studentId, payment.id);
+    const paidCourseIds = Array.from(paidCourseIdsSet);
 
     return (
         <div className="p-4 md:p-8">
@@ -55,7 +48,7 @@ export default async function AllocatePaymentPage({ params }: { params: { id: st
                         </Link>
                     </Button>
                 </div>
-                {pageContent}
+                <AllocationForm payment={payment} courses={coursesWithPrices} paidCourseIds={paidCourseIds} />
             </div>
         </div>
     );
