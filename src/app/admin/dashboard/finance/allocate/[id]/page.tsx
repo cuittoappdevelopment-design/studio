@@ -1,7 +1,7 @@
 'use server';
 
 import { getPaymentById } from '../../actions';
-import { getCourses } from '../../../courses/actions';
+import { getCoursesWithCurrentPrices } from '../../../prices/actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
@@ -10,7 +10,7 @@ import AllocationForm from '@/components/admin/allocation-form';
 
 export default async function AllocatePaymentPage({ params }: { params: { id: string }}) {
     const payment = await getPaymentById(params.id);
-    const courses = await getCourses();
+    const coursesWithPrices = await getCoursesWithCurrentPrices();
 
     if (!payment) {
         return (
@@ -65,7 +65,7 @@ export default async function AllocatePaymentPage({ params }: { params: { id: st
                         </Link>
                     </Button>
                 </div>
-                <AllocationForm payment={payment} courses={courses} />
+                <AllocationForm payment={payment} courses={coursesWithPrices} />
             </div>
         </div>
     );

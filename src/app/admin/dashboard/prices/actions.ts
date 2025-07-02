@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
 import { collection, addDoc, getDocs, query, where } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
+import { isPast, parseISO } from 'date-fns';
+import { getCourses, type Course } from '../courses/actions';
 
 const CoursePriceSchema = z.object({
   price: z.coerce.number().positive('Price must be a positive number.'),
@@ -15,6 +17,9 @@ export type CoursePrice = z.infer<typeof CoursePriceSchema> & {
     courseId: string;
     createdAt: string;
 };
+
+export type CourseWithPrice = Course & { price?: number };
+
 
 export type CoursePriceActionState = {
   message?: string | null;
@@ -77,6 +82,47 @@ export async function getPricesForCourse(courseId: string): Promise<CoursePrice[
         return pricesList;
     } catch (e) {
         console.error('Error fetching prices for course:', e);
+        return [];
+    }
+}
+
+
+export async function getCoursesWithCurrentPrices(): Promise<CourseWithPrice[]> {
+    try {
+        const courses = await getCourses();
+        const pricesSnapshot = await getDocs(collection(firestore, 'coursePrices'));
+
+        const pricesByCourseId = new Map<string, CoursePrice[]>();
+        pricesSnapshot.docs.forEach(doc => {
+            const price = { id: doc.id, ...doc.data() } as CoursePrice;
+            const coursePrices = pricesByCourseId.get(price.courseId) || [];
+            coursePrices.push(price);
+            pricesByCourseId.set(price.courseId, coursePrices);
+        });
+
+        const coursesWithPrices: CourseWithPrice[] = courses.map(course => {
+            const coursePrices = pricesByCourseId.get(course.id);
+            if (!coursePrices) {
+                return { ...course, price: undefined };
+            }
+
+            const now = new Date();
+            const validPrices = coursePrices.filter(p => isPast(parseISO(p.validFrom)));
+            
+            if (validPrices.length === 0) {
+                return { ...course, price: undefined };
+            }
+
+            validPrices.sort((a, b) => new Date(b.validFrom).getTime() - new Date(a.validFrom).getTime());
+            
+            const currentPrice = validPrices[0].price;
+
+            return { ...course, price: currentPrice };
+        });
+
+        return coursesWithPrices;
+    } catch (e) {
+        console.error('Error fetching courses with current prices:', e);
         return [];
     }
 }

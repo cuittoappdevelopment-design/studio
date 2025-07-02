@@ -1,24 +1,24 @@
 'use client';
 
-import { useActionState, useEffect } from 'react';
+import { useActionState, useEffect, useState } from 'react';
 import { useFormStatus } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Loader2, AlertCircle, CheckCircle, Wallet } from 'lucide-react';
+import { Loader2, AlertCircle, CheckCircle, Wallet, PlusCircle, Trash2 } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Separator } from '@/components/ui/separator';
 import { format, parseISO } from 'date-fns';
 import { allocatePayment, type AllocationState, type Payment } from '@/app/admin/dashboard/finance/actions';
-import type { Course } from '@/app/admin/dashboard/courses/actions';
+import { type CourseWithPrice } from '@/app/admin/dashboard/prices/actions';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
-function SubmitButton() {
+function SubmitButton({ disabled }: { disabled?: boolean }) {
   const { pending } = useFormStatus();
 
   return (
-    <Button type="submit" disabled={pending}>
+    <Button type="submit" disabled={pending || disabled}>
       {pending ? (
         <>
           <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -40,10 +40,13 @@ const initialState: AllocationState = {
   errors: {},
 };
 
-export default function AllocationForm({ payment, courses }: { payment: Payment, courses: Course[] }) {
+export default function AllocationForm({ payment, courses }: { payment: Payment, courses: CourseWithPrice[] }) {
     const router = useRouter();
     const allocatePaymentAction = allocatePayment.bind(null, payment.id);
     const [state, formAction] = useActionState(allocatePaymentAction, initialState);
+    
+    const [selectedCourses, setSelectedCourses] = useState<CourseWithPrice[]>([]);
+    const [courseToAdd, setCourseToAdd] = useState<string>('');
 
     useEffect(() => {
         if (state.message) {
@@ -51,6 +54,26 @@ export default function AllocationForm({ payment, courses }: { payment: Payment,
         }
     }, [state.message, router]);
     
+    const handleAddCourse = () => {
+        if (!courseToAdd) return;
+        const course = courses.find(c => c.id === courseToAdd);
+        if (course && !selectedCourses.some(sc => sc.id === course.id)) {
+            setSelectedCourses(prev => [...prev, course]);
+            setCourseToAdd('');
+        }
+    };
+
+    const handleRemoveCourse = (courseId: string) => {
+        setSelectedCourses(prev => prev.filter(c => c.id !== courseId));
+    };
+
+    const availableCourses = courses.filter(
+        c => c.price !== undefined && !selectedCourses.some(sc => sc.id === c.id)
+    );
+
+    const totalAllocated = selectedCourses.reduce((sum, course) => sum + (course.price || 0), 0);
+    const remainingBalance = payment.amount - totalAllocated;
+
     return (
         <Card>
             <form action={formAction}>
@@ -91,34 +114,80 @@ export default function AllocationForm({ payment, courses }: { payment: Payment,
 
                     <Separator />
                     
-                    <div className="space-y-2">
-                        <Label>Select Courses</Label>
-                        <Card className="p-4 max-h-60 overflow-y-auto">
-                            <div className="space-y-3">
-                                {courses.map(course => (
-                                    <div key={course.id} className="flex items-center space-x-3">
-                                        <Checkbox 
-                                            id={`course-${course.id}`} 
-                                            name="courseIds" 
-                                            value={course.id} 
-                                        />
-                                        <Label 
-                                            htmlFor={`course-${course.id}`} 
-                                            className="font-normal cursor-pointer"
-                                        >
-                                            {course.name}
-                                            {course.courseCode && <span className="text-muted-foreground ml-2">({course.courseCode})</span>}
-                                        </Label>
+                    <div className="space-y-4">
+                        <Label>Select Courses to Allocate</Label>
+                        <div className="flex items-start sm:items-center gap-2 flex-col sm:flex-row">
+                            <Select value={courseToAdd} onValueChange={setCourseToAdd}>
+                                <SelectTrigger>
+                                    <SelectValue placeholder="Select a course with a price..." />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {availableCourses.length > 0 ? availableCourses.map(course => (
+                                        <SelectItem key={course.id} value={course.id}>
+                                            {course.name} ({course.price?.toFixed(2)})
+                                        </SelectItem>
+                                    )) : <div className="p-4 text-sm text-muted-foreground">No more courses with prices to add.</div>}
+                                </SelectContent>
+                            </Select>
+                            <Button type="button" onClick={handleAddCourse} disabled={!courseToAdd} className="w-full sm:w-auto">
+                                <PlusCircle className="mr-2 h-4 w-4" /> Add Course
+                            </Button>
+                        </div>
+                    </div>
+
+                    {selectedCourses.map(course => (
+                        <input key={course.id} type="hidden" name="courseIds" value={course.id} />
+                    ))}
+
+                    <div className="mt-4 space-y-2">
+                        <h4 className="font-medium">Courses to Allocate</h4>
+                        {selectedCourses.length > 0 ? (
+                            <div className="border rounded-md p-2 space-y-2">
+                                {selectedCourses.map(course => (
+                                    <div key={course.id} className="flex items-center justify-between p-1">
+                                        <span>{course.name}</span>
+                                        <div className="flex items-center gap-2">
+                                            <span className="font-mono">{course.price?.toFixed(2)}</span>
+                                            <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleRemoveCourse(course.id)}>
+                                                <Trash2 className="h-4 w-4 text-destructive" />
+                                            </Button>
+                                        </div>
                                     </div>
                                 ))}
                             </div>
-                        </Card>
-                        {state?.errors?.courseIds && <p className="text-sm font-medium text-destructive">{state.errors.courseIds[0]}</p>}
+                        ) : (
+                            <p className="text-sm text-muted-foreground text-center py-4 border rounded-md">No courses added for allocation yet.</p>
+                        )}
+                    </div>
+                    
+                    <div className="mt-6 space-y-2 border-t pt-4">
+                        <div className="flex justify-between font-medium text-muted-foreground">
+                            <span>Payment Amount:</span>
+                            <span className="font-mono">{payment.amount.toFixed(2)}</span>
+                        </div>
+                        <div className="flex justify-between font-medium text-muted-foreground">
+                            <span>Total Allocated:</span>
+                            <span className="font-mono">{totalAllocated.toFixed(2)}</span>
+                        </div>
+                         <Separator />
+                        <div className={`flex justify-between font-bold text-lg ${remainingBalance < 0 ? 'text-destructive' : ''}`}>
+                            <span>Remaining Balance:</span>
+                            <span className="font-mono">{remainingBalance.toFixed(2)}</span>
+                        </div>
+                         {remainingBalance < 0 && (
+                            <Alert variant="destructive" className="mt-2">
+                                <AlertCircle className="h-4 w-4" />
+                                <AlertTitle>Over-allocated</AlertTitle>
+                                <AlertDescription>
+                                    The total price of selected courses exceeds the payment amount.
+                                </AlertDescription>
+                            </Alert>
+                         )}
                     </div>
 
                 </CardContent>
                 <CardFooter>
-                    <SubmitButton />
+                    <SubmitButton disabled={selectedCourses.length === 0} />
                 </CardFooter>
             </form>
         </Card>

@@ -5,8 +5,32 @@ import { firestore } from '@/lib/firebase';
 import { collection, addDoc, getDocs, doc, getDoc, query, orderBy, updateDoc } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
 import type { UserData } from '../actions';
+import { getCoursesWithCurrentPrices } from '../prices/actions';
 
-// --- Payment Schema and Type ---
+// --- Types ---
+export type AllocatedCourse = {
+    courseId: string;
+    courseName: string;
+    allocatedAmount: number;
+};
+
+export type Payment = {
+  id: string;
+  studentId: string;
+  studentName: string;
+  studentNumber?: string;
+  courses?: AllocatedCourse[];
+  amount: number;
+  paymentDate: string;
+  paymentMethod: 'Cash' | 'Card' | 'Bank Transfer' | 'Other';
+  notes?: string;
+  bankReference?: string;
+  companyReference?: string;
+  createdAt: string;
+  allocated: boolean;
+};
+
+// --- Schemas ---
 const RecordPaymentSchema = z.object({
   studentId: z.string().min(1, 'Please select a student.'),
   amount: z.coerce.number().positive('Amount must be a positive number.'),
@@ -19,27 +43,24 @@ const RecordPaymentSchema = z.object({
   companyReference: z.string().min(1, 'Company reference is required.'),
 });
 
-export type Payment = {
-  id: string;
-  studentId: string;
-  studentName: string;
-  studentNumber?: string;
-  courses?: Array<{ courseId: string, courseName: string }>;
-  amount: number;
-  paymentDate: string;
-  paymentMethod: 'Cash' | 'Card' | 'Bank Transfer' | 'Other';
-  notes?: string;
-  bankReference?: string;
-  companyReference?: string;
-  createdAt: string;
-  allocated: boolean;
-};
+const AllocationSchema = z.object({
+  courseIds: z.array(z.string()).min(1, { message: 'Please select at least one course to allocate.' }),
+});
 
+
+// --- State Types ---
 export type PaymentActionState = {
   message?: string | null;
   error?: string | null;
   errors?: any;
 };
+
+export type AllocationState = {
+  message?: string | null;
+  error?: string | null;
+  errors?: any;
+}
+
 
 // --- Server Actions ---
 
@@ -126,16 +147,6 @@ export async function getPaymentById(id: string): Promise<Payment | null> {
     }
 }
 
-const AllocationSchema = z.object({
-  courseIds: z.array(z.string()).min(1, { message: 'Please select at least one course to allocate.' }),
-});
-
-export type AllocationState = {
-  message?: string | null;
-  error?: string | null;
-  errors?: any;
-}
-
 export async function allocatePayment(paymentId: string, prevState: AllocationState, formData: FormData): Promise<AllocationState> {
     const courseIds = formData.getAll('courseIds').map(String);
     const validatedFields = AllocationSchema.safeParse({ courseIds });
@@ -153,21 +164,29 @@ export async function allocatePayment(paymentId: string, prevState: AllocationSt
         if (!paymentSnap.exists()) {
             return { error: 'Payment not found.' };
         }
+        const paymentData = paymentSnap.data() as Payment;
+
+        const coursesWithPrices = await getCoursesWithCurrentPrices();
+        const coursesToAllocate = coursesWithPrices.filter(c => courseIds.includes(c.id) && c.price !== undefined);
         
-        const courseDetails = await Promise.all(
-            courseIds.map(async (courseId) => {
-                const courseRef = doc(firestore, 'courses', courseId);
-                const courseSnap = await getDoc(courseRef);
-                return courseSnap.exists() ? { courseId, courseName: courseSnap.data().name } : null;
-            })
-        );
-        const validCourseDetails = courseDetails.filter(c => c !== null) as Array<{ courseId: string; courseName: string }>;
-        if (validCourseDetails.length !== courseIds.length) {
-            return { error: 'One or more selected courses were not found.' };
+        if (coursesToAllocate.length !== courseIds.length) {
+            return { error: 'One or more selected courses were not found or have no current price.' };
         }
 
+        const totalAllocatedAmount = coursesToAllocate.reduce((sum, course) => sum + (course.price || 0), 0);
+        
+        if (totalAllocatedAmount > paymentData.amount) {
+            return { error: `Total price of selected courses (${totalAllocatedAmount.toFixed(2)}) exceeds payment amount (${paymentData.amount.toFixed(2)}).` };
+        }
+
+        const allocationData: AllocatedCourse[] = coursesToAllocate.map(course => ({
+            courseId: course.id,
+            courseName: course.name,
+            allocatedAmount: course.price!,
+        }));
+
         await updateDoc(paymentRef, {
-            courses: validCourseDetails,
+            courses: allocationData,
             allocated: true,
         });
 

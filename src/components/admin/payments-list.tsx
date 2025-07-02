@@ -52,7 +52,7 @@ export default async function PaymentsList({ payments }: { payments: Payment[] }
                     <TableHeader>
                         <TableRow>
                             <TableHead>Student</TableHead>
-                            <TableHead>Courses</TableHead>
+                            <TableHead>Allocated Courses</TableHead>
                             <TableHead>Date</TableHead>
                             <TableHead className="text-right">Amount</TableHead>
                             <TableHead>Status</TableHead>
@@ -69,13 +69,16 @@ export default async function PaymentsList({ payments }: { payments: Payment[] }
                                 </TableCell>
                                 <TableCell>
                                     {payment.courses && payment.courses.length > 0 ? (
-                                        <div className="flex flex-wrap gap-1">
+                                        <div className="flex flex-col gap-1.5">
                                             {payment.courses.map(course => (
-                                                <Badge key={course.courseId} variant="outline">{course.courseName}</Badge>
+                                                <div key={course.courseId} className="flex items-center justify-between text-xs p-1 bg-muted rounded-sm gap-2">
+                                                    <span className="truncate" title={course.courseName}>{course.courseName}</span>
+                                                    <span className="font-mono font-semibold">{course.allocatedAmount.toFixed(2)}</span>
+                                                </div>
                                             ))}
                                         </div>
                                     ) : (
-                                        'N/A'
+                                        <span className="text-xs text-muted-foreground">N/A</span>
                                     )}
                                 </TableCell>
                                 <TableCell>
