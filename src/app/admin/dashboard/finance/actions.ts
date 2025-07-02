@@ -91,27 +91,22 @@ export async function addPayment(prevState: PaymentActionState, formData: FormDa
     }
     const studentData = studentSnap.data() as UserData;
     
-    const today = new Date();
-    const datePrefix = `PAY-${format(today, 'yyyyMMdd')}-`;
-
     const paymentsRef = collection(firestore, 'payments');
-    const q = query(
-        paymentsRef, 
-        where('paymentCode', '>=', datePrefix), 
-        where('paymentCode', '<', `PAY-${format(today, 'yyyyMMdd')}\uf8ff`),
-        orderBy('paymentCode', 'desc'),
-        limit(1)
-    );
-    
+    const q = query(paymentsRef, orderBy('paymentCode', 'desc'), limit(1));
     const lastPaymentSnapshot = await getDocs(q);
+
     let newSequence = 1;
     if (!lastPaymentSnapshot.empty) {
         const lastPaymentCode = lastPaymentSnapshot.docs[0].data().paymentCode as string;
-        const lastSequence = parseInt(lastPaymentCode.split('-')[2], 10);
-        newSequence = lastSequence + 1;
+        if (lastPaymentCode && lastPaymentCode.startsWith('PAY-')) {
+            const lastSequence = parseInt(lastPaymentCode.split('-')[1], 10);
+            if (!isNaN(lastSequence)) {
+                newSequence = lastSequence + 1;
+            }
+        }
     }
     
-    const paymentCode = `${datePrefix}${newSequence.toString().padStart(4, '0')}`;
+    const paymentCode = `PAY-${newSequence.toString().padStart(5, '0')}`;
     
     const paymentData = {
       studentId,
