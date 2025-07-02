@@ -249,10 +249,6 @@ export async function updatePayment(paymentId: string, prevState: PaymentActionS
     if (!paymentSnap.exists()) {
         return { error: 'Payment not found.' };
     }
-    
-    if (paymentSnap.data().allocated) {
-        return { error: 'Cannot edit a payment that has already been allocated.' };
-    }
 
     await updateDoc(paymentRef, validatedFields.data);
     

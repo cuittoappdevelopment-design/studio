@@ -118,17 +118,11 @@ export default async function PaymentHistoryList({
                                             </Link>
                                         </Button>
                                         
-                                        {payment.allocated ? (
-                                            <Button variant="outline" size="sm" disabled>
+                                        <Button asChild variant="outline" size="sm">
+                                            <Link href={`/admin/dashboard/finance/${payment.id}/edit`}>
                                                 <Pencil className="mr-1 h-4 w-4" /> Edit
-                                            </Button>
-                                        ) : (
-                                            <Button asChild variant="outline" size="sm">
-                                                <Link href={`/admin/dashboard/finance/${payment.id}/edit`}>
-                                                    <Pencil className="mr-1 h-4 w-4" /> Edit
-                                                </Link>
-                                            </Button>
-                                        )}
+                                            </Link>
+                                        </Button>
                                         
                                         <DeletePaymentButton paymentId={payment.id} disabled={payment.allocated} />
                                     </div>
