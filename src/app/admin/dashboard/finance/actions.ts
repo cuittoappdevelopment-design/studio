@@ -7,7 +7,7 @@ import { collection, addDoc, getDocs, doc, getDoc, query, orderBy, updateDoc, wh
 import { revalidatePath } from 'next/cache';
 import type { UserData } from '../actions';
 import { getCoursesWithCurrentPrices } from '../prices/actions';
-import { format } from 'date-fns';
+import { format, parseISO } from 'date-fns';
 
 // --- Types ---
 export type AllocatedCourse = {
@@ -18,7 +18,7 @@ export type AllocatedCourse = {
 
 export type Payment = {
   id: string;
-  paymentCode: string;
+  paymentCode?: string;
   studentId: string;
   studentName: string;
   studentNumber?: string;

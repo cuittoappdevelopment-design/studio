@@ -88,7 +88,7 @@ export default async function AllocationHistoryList({
                                     {allocation.payment.allocatedAt ? format(parseISO(allocation.payment.allocatedAt), 'dd MMM yyyy') : 'N/A'}
                                 </TableCell>
                                 <TableCell className="font-mono">
-                                    {allocation.payment.paymentCode}
+                                    {allocation.payment.paymentCode || 'N/A'}
                                 </TableCell>
                                 <TableCell className="text-right">
                                     {(() => {
