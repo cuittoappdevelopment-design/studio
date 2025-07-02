@@ -17,9 +17,9 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { clearStudentAndEmployeeData, type DataClearState } from '@/app/admin/dashboard/actions';
+import { clearStudentAndEmployeeData, clearFinanceData, type DataClearState } from '@/app/admin/dashboard/actions';
 
-function SubmitButton() {
+function ClearStudentDataSubmitButton() {
   const { pending } = useFormStatus();
 
   return (
@@ -38,7 +38,35 @@ function SubmitButton() {
         ) : (
             <>
             <Trash2 className="mr-2 h-4 w-4" />
-            Yes, clear data
+            Yes, clear user data
+            </>
+        )}
+        </Button>
+    </AlertDialogAction>
+  );
+}
+
+
+function ClearFinanceDataSubmitButton() {
+  const { pending } = useFormStatus();
+
+  return (
+    <AlertDialogAction asChild>
+        <Button
+            type="submit"
+            variant="destructive"
+            disabled={pending}
+            className="w-full sm:w-auto"
+        >
+        {pending ? (
+            <>
+            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            Clearing Data...
+            </>
+        ) : (
+            <>
+            <Trash2 className="mr-2 h-4 w-4" />
+            Yes, clear financial data
             </>
         )}
         </Button>
@@ -56,8 +84,11 @@ type SettingsPageProps = {
 };
 
 export default function SettingsPage({ isAdmin }: SettingsPageProps) {
-  const [state, formAction] = useActionState(clearStudentAndEmployeeData, initialState);
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [studentDataState, studentDataFormAction] = useActionState(clearStudentAndEmployeeData, initialState);
+  const [isStudentDialogOpen, setIsStudentDialogOpen] = useState(false);
+  
+  const [financeDataState, financeDataFormAction] = useActionState(clearFinanceData, initialState);
+  const [isFinanceDialogOpen, setIsFinanceDialogOpen] = useState(false);
   
   const isDevelopment = process.env.NODE_ENV === 'development';
 
@@ -102,18 +133,32 @@ export default function SettingsPage({ isAdmin }: SettingsPageProps) {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        {state?.error && (
+        {studentDataState?.error && (
             <Alert variant="destructive">
               <AlertCircle className="h-4 w-4" />
               <AlertTitle>Error</AlertTitle>
-              <AlertDescription>{state.error}</AlertDescription>
+              <AlertDescription>{studentDataState.error}</AlertDescription>
             </Alert>
           )}
-        {state?.message && (
+        {studentDataState?.message && (
             <Alert variant="default" className="bg-green-50 border-green-200 text-green-800 dark:bg-green-950 dark:border-green-800 dark:text-green-200 [&>svg]:text-green-600">
               <CheckCircle className="h-4 w-4" />
               <AlertTitle>Success</AlertTitle>
-              <AlertDescription>{state.message}</AlertDescription>
+              <AlertDescription>{studentDataState.message}</AlertDescription>
+            </Alert>
+        )}
+        {financeDataState?.error && (
+            <Alert variant="destructive">
+              <AlertCircle className="h-4 w-4" />
+              <AlertTitle>Error</AlertTitle>
+              <AlertDescription>{financeDataState.error}</AlertDescription>
+            </Alert>
+          )}
+        {financeDataState?.message && (
+            <Alert variant="default" className="bg-green-50 border-green-200 text-green-800 dark:bg-green-950 dark:border-green-800 dark:text-green-200 [&>svg]:text-green-600">
+              <CheckCircle className="h-4 w-4" />
+              <AlertTitle>Success</AlertTitle>
+              <AlertDescription>{financeDataState.message}</AlertDescription>
             </Alert>
         )}
 
@@ -125,17 +170,16 @@ export default function SettingsPage({ isAdmin }: SettingsPageProps) {
                 </p>
             </div>
             
-            <AlertDialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+            <AlertDialog open={isStudentDialogOpen} onOpenChange={setIsStudentDialogOpen}>
               <AlertDialogTrigger asChild>
                 <Button variant="destructive" className="mt-2 sm:mt-0 sm:ml-4 flex-shrink-0">
                     <Trash2 className="mr-2 h-4 w-4" />
-                    Clear Data
+                    Clear User Data
                 </Button>
               </AlertDialogTrigger>
               <AlertDialogContent>
                 <form action={(formData) => {
-                    formAction(formData);
-                    setIsDialogOpen(false);
+                    studentDataFormAction(formData);
                 }}>
                     <AlertDialogHeader>
                     <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
@@ -145,7 +189,41 @@ export default function SettingsPage({ isAdmin }: SettingsPageProps) {
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                     <AlertDialogCancel>Cancel</AlertDialogCancel>
-                    <SubmitButton />
+                    <ClearStudentDataSubmitButton />
+                    </AlertDialogFooter>
+                </form>
+              </AlertDialogContent>
+            </AlertDialog>
+        </div>
+
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between rounded-lg border border-border p-4">
+            <div>
+                <h3 className="font-semibold">Clear Financial Data</h3>
+                <p className="text-sm text-muted-foreground">
+                    This will permanently delete all payment history and allocation records from the database.
+                </p>
+            </div>
+            
+            <AlertDialog open={isFinanceDialogOpen} onOpenChange={setIsFinanceDialogOpen}>
+              <AlertDialogTrigger asChild>
+                <Button variant="destructive" className="mt-2 sm:mt-0 sm:ml-4 flex-shrink-0">
+                    <Trash2 className="mr-2 h-4 w-4" />
+                    Clear Financial Data
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <form action={(formData) => {
+                    financeDataFormAction(formData);
+                }}>
+                    <AlertDialogHeader>
+                    <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        This action is irreversible. This will permanently delete all payment and allocation data from the database.
+                    </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <ClearFinanceDataSubmitButton />
                     </AlertDialogFooter>
                 </form>
               </AlertDialogContent>

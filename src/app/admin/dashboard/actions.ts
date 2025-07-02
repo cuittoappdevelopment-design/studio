@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
 import { collection, query, where, getDocs, addDoc, updateDoc, orderBy, limit, writeBatch, deleteField } from 'firebase/firestore';
+import { revalidatePath } from 'next/cache';
 
 const userSchema = z.object({
     name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
@@ -299,6 +300,10 @@ export async function clearStudentAndEmployeeData(prevState: DataClearState, for
         }
 
         await batch.commit();
+
+        revalidatePath('/admin/dashboard/users');
+        revalidatePath('/admin/dashboard/students');
+        revalidatePath('/admin/dashboard/employees');
         
         return { message: 'Student and employee data cleared. Admin users were preserved.' };
     } catch (e) {
@@ -307,5 +312,34 @@ export async function clearStudentAndEmployeeData(prevState: DataClearState, for
             return { error: 'Database permission denied. Please check your Firestore security rules.' };
         }
         return { error: 'An unexpected error occurred while clearing data.' };
+    }
+}
+
+export async function clearFinanceData(prevState: DataClearState, formData: FormData): Promise<DataClearState> {
+    try {
+        const paymentsRef = collection(firestore, 'payments');
+        const querySnapshot = await getDocs(paymentsRef);
+
+        if (querySnapshot.empty) {
+            return { message: 'There is no financial data to clear.' };
+        }
+
+        const batch = writeBatch(firestore);
+
+        querySnapshot.forEach(doc => {
+            batch.delete(doc.ref);
+        });
+
+        await batch.commit();
+
+        revalidatePath('/admin/dashboard/finance');
+        
+        return { message: 'All payment and allocation history has been cleared successfully.' };
+    } catch (e) {
+        console.error('Error clearing finance data: ', e);
+        if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
+            return { error: 'Database permission denied. Please check your Firestore security rules.' };
+        }
+        return { error: 'An unexpected error occurred while clearing financial data.' };
     }
 }
