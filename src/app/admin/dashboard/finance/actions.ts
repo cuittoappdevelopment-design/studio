@@ -3,7 +3,7 @@
 
 import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
-import { collection, addDoc, getDocs, doc, getDoc, query, orderBy, updateDoc, where, runTransaction } from 'firebase/firestore';
+import { collection, addDoc, getDocs, doc, getDoc, query, orderBy, updateDoc, where, runTransaction, deleteDoc } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
 import type { UserData } from '../actions';
 import { getCoursesWithCurrentPrices } from '../prices/actions';
@@ -46,6 +46,16 @@ const RecordPaymentSchema = z.object({
   bankReference: z.string().min(1, 'Bank reference is required.'),
   companyReference: z.string().min(1, 'Company reference is required.'),
 });
+
+const UpdatePaymentSchema = z.object({
+  amount: z.coerce.number().positive('Amount must be a positive number.'),
+  paymentDate: z.string().min(1, 'Payment date is required.'),
+  paymentMethod: z.enum(['Cash', 'Card', 'Bank Transfer', 'Other']),
+  notes: z.string().optional(),
+  bankReference: z.string().min(1, 'Bank reference is required.'),
+  companyReference: z.string().min(1, 'Company reference is required.'),
+});
+
 
 const AllocationSchema = z.object({
   courseIds: z.array(z.string()).min(1, { message: 'Please select at least one course to allocate.' }),
@@ -211,6 +221,68 @@ export async function allocatePayment(paymentId: string, prevState: AllocationSt
         if (e instanceof Error && e.message.includes('permission-denied')) {
           return { error: 'Database permission denied.' };
       }
+        return { error: 'An unexpected error occurred.' };
+    }
+}
+
+export async function updatePayment(paymentId: string, prevState: PaymentActionState, formData: FormData): Promise<PaymentActionState> {
+  const validatedFields = UpdatePaymentSchema.safeParse(
+    Object.fromEntries(formData.entries())
+  );
+  
+  if (!validatedFields.success) {
+    return {
+      error: 'Invalid payment data provided.',
+      errors: validatedFields.error.flatten().fieldErrors,
+    };
+  }
+
+  try {
+    const paymentRef = doc(firestore, 'payments', paymentId);
+    const paymentSnap = await getDoc(paymentRef);
+    if (!paymentSnap.exists()) {
+        return { error: 'Payment not found.' };
+    }
+    
+    if (paymentSnap.data().allocated) {
+        return { error: 'Cannot edit a payment that has already been allocated.' };
+    }
+
+    await updateDoc(paymentRef, validatedFields.data);
+    
+    revalidatePath('/admin/dashboard/finance');
+    revalidatePath(`/admin/dashboard/finance/${paymentId}/edit`);
+    return { message: 'Payment updated successfully.' };
+  } catch (e) {
+      console.error('Error updating payment:', e);
+      if (e instanceof Error && e.message.includes('permission-denied')) {
+          return { error: 'Database permission denied.' };
+      }
+      return { error: 'An unexpected error occurred.' };
+  }
+}
+
+export async function deletePayment(paymentId: string): Promise<PaymentActionState> {
+    try {
+        const paymentRef = doc(firestore, 'payments', paymentId);
+        const paymentSnap = await getDoc(paymentRef);
+
+        if (!paymentSnap.exists()) {
+            return { error: 'Payment not found.' };
+        }
+        
+        if (paymentSnap.data().allocated) {
+            return { error: 'Cannot delete a payment that has already been allocated.' };
+        }
+
+        await deleteDoc(paymentRef);
+        revalidatePath('/admin/dashboard/finance');
+        return { message: 'Payment deleted successfully.' };
+    } catch (e) {
+        console.error('Error deleting payment:', e);
+        if (e instanceof Error && e.message.includes('permission-denied')) {
+          return { error: 'Database permission denied.' };
+        }
         return { error: 'An unexpected error occurred.' };
     }
 }
