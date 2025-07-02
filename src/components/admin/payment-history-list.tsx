@@ -79,7 +79,7 @@ export default async function PaymentHistoryList({
                                     <div className="font-medium">{payment.studentNumber}</div>
                                 </TableCell>
                                 <TableCell className="font-mono">
-                                    {payment.paymentCode || 'N/A'}
+                                    {payment.paymentNumber ?? 'N/A'}
                                 </TableCell>
                                 <TableCell>
                                     <div className="text-xs text-muted-foreground">Bank: {payment.bankReference}</div>

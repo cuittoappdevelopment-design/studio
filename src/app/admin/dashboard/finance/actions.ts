@@ -18,7 +18,7 @@ export type AllocatedCourse = {
 
 export type Payment = {
   id: string;
-  paymentCode?: string;
+  paymentNumber?: number;
   studentId: string;
   studentName: string;
   studentNumber?: string;
@@ -91,19 +91,18 @@ export async function addPayment(prevState: PaymentActionState, formData: FormDa
     }
     const studentData = studentSnap.data() as UserData;
     
-    const paymentCode = await runTransaction(firestore, async (transaction) => {
+    const paymentNumber = await runTransaction(firestore, async (transaction) => {
         const counterRef = doc(firestore, 'counters', 'payments');
         const counterSnap = await transaction.get(counterRef);
         
         let newSequence = 1;
         if (counterSnap.exists()) {
-            // Explicitly cast to number to handle bad data, default to 0 if invalid.
             newSequence = (Number(counterSnap.data().currentNumber) || 0) + 1;
         }
         
         transaction.set(counterRef, { currentNumber: newSequence }, { merge: true });
         
-        return `PAY-${newSequence.toString().padStart(5, '0')}`;
+        return newSequence;
     });
     
     const paymentData = {
@@ -119,7 +118,7 @@ export async function addPayment(prevState: PaymentActionState, formData: FormDa
       createdAt: new Date().toISOString(),
       allocated: false,
       courses: [],
-      paymentCode,
+      paymentNumber,
     };
 
     await addDoc(collection(firestore, 'payments'), paymentData);
