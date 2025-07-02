@@ -29,6 +29,7 @@ export type Payment = {
   companyReference?: string;
   createdAt: string;
   allocated: boolean;
+  allocatedAt?: string;
 };
 
 // --- Schemas ---
@@ -182,6 +183,7 @@ export async function allocatePayment(paymentId: string, prevState: AllocationSt
         await updateDoc(paymentRef, {
             courses: allocationData,
             allocated: true,
+            allocatedAt: new Date().toISOString(),
         });
 
         revalidatePath('/admin/dashboard/finance');

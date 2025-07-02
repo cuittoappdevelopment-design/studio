@@ -3,7 +3,7 @@
 import type { CoursePrice } from '@/app/admin/dashboard/prices/actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { format, parseISO, isPast } from 'date-fns';
+import { format, parseISO } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { Clock, CheckCircle } from 'lucide-react';
 
@@ -45,7 +45,9 @@ export default function CoursePriceHistoryList({ prices }: { prices: CoursePrice
                     <TableBody>
                          {prices.map((price) => {
                             const validFromDate = parseISO(price.validFrom);
-                            const isActive = isPast(validFromDate) && !hasFoundActive;
+                            const now = new Date();
+                            const isActive = validFromDate <= now && !hasFoundActive;
+                            
                             if (isActive) {
                                 hasFoundActive = true;
                             }
@@ -67,7 +69,7 @@ export default function CoursePriceHistoryList({ prices }: { prices: CoursePrice
                                         ) : (
                                             <Badge variant="outline">
                                                 <Clock className="mr-2 h-4 w-4" />
-                                                {isPast(validFromDate) ? 'Archived' : 'Upcoming'}
+                                                {validFromDate <= now ? 'Archived' : 'Upcoming'}
                                             </Badge>
                                         )}
                                     </TableCell>

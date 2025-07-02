@@ -89,7 +89,14 @@ export default async function PaymentsList({ payments }: { payments: Payment[] }
                                 </TableCell>
                                 <TableCell>
                                      {payment.allocated ? (
-                                        <Badge variant="default" className="bg-green-100 text-green-800">Allocated</Badge>
+                                        <Badge variant="default" className="bg-green-100 text-green-800">
+                                            Allocated
+                                            {payment.allocatedAt && (
+                                                <span className="ml-1.5 font-normal opacity-80">
+                                                    on {format(parseISO(payment.allocatedAt), 'dd MMM yy')}
+                                                </span>
+                                            )}
+                                        </Badge>
                                     ) : (
                                         <Badge variant="secondary">Pending</Badge>
                                     )}

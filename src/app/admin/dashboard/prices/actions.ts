@@ -1,10 +1,11 @@
+
 'use server';
 
 import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
 import { collection, addDoc, getDocs, query, where } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
-import { isPast, parseISO } from 'date-fns';
+import { parseISO } from 'date-fns';
 import { getCourses, type Course } from '../courses/actions';
 
 const CoursePriceSchema = z.object({
@@ -107,7 +108,7 @@ export async function getCoursesWithCurrentPrices(): Promise<CourseWithPrice[]> 
             }
 
             const now = new Date();
-            const validPrices = coursePrices.filter(p => isPast(parseISO(p.validFrom)));
+            const validPrices = coursePrices.filter(p => parseISO(p.validFrom) <= now);
             
             if (validPrices.length === 0) {
                 return { ...course, price: undefined };
