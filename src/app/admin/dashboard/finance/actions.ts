@@ -178,7 +178,9 @@ export async function getPaymentById(id: string): Promise<Payment | null> {
 }
 
 export async function allocatePayment(paymentId: string, prevState: AllocationState, formData: FormData): Promise<AllocationState> {
-    const validatedFields = AllocationSchema.safeParse(Object.fromEntries(formData.entries()));
+    const validatedFields = AllocationSchema.safeParse({
+        courseIds: formData.getAll('courseIds')
+    });
 
     if (!validatedFields.success) {
         return {
@@ -196,24 +198,39 @@ export async function allocatePayment(paymentId: string, prevState: AllocationSt
             return { error: 'Payment not found.' };
         }
         
+        const paymentAmount = paymentSnap.data().amount;
+        
         const coursesWithPrices = await getCoursesWithCurrentPrices();
-        const coursesToAllocate = coursesWithPrices.filter(c => courseIds.includes(c.id) && c.price !== undefined);
+
+        const coursesToAllocate = courseIds
+            .map(id => coursesWithPrices.find(c => c.id === id && c.price !== undefined))
+            .filter((c): c is (typeof coursesWithPrices[0] & { price: number }) => !!c);
         
         if (coursesToAllocate.length !== courseIds.length) {
             return { error: 'One or more selected courses were not found or have no current price.' };
         }
 
-        const allocationData: AllocatedCourse[] = coursesToAllocate.map(course => {
+        let remainingPayment = paymentAmount;
+        const allocationData: AllocatedCourse[] = [];
+
+        for (const course of coursesToAllocate) {
+            if (remainingPayment <= 0) break;
+
+            const coursePrice = course.price!;
+            const amountToAllocate = Math.min(coursePrice, remainingPayment);
+
             const courseCodePart = course.courseCode || course.id.substring(0, 3);
             const allocationId = `ALC${String(paymentSnap.data().paymentNumber || '0').padStart(5, '0')}-${courseCodePart}`.toUpperCase();
 
-            return {
+            allocationData.push({
                 allocationId,
                 courseId: course.id,
                 courseName: course.name,
-                allocatedAmount: course.price!,
-            };
-        });
+                allocatedAmount: amountToAllocate,
+            });
+
+            remainingPayment -= amountToAllocate;
+        }
 
         await updateDoc(paymentRef, {
             courses: allocationData,

@@ -15,6 +15,7 @@ import { allocatePayment, type AllocationState, type Payment } from '@/app/admin
 import { type CourseWithPrice } from '@/app/admin/dashboard/prices/actions';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
+import { cn } from '@/lib/utils';
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -56,6 +57,29 @@ export default function AllocationForm({ payment, courses, paidCourseIds = [] }:
         return courses.filter(c => paidCourseIdsSet.has(c.id));
     }, [courses, paidCourseIdsSet]);
 
+    const { breakdown: allocationBreakdown, totalAllocated, paymentBalance } = useMemo(() => {
+        let remainingPayment = payment.amount;
+        const breakdown = selectedCourses.map(course => {
+            const coursePrice = course.price || 0;
+            const allocatedNow = Math.min(coursePrice, remainingPayment);
+            const courseBalance = coursePrice - allocatedNow;
+            remainingPayment -= allocatedNow;
+
+            return {
+                ...course,
+                allocatedNow,
+                courseBalance,
+            };
+        });
+
+        const totalAllocated = breakdown.reduce((sum, item) => sum + item.allocatedNow, 0);
+        const paymentBalance = payment.amount - totalAllocated;
+
+        return { breakdown, totalAllocated, paymentBalance };
+    }, [selectedCourses, payment.amount]);
+
+    const totalCoursePrice = selectedCourses.reduce((sum, course) => sum + (course.price || 0), 0);
+    const isOverAllocationAttempt = totalCoursePrice > payment.amount;
 
     useEffect(() => {
         if (state.message) {
@@ -81,9 +105,6 @@ export default function AllocationForm({ payment, courses, paidCourseIds = [] }:
              !selectedCourses.some(sc => sc.id === c.id) &&
              !paidCourseIdsSet.has(c.id)
     );
-
-    const totalAllocated = selectedCourses.reduce((sum, course) => sum + (course.price || 0), 0);
-    const remainingBalance = payment.amount - totalAllocated;
 
     return (
         <Card>
@@ -158,18 +179,22 @@ export default function AllocationForm({ payment, courses, paidCourseIds = [] }:
                     </div>
 
                     {selectedCourses.map(course => (
-                        <input key={course.id} type="hidden" name="courseIds" value={course.id} />
+                        <input key={course.id} type="hidden" name="courseIds[]" value={course.id} />
                     ))}
 
                     <div className="mt-4 space-y-2">
                         <h4 className="font-medium">Courses to Allocate</h4>
-                        {selectedCourses.length > 0 ? (
+                        {allocationBreakdown.length > 0 ? (
                             <div className="border rounded-md p-2 space-y-2">
-                                {selectedCourses.map(course => (
+                                {allocationBreakdown.map(course => (
                                     <div key={course.id} className="flex items-center justify-between p-1">
-                                        <span>{course.name}</span>
+                                        <div>
+                                            <p className="font-medium">{course.name}</p>
+                                            <p className="text-xs text-muted-foreground">
+                                                Price: {(course.price || 0).toFixed(2)} / Allocated: {course.allocatedNow.toFixed(2)} / <span className={cn(course.courseBalance === 0 && 'text-green-600 font-semibold')}>Balance: {course.courseBalance.toFixed(2)}</span>
+                                            </p>
+                                        </div>
                                         <div className="flex items-center gap-2">
-                                            <span className="font-mono">{course.price?.toFixed(2)}</span>
                                             <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleRemoveCourse(course.id)}>
                                                 <Trash2 className="h-4 w-4 text-destructive" />
                                             </Button>
@@ -181,6 +206,16 @@ export default function AllocationForm({ payment, courses, paidCourseIds = [] }:
                             <p className="text-sm text-muted-foreground text-center py-4 border rounded-md">No courses added for allocation yet.</p>
                         )}
                     </div>
+
+                    {isOverAllocationAttempt && (
+                        <Alert variant="default" className="mt-2 bg-yellow-50 border-yellow-200 text-yellow-800 dark:bg-yellow-950 dark:border-yellow-800 dark:text-yellow-200 [&>svg]:text-yellow-600">
+                           <AlertCircle className="h-4 w-4" />
+                           <AlertTitle>Partial Allocation Warning</AlertTitle>
+                           <AlertDescription>
+                               The total course price exceeds the payment amount. Payment will be allocated sequentially. The last course may be partially paid.
+                           </AlertDescription>
+                       </Alert>
+                    )}
                     
                     <div className="mt-6 space-y-2 border-t pt-4">
                         <div className="flex justify-between font-medium text-muted-foreground">
@@ -192,19 +227,10 @@ export default function AllocationForm({ payment, courses, paidCourseIds = [] }:
                             <span className="font-mono">{totalAllocated.toFixed(2)}</span>
                         </div>
                          <Separator />
-                        <div className={`flex justify-between font-bold text-lg ${remainingBalance < 0 ? 'text-destructive' : ''}`}>
-                            <span>Remaining Balance:</span>
-                            <span className="font-mono">{remainingBalance.toFixed(2)}</span>
+                        <div className="flex justify-between font-bold text-lg">
+                            <span>Payment Balance:</span>
+                            <span className="font-mono">{paymentBalance.toFixed(2)}</span>
                         </div>
-                         {remainingBalance < 0 && (
-                            <Alert variant="destructive" className="mt-2">
-                                <AlertCircle className="h-4 w-4" />
-                                <AlertTitle>Over-allocated</AlertTitle>
-                                <AlertDescription>
-                                    The total price of selected courses exceeds the payment amount.
-                                </AlertDescription>
-                            </Alert>
-                         )}
                     </div>
 
                 </CardContent>
