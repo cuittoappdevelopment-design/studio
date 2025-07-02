@@ -1,3 +1,4 @@
+
 'use server';
 
 import type { Payment } from '@/app/admin/dashboard/finance/actions';
@@ -7,7 +8,7 @@ import { format, parseISO } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
 import { Button } from '../ui/button';
-import { ArrowRight, Pencil } from 'lucide-react';
+import { ArrowRight, Pencil, Eye } from 'lucide-react';
 import DeletePaymentButton from './delete-payment-button';
 
 function getMethodBadgeVariant(method: string) {
@@ -113,16 +114,21 @@ export default async function PaymentHistoryList({
                                                     Allocate <ArrowRight className="ml-1 h-4 w-4" />
                                                 </Link>
                                             </Button>
-                                            <Button asChild variant="outline" size="icon">
+                                            <Button asChild variant="outline" size="sm">
                                                 <Link href={`/admin/dashboard/finance/${payment.id}/edit`}>
-                                                    <Pencil className="h-4 w-4" />
-                                                    <span className="sr-only">Edit Payment</span>
+                                                    <Pencil className="mr-1 h-4 w-4" />
+                                                    Edit
                                                 </Link>
                                             </Button>
                                             <DeletePaymentButton paymentId={payment.id} />
                                         </>
                                         ) : (
-                                            <span>-</span>
+                                            <Button asChild variant="outline" size="sm">
+                                                <Link href={`/admin/dashboard/finance/allocate/${payment.id}`}>
+                                                    <Eye className="mr-1 h-4 w-4" />
+                                                    View
+                                                </Link>
+                                            </Button>
                                         )}
                                     </div>
                                 </TableCell>
