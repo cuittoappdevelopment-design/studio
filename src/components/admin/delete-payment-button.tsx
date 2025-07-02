@@ -18,7 +18,12 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useState } from 'react';
 
-export default function DeletePaymentButton({ paymentId }: { paymentId: string }) {
+interface DeletePaymentButtonProps {
+    paymentId: string;
+    disabled?: boolean;
+}
+
+export default function DeletePaymentButton({ paymentId, disabled }: DeletePaymentButtonProps) {
     const { toast } = useToast();
     const [loading, setLoading] = useState(false);
 
@@ -37,9 +42,8 @@ export default function DeletePaymentButton({ paymentId }: { paymentId: string }
     return (
         <AlertDialog>
             <AlertDialogTrigger asChild>
-                <Button variant="outline" size="icon">
-                    <Trash2 className="h-4 w-4" />
-                    <span className="sr-only">Delete Payment</span>
+                <Button variant="outline" size="sm" disabled={disabled}>
+                    <Trash2 className="mr-1 h-4 w-4" /> Delete
                 </Button>
             </AlertDialogTrigger>
             <AlertDialogContent>

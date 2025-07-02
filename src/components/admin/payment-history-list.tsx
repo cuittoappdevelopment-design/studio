@@ -107,29 +107,30 @@ export default async function PaymentHistoryList({
                                 </TableCell>
                                 <TableCell className="text-right">
                                     <div className="flex items-center justify-end gap-2">
-                                    {!payment.allocated ? (
-                                        <>
-                                            <Button asChild variant="outline" size="sm">
-                                                <Link href={`/admin/dashboard/finance/allocate/${payment.id}`}>
-                                                    Allocate <ArrowRight className="ml-1 h-4 w-4" />
-                                                </Link>
+                                        
+                                        <Button asChild variant="outline" size="sm">
+                                            <Link href={`/admin/dashboard/finance/allocate/${payment.id}`}>
+                                                {payment.allocated ? (
+                                                    <><Eye className="mr-1 h-4 w-4" /> View</>
+                                                ) : (
+                                                    <><ArrowRight className="mr-1 h-4 w-4" /> Allocate</>
+                                                )}
+                                            </Link>
+                                        </Button>
+                                        
+                                        {payment.allocated ? (
+                                            <Button variant="outline" size="sm" disabled>
+                                                <Pencil className="mr-1 h-4 w-4" /> Edit
                                             </Button>
-                                            <Button asChild variant="outline" size="sm">
-                                                <Link href={`/admin/dashboard/finance/${payment.id}/edit`}>
-                                                    <Pencil className="mr-1 h-4 w-4" />
-                                                    Edit
-                                                </Link>
-                                            </Button>
-                                            <DeletePaymentButton paymentId={payment.id} />
-                                        </>
                                         ) : (
                                             <Button asChild variant="outline" size="sm">
-                                                <Link href={`/admin/dashboard/finance/allocate/${payment.id}`}>
-                                                    <Eye className="mr-1 h-4 w-4" />
-                                                    View
+                                                <Link href={`/admin/dashboard/finance/${payment.id}/edit`}>
+                                                    <Pencil className="mr-1 h-4 w-4" /> Edit
                                                 </Link>
                                             </Button>
                                         )}
+                                        
+                                        <DeletePaymentButton paymentId={payment.id} disabled={payment.allocated} />
                                     </div>
                                 </TableCell>
                             </TableRow>
