@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
-import { Loader2, AlertCircle, CheckCircle, Wallet, PlusCircle, Trash2 } from 'lucide-react';
+import { Loader2, AlertCircle, Wallet, PlusCircle, Trash2 } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Separator } from '@/components/ui/separator';
 import { format, parseISO } from 'date-fns';
@@ -16,7 +16,7 @@ import { type CourseWithPrice } from '@/app/admin/dashboard/prices/actions';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 
-function SubmitButton({ isEditing }: { isEditing: boolean }) {
+function SubmitButton() {
   const { pending } = useFormStatus();
 
   return (
@@ -24,12 +24,12 @@ function SubmitButton({ isEditing }: { isEditing: boolean }) {
       {pending ? (
         <>
           <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-          {isEditing ? 'Updating...' : 'Allocating...'}
+          Allocating...
         </>
       ) : (
         <>
           <Wallet className="mr-2 h-4 w-4" />
-          {isEditing ? 'Update Allocation' : 'Allocate Payment'}
+          Allocate Payment
         </>
       )}
     </Button>
@@ -47,24 +47,7 @@ export default function AllocationForm({ payment, courses, paidCourseIds = [] }:
     const allocatePaymentAction = allocatePayment.bind(null, payment.id);
     const [state, formAction] = useActionState(allocatePaymentAction, initialState);
     
-    const isEditing = payment.allocated;
-
-    const [selectedCourses, setSelectedCourses] = useState<CourseWithPrice[]>(() => {
-        if (!payment.courses || payment.courses.length === 0) {
-            return [];
-        }
-        const initialCourses = payment.courses.map(allocatedCourse => {
-            const fullCourse = courses.find(c => c.id === allocatedCourse.courseId);
-            return {
-                ...(fullCourse || {}), // handle case where course might not exist anymore
-                id: allocatedCourse.courseId,
-                name: allocatedCourse.courseName,
-                price: allocatedCourse.allocatedAmount,
-            } as CourseWithPrice;
-        }).filter(c => c && c.id);
-        return initialCourses;
-    });
-    
+    const [selectedCourses, setSelectedCourses] = useState<CourseWithPrice[]>([]);
     const [courseToAdd, setCourseToAdd] = useState<string>('');
     
     const paidCourseIdsSet = useMemo(() => new Set(paidCourseIds), [paidCourseIds]);
@@ -106,8 +89,8 @@ export default function AllocationForm({ payment, courses, paidCourseIds = [] }:
         <Card>
             <form action={formAction}>
                 <CardHeader>
-                    <CardTitle>{isEditing ? 'Edit Allocation' : 'Allocate Payment'}</CardTitle>
-                    <CardDescription>{isEditing ? 'Modify the courses this payment is allocated to.' : 'Allocate this payment to one or more courses.'}</CardDescription>
+                    <CardTitle>Allocate Payment</CardTitle>
+                    <CardDescription>Allocate this payment to one or more courses.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
                     {state?.error && (
@@ -226,7 +209,7 @@ export default function AllocationForm({ payment, courses, paidCourseIds = [] }:
 
                 </CardContent>
                 <CardFooter>
-                    <SubmitButton isEditing={isEditing} />
+                    <SubmitButton />
                 </CardFooter>
             </form>
         </Card>

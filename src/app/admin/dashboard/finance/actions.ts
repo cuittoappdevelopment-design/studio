@@ -178,9 +178,7 @@ export async function getPaymentById(id: string): Promise<Payment | null> {
 }
 
 export async function allocatePayment(paymentId: string, prevState: AllocationState, formData: FormData): Promise<AllocationState> {
-    const courseIds = formData.getAll('courseIds').map(String);
-    // Allow empty array for de-allocation
-    const validatedFields = AllocationSchema.safeParse({ courseIds });
+    const validatedFields = AllocationSchema.safeParse(Object.fromEntries(formData.entries()));
 
     if (!validatedFields.success) {
         return {
@@ -188,6 +186,8 @@ export async function allocatePayment(paymentId: string, prevState: AllocationSt
             errors: validatedFields.error.flatten().fieldErrors,
         };
     }
+    
+    const { courseIds } = validatedFields.data;
 
     try {
         const paymentRef = doc(firestore, 'payments', paymentId);
@@ -196,7 +196,6 @@ export async function allocatePayment(paymentId: string, prevState: AllocationSt
             return { error: 'Payment not found.' };
         }
         
-        const paymentData = paymentSnap.data() as Payment;
         const coursesWithPrices = await getCoursesWithCurrentPrices();
         const coursesToAllocate = coursesWithPrices.filter(c => courseIds.includes(c.id) && c.price !== undefined);
         
@@ -206,8 +205,7 @@ export async function allocatePayment(paymentId: string, prevState: AllocationSt
 
         const allocationData: AllocatedCourse[] = coursesToAllocate.map(course => {
             const courseCodePart = course.courseCode || course.id.substring(0, 3);
-            const existingAllocation = (paymentData.courses || []).find(c => c.courseId === course.id);
-            const allocationId = existingAllocation?.allocationId || `ALC${String(paymentData.paymentNumber || '0').padStart(5, '0')}-${courseCodePart}`.toUpperCase();
+            const allocationId = `ALC${String(paymentSnap.data().paymentNumber || '0').padStart(5, '0')}-${courseCodePart}`.toUpperCase();
 
             return {
                 allocationId,
@@ -219,13 +217,12 @@ export async function allocatePayment(paymentId: string, prevState: AllocationSt
 
         await updateDoc(paymentRef, {
             courses: allocationData,
-            allocated: allocationData.length > 0,
+            allocated: true,
             allocatedAt: new Date().toISOString(),
         });
 
         revalidatePath('/admin/dashboard/finance');
-        revalidatePath(`/admin/dashboard/finance/allocate/${paymentId}`);
-        return { message: 'Payment allocation updated successfully.' };
+        return { message: 'Payment allocated successfully.' };
     } catch (e) {
         console.error('Error allocating payment:', e);
         if (e instanceof Error && e.message.includes('permission-denied')) {
