@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useEffect, useState } from 'react';
+import { useActionState, useEffect, useState, useMemo } from 'react';
 import { useFormStatus } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
@@ -13,6 +13,7 @@ import { format, parseISO } from 'date-fns';
 import { allocatePayment, type AllocationState, type Payment } from '@/app/admin/dashboard/finance/actions';
 import { type CourseWithPrice } from '@/app/admin/dashboard/prices/actions';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Badge } from '@/components/ui/badge';
 
 function SubmitButton({ disabled }: { disabled?: boolean }) {
   const { pending } = useFormStatus();
@@ -40,13 +41,20 @@ const initialState: AllocationState = {
   errors: {},
 };
 
-export default function AllocationForm({ payment, courses }: { payment: Payment, courses: CourseWithPrice[] }) {
+export default function AllocationForm({ payment, courses, paidCourseIds = [] }: { payment: Payment, courses: CourseWithPrice[], paidCourseIds: string[] }) {
     const router = useRouter();
     const allocatePaymentAction = allocatePayment.bind(null, payment.id);
     const [state, formAction] = useActionState(allocatePaymentAction, initialState);
     
     const [selectedCourses, setSelectedCourses] = useState<CourseWithPrice[]>([]);
     const [courseToAdd, setCourseToAdd] = useState<string>('');
+    
+    const paidCourseIdsSet = useMemo(() => new Set(paidCourseIds), [paidCourseIds]);
+    
+    const alreadyPaidCourses = useMemo(() => {
+        return courses.filter(c => paidCourseIdsSet.has(c.id));
+    }, [courses, paidCourseIdsSet]);
+
 
     useEffect(() => {
         if (state.message) {
@@ -68,7 +76,9 @@ export default function AllocationForm({ payment, courses }: { payment: Payment,
     };
 
     const availableCourses = courses.filter(
-        c => c.price !== undefined && !selectedCourses.some(sc => sc.id === c.id)
+        c => c.price !== undefined && 
+             !selectedCourses.some(sc => sc.id === c.id) &&
+             !paidCourseIdsSet.has(c.id)
     );
 
     const totalAllocated = selectedCourses.reduce((sum, course) => sum + (course.price || 0), 0);
@@ -112,6 +122,17 @@ export default function AllocationForm({ payment, courses }: { payment: Payment,
                         </div>
                     </div>
 
+                    {alreadyPaidCourses.length > 0 && (
+                        <div className="space-y-3">
+                            <h3 className="text-sm font-medium text-muted-foreground">This student has already paid for:</h3>
+                            <div className="flex flex-wrap gap-2">
+                                {alreadyPaidCourses.map(course => (
+                                    <Badge key={course.id} variant="secondary">{course.name}</Badge>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
                     <Separator />
                     
                     <div className="space-y-4">
@@ -126,7 +147,7 @@ export default function AllocationForm({ payment, courses }: { payment: Payment,
                                         <SelectItem key={course.id} value={course.id}>
                                             {course.name} ({course.price?.toFixed(2)})
                                         </SelectItem>
-                                    )) : <div className="p-4 text-sm text-muted-foreground">No more courses with prices to add.</div>}
+                                    )) : <div className="p-4 text-sm text-muted-foreground">No more available courses with prices.</div>}
                                 </SelectContent>
                             </Select>
                             <Button type="button" onClick={handleAddCourse} disabled={!courseToAdd} className="w-full sm:w-auto">

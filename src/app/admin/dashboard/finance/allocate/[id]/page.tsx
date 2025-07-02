@@ -1,6 +1,6 @@
 'use server';
 
-import { getPaymentById } from '../../actions';
+import { getPaymentById, getPaidCourseIdsForStudent } from '../../actions';
 import { getCoursesWithCurrentPrices } from '../../../prices/actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -54,6 +54,9 @@ export default async function AllocatePaymentPage({ params }: { params: { id: st
         )
     }
 
+    const paidCourseIdsSet = await getPaidCourseIdsForStudent(payment.studentId);
+    const paidCourseIds = Array.from(paidCourseIdsSet);
+
     return (
         <div className="p-4 md:p-8">
             <div className="max-w-4xl mx-auto space-y-8">
@@ -65,7 +68,7 @@ export default async function AllocatePaymentPage({ params }: { params: { id: st
                         </Link>
                     </Button>
                 </div>
-                <AllocationForm payment={payment} courses={coursesWithPrices} />
+                <AllocationForm payment={payment} courses={coursesWithPrices} paidCourseIds={paidCourseIds} />
             </div>
         </div>
     );

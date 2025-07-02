@@ -286,3 +286,29 @@ export async function deletePayment(paymentId: string): Promise<PaymentActionSta
         return { error: 'An unexpected error occurred.' };
     }
 }
+
+export async function getPaidCourseIdsForStudent(studentId: string): Promise<Set<string>> {
+    const paidCourseIds = new Set<string>();
+    if (!studentId) {
+        return paidCourseIds;
+    }
+
+    try {
+        const paymentsRef = collection(firestore, 'payments');
+        const q = query(paymentsRef, where('studentId', '==', studentId), where('allocated', '==', true));
+        const querySnapshot = await getDocs(q);
+
+        querySnapshot.forEach(doc => {
+            const payment = doc.data() as Payment;
+            if (payment.courses && payment.courses.length > 0) {
+                payment.courses.forEach(course => {
+                    paidCourseIds.add(course.courseId);
+                });
+            }
+        });
+    } catch (e) {
+        console.error('Error fetching paid courses for student:', e);
+    }
+    
+    return paidCourseIds;
+}
