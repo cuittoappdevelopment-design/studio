@@ -1,7 +1,7 @@
 'use server';
 
 import { getCourseById } from '../../courses/actions';
-import { getPricesForCourse } from './actions';
+import { getPricesForCourse } from '../actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
