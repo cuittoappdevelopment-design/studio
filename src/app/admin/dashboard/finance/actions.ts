@@ -1,3 +1,4 @@
+
 'use server';
 
 import { z } from 'zod';
@@ -164,19 +165,12 @@ export async function allocatePayment(paymentId: string, prevState: AllocationSt
         if (!paymentSnap.exists()) {
             return { error: 'Payment not found.' };
         }
-        const paymentData = paymentSnap.data() as Payment;
-
+        
         const coursesWithPrices = await getCoursesWithCurrentPrices();
         const coursesToAllocate = coursesWithPrices.filter(c => courseIds.includes(c.id) && c.price !== undefined);
         
         if (coursesToAllocate.length !== courseIds.length) {
             return { error: 'One or more selected courses were not found or have no current price.' };
-        }
-
-        const totalAllocatedAmount = coursesToAllocate.reduce((sum, course) => sum + (course.price || 0), 0);
-        
-        if (totalAllocatedAmount > paymentData.amount) {
-            return { error: `Total price of selected courses (${totalAllocatedAmount.toFixed(2)}) exceeds payment amount (${paymentData.amount.toFixed(2)}).` };
         }
 
         const allocationData: AllocatedCourse[] = coursesToAllocate.map(course => ({
