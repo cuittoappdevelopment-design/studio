@@ -3,7 +3,7 @@
 
 import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
-import { collection, addDoc, getDocs, doc, getDoc, query, orderBy, updateDoc, where, limit } from 'firebase/firestore';
+import { collection, addDoc, getDocs, doc, getDoc, query, orderBy, updateDoc, where, runTransaction } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
 import type { UserData } from '../actions';
 import { getCoursesWithCurrentPrices } from '../prices/actions';
@@ -91,22 +91,19 @@ export async function addPayment(prevState: PaymentActionState, formData: FormDa
     }
     const studentData = studentSnap.data() as UserData;
     
-    const paymentsRef = collection(firestore, 'payments');
-    const q = query(paymentsRef, orderBy('paymentCode', 'desc'), limit(1));
-    const lastPaymentSnapshot = await getDocs(q);
-
-    let newSequence = 1;
-    if (!lastPaymentSnapshot.empty) {
-        const lastPaymentCode = lastPaymentSnapshot.docs[0].data().paymentCode as string;
-        if (lastPaymentCode && lastPaymentCode.startsWith('PAY-')) {
-            const lastSequence = parseInt(lastPaymentCode.split('-')[1], 10);
-            if (!isNaN(lastSequence)) {
-                newSequence = lastSequence + 1;
-            }
+    const paymentCode = await runTransaction(firestore, async (transaction) => {
+        const counterRef = doc(firestore, 'counters', 'payments');
+        const counterSnap = await transaction.get(counterRef);
+        
+        let newSequence = 1;
+        if (counterSnap.exists()) {
+            newSequence = (counterSnap.data().currentNumber || 0) + 1;
         }
-    }
-    
-    const paymentCode = `PAY-${newSequence.toString().padStart(5, '0')}`;
+        
+        transaction.set(counterRef, { currentNumber: newSequence }, { merge: true });
+        
+        return `PAY-${newSequence.toString().padStart(5, '0')}`;
+    });
     
     const paymentData = {
       studentId,
