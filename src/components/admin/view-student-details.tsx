@@ -1,12 +1,12 @@
 'use client';
 
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import type { UserData } from '@/app/admin/dashboard/actions';
-import { User, Building, Shield, Clock, CheckCircle, Wallet, School } from 'lucide-react';
+import { User, Building, Shield, Clock, CheckCircle, Wallet, School, History } from 'lucide-react';
 import { Separator } from '../ui/separator';
-import type { Payment } from '@/app/admin/dashboard/finance/actions';
+import type { Payment, AllocatedCourse } from '@/app/admin/dashboard/finance/actions';
 import type { ClassData } from '@/app/admin/dashboard/classes/actions';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { format, parseISO, isBefore, isAfter, endOfDay } from 'date-fns';
@@ -16,6 +16,10 @@ type ViewStudentDetailsProps = {
     student: UserData;
     paymentHistory: Payment[];
     classHistory: ClassData[];
+}
+
+type AllocationRecord = AllocatedCourse & {
+    payment: Payment;
 }
 
 function getRoleBadgeVariant(role: string) {
@@ -70,6 +74,22 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
     const isStudent = student.roles.includes('student');
     const isEmployee = student.roles.includes('employee');
     const isUserOnly = student.roles.includes('user') && !isStudent && !isEmployee;
+
+    const totalPayments = paymentHistory.reduce((sum, payment) => sum + payment.amount, 0);
+
+    const allAllocations: AllocationRecord[] = paymentHistory
+        .flatMap(payment => 
+            (payment.courses || []).map(course => ({
+                ...course,
+                payment,
+            }))
+        )
+        .sort((a, b) => {
+            const dateA = a.payment.allocatedAt ? new Date(a.payment.allocatedAt) : new Date(0);
+            const dateB = b.payment.allocatedAt ? new Date(b.payment.allocatedAt) : new Date(0);
+            return dateB.getTime() - dateA.getTime();
+        });
+
 
     return (
         <div className="space-y-8">
@@ -243,6 +263,50 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
                                         <TableRow>
                                             <TableCell colSpan={5} className="h-24 text-center">
                                                 No payment history found for this student.
+                                            </TableCell>
+                                        </TableRow>
+                                    )}
+                                </TableBody>
+                            </Table>
+                        </CardContent>
+                        <CardFooter className="justify-end bg-muted/50 p-4 font-semibold">
+                            <div className="flex items-center gap-4">
+                                <span>Total Payments Made:</span>
+                                <span className="font-mono text-lg">{totalPayments.toFixed(2)}</span>
+                            </div>
+                        </CardFooter>
+                    </Card>
+
+                    <Card>
+                        <CardHeader>
+                            <CardTitle className="flex items-center gap-2"><History className="h-6 w-6" /> Allocation History</CardTitle>
+                        </CardHeader>
+                        <CardContent className="p-0">
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>Course</TableHead>
+                                        <TableHead className="text-right">Amount Allocated</TableHead>
+                                        <TableHead>Allocation Date</TableHead>
+                                        <TableHead>Payment Code</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {allAllocations.length > 0 ? (
+                                        allAllocations.map((allocation, index) => (
+                                            <TableRow key={allocation.allocationId || `${allocation.payment.id}-${allocation.courseId}-${index}`}>
+                                                <TableCell className="font-medium">{allocation.courseName}</TableCell>
+                                                <TableCell className="text-right font-mono">{allocation.allocatedAmount.toFixed(2)}</TableCell>
+                                                <TableCell>
+                                                    {allocation.payment.allocatedAt ? format(parseISO(allocation.payment.allocatedAt), 'dd MMM yyyy') : 'N/A'}
+                                                </TableCell>
+                                                <TableCell className="font-mono">{allocation.payment.paymentNumber ?? 'N/A'}</TableCell>
+                                            </TableRow>
+                                        ))
+                                    ) : (
+                                        <TableRow>
+                                            <TableCell colSpan={4} className="h-24 text-center">
+                                                No allocation history found.
                                             </TableCell>
                                         </TableRow>
                                     )}
