@@ -72,6 +72,7 @@ function ClassList({ classes }: { classes: Array<ClassData & { enrolledCount: nu
                     <TableHeader>
                         <TableRow>
                             <TableHead>Course</TableHead>
+                            <TableHead>Instructor</TableHead>
                             <TableHead>Class Code</TableHead>
                             <TableHead>Dates</TableHead>
                             <TableHead>Status</TableHead>
@@ -86,8 +87,8 @@ function ClassList({ classes }: { classes: Array<ClassData & { enrolledCount: nu
                                 <TableRow key={cls.id}>
                                     <TableCell>
                                         <div className="font-medium">{cls.courseName}</div>
-                                        <div className="text-sm text-muted-foreground">{cls.instructorName}</div>
                                     </TableCell>
+                                    <TableCell>{cls.instructorName}</TableCell>
                                     <TableCell>{cls.classCode}</TableCell>
                                     <TableCell>
                                         {format(parseISO(cls.startDate), 'dd MMM yyyy')} - {format(parseISO(cls.endDate), 'dd MMM yyyy')}
