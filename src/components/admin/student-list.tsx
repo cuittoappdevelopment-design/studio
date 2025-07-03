@@ -24,22 +24,24 @@ interface StudentListProps {
 export default function StudentList({ students, role }: StudentListProps) {
   const [searchTerm, setSearchTerm] = useState('');
 
-  const filteredStudents = searchTerm 
-    ? students.filter(student => 
-        student.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        student.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (student.studentNumber && student.studentNumber.toLowerCase().includes(searchTerm.toLowerCase()))
-      )
-    : [];
+  const filteredStudents = students.filter(student => {
+    if (!searchTerm.trim()) {
+      return true;
+    }
+    const lowerCaseSearchTerm = searchTerm.toLowerCase();
+    return student.name.toLowerCase().includes(lowerCaseSearchTerm) ||
+           student.email.toLowerCase().includes(lowerCaseSearchTerm) ||
+           (student.studentNumber && student.studentNumber.toLowerCase().includes(lowerCaseSearchTerm));
+  });
   
   const canEdit = role === 'admin' || role === 'supervisor';
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>View & Edit Students</CardTitle>
+        <CardTitle>All Students</CardTitle>
         <CardDescription>
-          Search for a student by name, email, or student number to view or edit their details.
+          A list of all registered students. Use the search bar to filter the results.
         </CardDescription>
         <div className="relative pt-2">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -64,7 +66,7 @@ export default function StudentList({ students, role }: StudentListProps) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {searchTerm && filteredStudents.length > 0 ? (
+            {filteredStudents.length > 0 ? (
               filteredStudents.map((student) => (
                 <TableRow key={student.id}>
                   <TableCell className="font-medium">{student.name}</TableCell>
@@ -94,7 +96,7 @@ export default function StudentList({ students, role }: StudentListProps) {
             ) : (
               <TableRow>
                 <TableCell colSpan={5} className="h-24 text-center">
-                  {searchTerm ? 'No students match your search.' : 'Enter a search term to find students.'}
+                  {searchTerm ? 'No students match your search.' : 'No students found.'}
                 </TableCell>
               </TableRow>
             )}
