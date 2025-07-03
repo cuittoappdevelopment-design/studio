@@ -5,6 +5,9 @@ import StudentManagement from '@/components/admin/student-management';
 import { getUsers, type UserData } from '@/app/admin/dashboard/actions';
 import StudentList from '@/components/admin/student-list';
 import { Skeleton } from '@/components/ui/skeleton';
+import Link from 'next/link';
+import { Button } from '@/components/ui/button';
+import { Users } from 'lucide-react';
 
 export default function StudentManagementPage() {
   const [role, setRole] = useState<string | null>(null);
@@ -47,7 +50,15 @@ export default function StudentManagementPage() {
           </p>
         </div>
         
-        {canAdd && <StudentManagement />}
+        <div className="flex flex-wrap items-start gap-2">
+            {canAdd && <StudentManagement />}
+            <Button asChild variant="outline">
+                <Link href="/admin/dashboard/classes">
+                    <Users className="mr-2 h-4 w-4" />
+                    Manage Enrollments
+                </Link>
+            </Button>
+        </div>
 
         <StudentList students={students} role={role} />
       </div>
