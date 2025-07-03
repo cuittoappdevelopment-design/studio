@@ -1,7 +1,7 @@
 
 'use server';
 
-import { getPaymentById, getPaidCourseIdsForStudent } from '../../actions';
+import { getPaymentById, getFullyPaidCourseIdsForStudent, getCourseBalancesForStudent } from '../../actions';
 import { getCoursesWithCurrentPrices } from '../../../prices/actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -34,8 +34,12 @@ export default async function AllocatePaymentPage({ params }: { params: { id: st
     }
 
     const coursesWithPrices = await getCoursesWithCurrentPrices();
-    const paidCourseIdsSet = await getPaidCourseIdsForStudent(payment.studentId, payment.id);
+    const paidCourseIdsSet = await getFullyPaidCourseIdsForStudent(payment.studentId, payment.id);
     const paidCourseIds = Array.from(paidCourseIdsSet);
+    const courseBalances = await getCourseBalancesForStudent(payment.studentId, payment.id);
+
+    // Convert Map to a plain object for client component compatibility
+    const courseBalancesObject = Object.fromEntries(courseBalances);
 
     return (
         <div className="p-4 md:p-8">
@@ -48,7 +52,12 @@ export default async function AllocatePaymentPage({ params }: { params: { id: st
                         </Link>
                     </Button>
                 </div>
-                <AllocationForm payment={payment} courses={coursesWithPrices} paidCourseIds={paidCourseIds} />
+                <AllocationForm 
+                    payment={payment} 
+                    courses={coursesWithPrices} 
+                    paidCourseIds={paidCourseIds} 
+                    courseBalances={courseBalancesObject}
+                />
             </div>
         </div>
     );

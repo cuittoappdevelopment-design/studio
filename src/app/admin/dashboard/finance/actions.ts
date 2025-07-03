@@ -198,9 +198,13 @@ export async function allocatePayment(paymentId: string, prevState: AllocationSt
             return { error: 'Payment not found.' };
         }
         
-        const paymentAmount = paymentSnap.data().amount;
+        const paymentData = paymentSnap.data() as Payment;
+        const paymentAmount = paymentData.amount;
         
         const coursesWithPrices = await getCoursesWithCurrentPrices();
+
+        // Get outstanding balances for this student, excluding the payment we are currently allocating
+        const courseBalances = await getCourseBalancesForStudent(paymentData.studentId, paymentId);
 
         const coursesToAllocate = courseIds
             .map(id => coursesWithPrices.find(c => c.id === id && c.price !== undefined))
@@ -214,13 +218,15 @@ export async function allocatePayment(paymentId: string, prevState: AllocationSt
         const allocationData: AllocatedCourse[] = [];
 
         for (const course of coursesToAllocate) {
-            if (remainingPayment <= 0) break;
+            if (remainingPayment <= 0.001) break;
 
             const coursePrice = course.price!;
-            const amountToAllocate = Math.min(coursePrice, remainingPayment);
+            // The amount to pay is either the previously calculated outstanding balance or the full price
+            const amountOwed = courseBalances.get(course.id) ?? coursePrice;
+            const amountToAllocate = Math.min(amountOwed, remainingPayment);
 
             const courseCodePart = course.courseCode || course.id.substring(0, 3);
-            const allocationId = `ALC${String(paymentSnap.data().paymentNumber || '0').padStart(5, '0')}-${courseCodePart}`.toUpperCase();
+            const allocationId = `ALC${String(paymentData.paymentNumber || '0').padStart(5, '0')}-${courseCodePart}`.toUpperCase();
 
             allocationData.push({
                 allocationId,
@@ -240,6 +246,7 @@ export async function allocatePayment(paymentId: string, prevState: AllocationSt
         });
 
         revalidatePath('/admin/dashboard/finance');
+        revalidatePath(`/admin/dashboard/finance/allocate/${paymentId}`);
         revalidatePath(`/admin/dashboard/finance/allocate/${paymentId}/view`);
         return { message: 'Payment allocated successfully.' };
     } catch (e) {
@@ -283,11 +290,21 @@ export async function updatePayment(paymentId: string, prevState: PaymentActionS
     if (paymentData.allocated && paymentData.amount !== newAmount) {
         let remainingPayment = newAmount;
         const newAllocationData: AllocatedCourse[] = [];
+        
+        // Get outstanding balances for this student, excluding the payment being edited.
+        const courseBalances = await getCourseBalancesForStudent(paymentData.studentId, paymentId);
+        
+        const allocatedCourseDetails = (paymentData.courses || []).map(async (course) => {
+            const courseDoc = await getDoc(doc(firestore, 'courses', course.courseId));
+            return { ...course, ...courseDoc.data() };
+        });
 
-        for (const course of (paymentData.courses || [])) {
-            // Even if no more funds, carry over the allocation record with 0 amount
-            const coursePrice = course.coursePrice;
-            const amountToAllocate = Math.min(coursePrice, remainingPayment > 0 ? remainingPayment : 0);
+        const coursesToReallocate = await Promise.all(allocatedCourseDetails);
+
+        for (const course of coursesToReallocate) {
+            // The amount owed is either the previously calculated outstanding balance or the full price
+            const amountOwed = courseBalances.get(course.courseId) ?? course.coursePrice;
+            const amountToAllocate = Math.min(amountOwed > 0 ? amountOwed : 0, remainingPayment > 0 ? remainingPayment : 0);
 
             newAllocationData.push({
                 ...course,
@@ -339,31 +356,91 @@ export async function deletePayment(paymentId: string): Promise<PaymentActionSta
     }
 }
 
-export async function getPaidCourseIdsForStudent(studentId: string, paymentIdToExclude?: string): Promise<Set<string>> {
-    const paidCourseIds = new Set<string>();
+export async function getFullyPaidCourseIdsForStudent(studentId: string, paymentIdToExclude?: string): Promise<Set<string>> {
+    const fullyPaidCourseIds = new Set<string>();
     if (!studentId) {
-        return paidCourseIds;
+        return fullyPaidCourseIds;
+    }
+
+    try {
+        const paymentsRef = collection(firestore, 'payments');
+        const q = query(
+            paymentsRef, 
+            where('studentId', '==', studentId), 
+            where('allocated', '==', true)
+        );
+        const paymentsSnapshot = await getDocs(q);
+
+        const coursePaymentTotals = new Map<string, number>();
+        paymentsSnapshot.forEach(doc => {
+            if (doc.id === paymentIdToExclude) {
+                return;
+            }
+            const payment = doc.data() as Payment;
+            (payment.courses || []).forEach(allocation => {
+                const currentTotal = coursePaymentTotals.get(allocation.courseId) || 0;
+                coursePaymentTotals.set(allocation.courseId, currentTotal + allocation.allocatedAmount);
+            });
+        });
+        
+        const coursesWithCurrentPrices = await getCoursesWithCurrentPrices();
+        const currentPricesMap = new Map<string, number>();
+        coursesWithCurrentPrices.forEach(course => {
+            if (course.price !== undefined) {
+                currentPricesMap.set(course.id, course.price);
+            }
+        });
+
+        for (const [courseId, totalPaid] of coursePaymentTotals.entries()) {
+            const currentPrice = currentPricesMap.get(courseId);
+            if (currentPrice !== undefined && totalPaid >= currentPrice - 0.001) {
+                fullyPaidCourseIds.add(courseId);
+            }
+        }
+
+    } catch (e) {
+        console.error('Error fetching fully paid courses for student:', e);
+    }
+    
+    return fullyPaidCourseIds;
+}
+
+
+export async function getCourseBalancesForStudent(studentId: string, paymentIdToExclude?: string): Promise<Map<string, number>> {
+    const courseBalances = new Map<string, number>();
+    if (!studentId) {
+        return courseBalances;
     }
 
     try {
         const paymentsRef = collection(firestore, 'payments');
         const q = query(paymentsRef, where('studentId', '==', studentId), where('allocated', '==', true));
-        const querySnapshot = await getDocs(q);
+        const paymentsSnapshot = await getDocs(q);
 
-        querySnapshot.forEach(doc => {
-            if (doc.id === paymentIdToExclude) {
-                return; // Skip the payment being edited
-            }
+        const coursePaymentTotals = new Map<string, number>();
+        paymentsSnapshot.forEach(doc => {
+            if (doc.id === paymentIdToExclude) return;
             const payment = doc.data() as Payment;
-            if (payment.courses && payment.courses.length > 0) {
-                payment.courses.forEach(course => {
-                    paidCourseIds.add(course.courseId);
-                });
-            }
+            (payment.courses || []).forEach(allocation => {
+                const currentTotal = coursePaymentTotals.get(allocation.courseId) || 0;
+                coursePaymentTotals.set(allocation.courseId, currentTotal + allocation.allocatedAmount);
+            });
         });
+
+        const coursesWithCurrentPrices = await getCoursesWithCurrentPrices();
+
+        for (const course of coursesWithCurrentPrices) {
+            if (course.price !== undefined) {
+                const totalPaid = coursePaymentTotals.get(course.id) || 0;
+                const balance = course.price - totalPaid;
+                if (balance > 0.001) {
+                    courseBalances.set(course.id, balance);
+                }
+            }
+        }
     } catch (e) {
-        console.error('Error fetching paid courses for student:', e);
+        console.error('Error fetching course balances for student:', e);
     }
     
-    return paidCourseIds;
+    return courseBalances;
 }

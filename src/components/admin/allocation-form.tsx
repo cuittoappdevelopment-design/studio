@@ -43,7 +43,17 @@ const initialState: AllocationState = {
   errors: {},
 };
 
-export default function AllocationForm({ payment, courses, paidCourseIds = [] }: { payment: Payment, courses: CourseWithPrice[], paidCourseIds: string[] }) {
+export default function AllocationForm({ 
+    payment, 
+    courses, 
+    paidCourseIds = [], 
+    courseBalances = {} 
+}: { 
+    payment: Payment, 
+    courses: CourseWithPrice[], 
+    paidCourseIds: string[],
+    courseBalances?: Record<string, number> 
+}) {
     const router = useRouter();
     const allocatePaymentAction = allocatePayment.bind(null, payment.id);
     const [state, formAction] = useActionState(allocatePaymentAction, initialState);
@@ -61,14 +71,17 @@ export default function AllocationForm({ payment, courses, paidCourseIds = [] }:
         let remainingPayment = payment.amount;
         const breakdown = selectedCourses.map(course => {
             const coursePrice = course.price || 0;
-            const allocatedNow = Math.min(coursePrice, remainingPayment);
-            const courseBalance = coursePrice - allocatedNow;
+            const outstandingBalance = courseBalances[course.id] ?? coursePrice;
+            const allocatedNow = Math.min(outstandingBalance, remainingPayment);
+            const newCourseBalance = outstandingBalance - allocatedNow;
             remainingPayment -= allocatedNow;
 
             return {
                 ...course,
                 allocatedNow,
-                courseBalance,
+                courseBalance: newCourseBalance,
+                outstandingBalanceBefore: outstandingBalance,
+                price: coursePrice,
             };
         });
 
@@ -76,7 +89,7 @@ export default function AllocationForm({ payment, courses, paidCourseIds = [] }:
         const paymentBalance = payment.amount - totalAllocated;
 
         return { breakdown, totalAllocated, paymentBalance };
-    }, [selectedCourses, payment.amount]);
+    }, [selectedCourses, payment.amount, courseBalances]);
 
     const totalCoursePrice = selectedCourses.reduce((sum, course) => sum + (course.price || 0), 0);
     const isOverAllocationAttempt = totalCoursePrice > payment.amount;
@@ -146,7 +159,7 @@ export default function AllocationForm({ payment, courses, paidCourseIds = [] }:
 
                     {alreadyPaidCourses.length > 0 && (
                         <div className="space-y-3">
-                            <h3 className="text-sm font-medium text-muted-foreground">This student has already paid for:</h3>
+                            <h3 className="text-sm font-medium text-muted-foreground">This student has already fully paid for:</h3>
                             <div className="flex flex-wrap gap-2">
                                 {alreadyPaidCourses.map(course => (
                                     <Badge key={course.id} variant="secondary">{course.name}</Badge>
@@ -191,7 +204,7 @@ export default function AllocationForm({ payment, courses, paidCourseIds = [] }:
                                         <div>
                                             <p className="font-medium">{course.name}</p>
                                             <p className="text-xs text-muted-foreground">
-                                                Price: {(course.price || 0).toFixed(2)} / Allocated: {course.allocatedNow.toFixed(2)} / <span className={cn(course.courseBalance === 0 && 'text-green-600 font-semibold')}>Balance: {course.courseBalance.toFixed(2)}</span>
+                                                Price: {(course.price || 0).toFixed(2)} / Owed: {course.outstandingBalanceBefore.toFixed(2)} / Allocated: {course.allocatedNow.toFixed(2)} / <span className={cn(course.courseBalance <= 0.001 && 'text-green-600 font-semibold')}>Balance: {course.courseBalance.toFixed(2)}</span>
                                             </p>
                                         </div>
                                         <div className="flex items-center gap-2">
