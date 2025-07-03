@@ -9,7 +9,6 @@ import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
 import { Button } from '../ui/button';
 import { ArrowRight, Eye, Pencil } from 'lucide-react';
-import DeletePaymentButton from './delete-payment-button';
 
 function getMethodBadgeVariant(method: string) {
     switch (method) {
@@ -126,7 +125,6 @@ export default async function PaymentHistoryList({
                                             </Link>
                                         </Button>
                                         
-                                        <DeletePaymentButton paymentId={payment.id} disabled={payment.allocated} />
                                     </div>
                                 </TableCell>
                             </TableRow>
