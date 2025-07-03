@@ -1,7 +1,7 @@
 
 'use server';
 
-import { getPaymentById } from '../../actions';
+import { getPaymentById } from '../../../actions';
 import ViewAllocationDetails from '@/components/admin/view-allocation-details';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
