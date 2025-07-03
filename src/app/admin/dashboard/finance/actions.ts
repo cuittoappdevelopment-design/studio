@@ -3,7 +3,7 @@
 
 import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
-import { collection, addDoc, getDocs, doc, getDoc, query, orderBy, updateDoc, where, runTransaction, deleteDoc, deleteField } from 'firebase/firestore';
+import { collection, addDoc, getDocs, doc, getDoc, query, orderBy, updateDoc, where, runTransaction, deleteDoc } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
 import type { UserData } from '../actions';
 import { getCoursesWithCurrentPrices } from '../prices/actions';
@@ -366,52 +366,4 @@ export async function getPaidCourseIdsForStudent(studentId: string, paymentIdToE
     }
     
     return paidCourseIds;
-}
-
-export async function deleteAllocation(paymentId: string, allocationId: string): Promise<AllocationState> {
-    if (!paymentId || !allocationId) {
-        return { error: 'Missing payment or allocation ID.' };
-    }
-
-    try {
-        const paymentRef = doc(firestore, 'payments', paymentId);
-        const paymentSnap = await getDoc(paymentRef);
-        
-        if (!paymentSnap.exists()) {
-            return { error: 'Payment not found.' };
-        }
-
-        const paymentData = paymentSnap.data() as Payment;
-        const allocations = paymentData.courses || [];
-        
-        const updatedAllocations = allocations.filter(alloc => alloc.allocationId !== allocationId);
-
-        if (allocations.length === updatedAllocations.length) {
-            return { error: 'Allocation not found in this payment.' };
-        }
-        
-        const updateData: any = {
-            courses: updatedAllocations
-        };
-
-        if (updatedAllocations.length === 0) {
-            updateData.allocated = false;
-            updateData.allocatedAt = deleteField();
-        }
-
-        await updateDoc(paymentRef, updateData);
-        
-        revalidatePath('/admin/dashboard/finance');
-        return { message: 'Allocation removed. The payment may need to be re-allocated.' };
-
-    } catch (e) {
-        console.error('Error deleting allocation:', e);
-        if (e instanceof Error) {
-            if (e.message.includes('permission-denied')) {
-                return { error: 'Database permission denied.' };
-            }
-            return { error: e.message };
-        }
-        return { error: 'An unexpected error occurred while deleting the allocation.' };
-    }
 }

@@ -6,7 +6,6 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { format, parseISO } from 'date-fns';
 import { cn } from '@/lib/utils';
-import DeleteAllocationButton from './delete-allocation-button';
 
 interface AllocationHistoryListProps {
     title: string;
@@ -74,7 +73,6 @@ export default async function AllocationHistoryList({
                             <TableHead>Allocation Code</TableHead>
                             <TableHead>Payment Code</TableHead>
                             <TableHead className="text-right">Course Balance</TableHead>
-                            <TableHead className="text-right">Actions</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -113,13 +111,6 @@ export default async function AllocationHistoryList({
                                         )}>
                                             {balance.toFixed(2)}
                                         </span>
-                                    </TableCell>
-                                    <TableCell className="text-right">
-                                        <DeleteAllocationButton 
-                                            paymentId={allocation.payment.id} 
-                                            allocationId={allocation.allocationId} 
-                                            courseName={allocation.courseName} 
-                                        />
                                     </TableCell>
                                 </TableRow>
                             );
