@@ -459,8 +459,7 @@ export async function getPaymentsForStudent(studentId: string): Promise<Payment[
         const paymentsRef = collection(firestore, 'payments');
         const q = query(
             paymentsRef,
-            where('studentId', '==', studentId),
-            orderBy('paymentDate', 'desc')
+            where('studentId', '==', studentId)
         );
         const paymentsSnapshot = await getDocs(q);
 
@@ -471,6 +470,10 @@ export async function getPaymentsForStudent(studentId: string): Promise<Payment[
                 ...data,
             } as Payment;
         });
+        
+        // Sort in code to avoid needing a composite index
+        paymentsList.sort((a, b) => new Date(b.paymentDate).getTime() - new Date(a.paymentDate).getTime());
+
         return paymentsList;
     } catch (e) {
         console.error('Error fetching payments for student:', e);
