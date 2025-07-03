@@ -310,3 +310,17 @@ export async function unenrollStudent(classId: string, studentId: string): Promi
         return { error: 'An unexpected error occurred.' };
     }
 }
+
+export async function getClassesForStudent(studentId: string): Promise<ClassData[]> {
+    if (!studentId) return [];
+    try {
+        const allClasses = await getClasses(); // This function already exists and gets all classes
+        const studentClasses = allClasses.filter(cls => 
+            cls.enrolledStudents?.some(s => s.studentId === studentId)
+        );
+        return studentClasses;
+    } catch (e) {
+        console.error('Error fetching classes for student:', e);
+        return [];
+    }
+}

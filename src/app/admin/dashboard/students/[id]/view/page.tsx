@@ -5,6 +5,8 @@ import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { getAdminUser } from '@/app/admin/dashboard/actions';
+import { getPaymentsForStudent } from '@/app/admin/dashboard/finance/actions';
+import { getClassesForStudent } from '@/app/admin/dashboard/classes/actions';
 
 
 export default async function ViewStudentPage({ params }: { params: { id: string } }) {
@@ -58,6 +60,9 @@ export default async function ViewStudentPage({ params }: { params: { id: string
     );
   }
 
+  const paymentHistory = await getPaymentsForStudent(student.id);
+  const classHistory = await getClassesForStudent(student.id);
+
   return (
     <div className="p-4 md:p-8">
       <div className="max-w-4xl mx-auto">
@@ -69,7 +74,7 @@ export default async function ViewStudentPage({ params }: { params: { id: string
                 </Link>
             </Button>
         </div>
-        <ViewStudentDetails student={student} />
+        <ViewStudentDetails student={student} paymentHistory={paymentHistory} classHistory={classHistory} />
       </div>
     </div>
   );

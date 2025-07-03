@@ -4,17 +4,28 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import type { UserData } from '@/app/admin/dashboard/actions';
-import { User, Building, Shield } from 'lucide-react';
+import { User, Building, Shield, Clock, CheckCircle, Wallet, School } from 'lucide-react';
 import { Separator } from '../ui/separator';
+import type { Payment } from '@/app/admin/dashboard/finance/actions';
+import type { ClassData } from '@/app/admin/dashboard/classes/actions';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { format, parseISO, isBefore, isAfter, endOfDay } from 'date-fns';
+
 
 type ViewStudentDetailsProps = {
     student: UserData;
+    paymentHistory: Payment[];
+    classHistory: ClassData[];
 }
 
 function getRoleBadgeVariant(role: string) {
     switch (role) {
         case 'admin':
             return 'default';
+        case 'supervisor':
+            return 'secondary';
+        case 'admin_clerk':
+            return 'secondary';
         case 'employee':
             return 'secondary';
         case 'student':
@@ -25,94 +36,222 @@ function getRoleBadgeVariant(role: string) {
     }
 }
 
+function getMethodBadgeVariant(method: string) {
+    switch (method) {
+        case 'Card':
+            return 'default';
+        case 'Bank Transfer':
+            return 'secondary';
+        case 'Cash':
+        case 'Other':
+            return 'outline';
+        default:
+            return 'outline';
+    }
+}
 
-export default function ViewStudentDetails({ student }: ViewStudentDetailsProps) {
+function getClassStatus(startDate: string, endDate: string): { text: 'Upcoming' | 'Active' | 'Completed'; icon: React.ReactNode; className: string } {
+    const now = new Date();
+    const start = parseISO(startDate);
+    const end = endOfDay(parseISO(endDate));
+    
+    if (isBefore(now, start)) {
+        return { text: 'Upcoming', icon: <Clock className="mr-2 h-4 w-4" />, className: 'bg-yellow-100 text-yellow-800' };
+    }
+    if (isAfter(now, end)) {
+        return { text: 'Completed', icon: <CheckCircle className="mr-2 h-4 w-4" />, className: 'bg-green-100 text-green-800' };
+    }
+    return { text: 'Active', icon: <Clock className="mr-2 h-4 w-4" />, className: 'bg-blue-100 text-blue-800' };
+}
+
+
+export default function ViewStudentDetails({ student, paymentHistory, classHistory }: ViewStudentDetailsProps) {
     
     const isStudent = student.roles.includes('student');
     const isEmployee = student.roles.includes('employee');
     const isUserOnly = student.roles.includes('user') && !isStudent && !isEmployee;
 
     return (
-        <Card className="max-w-2xl mx-auto">
-            <CardHeader>
-                <div className="flex items-center gap-4">
-                    <div className="bg-primary text-primary-foreground rounded-full p-3">
-                        <User className="h-8 w-8" />
+        <div className="space-y-8">
+            <Card className="max-w-4xl mx-auto">
+                <CardHeader>
+                    <div className="flex items-center gap-4">
+                        <div className="bg-primary text-primary-foreground rounded-full p-3">
+                            <User className="h-8 w-8" />
+                        </div>
+                        <div>
+                            <CardTitle className="text-3xl font-bold">{student.name}</CardTitle>
+                            <CardDescription>{student.email}</CardDescription>
+                        </div>
                     </div>
-                    <div>
-                        <CardTitle className="text-3xl font-bold">{student.name}</CardTitle>
-                        <CardDescription>{student.email}</CardDescription>
+                    <div className="flex flex-wrap gap-2 pt-4">
+                        {student.roles.map(role => (
+                            <Badge key={role} variant={getRoleBadgeVariant(role)} className="capitalize text-sm py-1 px-3">
+                                {role === 'admin' && <Shield className="mr-1.5 h-4 w-4" />}
+                                {role === 'supervisor' && <Shield className="mr-1.5 h-4 w-4" />}
+                                {role === 'admin_clerk' && <Shield className="mr-1.5 h-4 w-4" />}
+                                {role === 'employee' && <Building className="mr-1.5 h-4 w-4" />}
+                                {role === 'student' && <User className="mr-1.5 h-4 w-4" />}
+                                {role.replace('_', ' ')}
+                            </Badge>
+                        ))}
                     </div>
-                </div>
-                 <div className="flex flex-wrap gap-2 pt-4">
-                    {student.roles.map(role => (
-                        <Badge key={role} variant={getRoleBadgeVariant(role)} className="capitalize text-sm py-1 px-3">
-                            {role === 'admin' && <Shield className="mr-1.5 h-4 w-4" />}
-                            {role === 'employee' && <Building className="mr-1.5 h-4 w-4" />}
-                            {role === 'student' && <User className="mr-1.5 h-4 w-4" />}
-                            {role}
-                        </Badge>
-                    ))}
-                </div>
-            </CardHeader>
-            <CardContent className="space-y-6 pt-2">
+                </CardHeader>
+                <CardContent className="space-y-6 pt-2">
 
-                {(isStudent || isEmployee) && student.identityNumber && (
-                    <div>
-                        <Separator className="my-4" />
-                        <h3 className="text-lg font-semibold mb-3">Personal Information</h3>
-                        <div className="grid gap-4 sm:grid-cols-2">
-                             <div className="space-y-1">
-                                <Label className="text-muted-foreground">Identity Number</Label>
-                                <p className="font-medium text-lg">{student.identityNumber}</p>
+                    {(isStudent || isEmployee) && student.identityNumber && (
+                        <div>
+                            <Separator className="my-4" />
+                            <h3 className="text-lg font-semibold mb-3">Personal Information</h3>
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                <div className="space-y-1">
+                                    <Label className="text-muted-foreground">Identity Number</Label>
+                                    <p className="font-medium text-lg">{student.identityNumber}</p>
+                                </div>
                             </div>
                         </div>
-                    </div>
-                )}
-                 
-                {isUserOnly && (
-                    <div>
-                        <Separator className="my-4" />
-                        <h3 className="text-lg font-semibold mb-3">User Information</h3>
-                        <div className="grid gap-4 sm:grid-cols-2">
-                            <div className="space-y-1">
-                                <Label className="text-muted-foreground">System Number</Label>
-                                <p className="font-medium text-lg">{student.userNumber || 'N/A'}</p>
+                    )}
+                    
+                    {isUserOnly && (
+                        <div>
+                            <Separator className="my-4" />
+                            <h3 className="text-lg font-semibold mb-3">User Information</h3>
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                <div className="space-y-1">
+                                    <Label className="text-muted-foreground">System Number</Label>
+                                    <p className="font-medium text-lg">{student.userNumber || 'N/A'}</p>
+                                </div>
                             </div>
                         </div>
-                    </div>
-                )}
+                    )}
+                    
+                    {isStudent && (
+                        <div>
+                            <Separator className="my-4" />
+                            <h3 className="text-lg font-semibold mb-3">Student Information</h3>
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                <div className="space-y-1">
+                                    <Label className="text-muted-foreground">Student Number</Label>
+                                    <p className="font-medium text-lg">{student.studentNumber || 'N/A'}</p>
+                                </div>
+                            </div>
+                        </div>
+                    )}
                 
-                {isStudent && (
-                    <div>
-                        <Separator className="my-4" />
-                        <h3 className="text-lg font-semibold mb-3">Student Information</h3>
-                        <div className="grid gap-4 sm:grid-cols-2">
-                            <div className="space-y-1">
-                                <Label className="text-muted-foreground">Student Number</Label>
-                                <p className="font-medium text-lg">{student.studentNumber || 'N/A'}</p>
+                    {isEmployee && (
+                        <div>
+                            <Separator className="my-4" />
+                            <h3 className="text-lg font-semibold mb-3">Employee Information</h3>
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                <div className="space-y-1">
+                                    <Label className="text-muted-foreground">Employee Number</Label>
+                                    <p className="font-medium text-lg">{student.employeeNumber || 'N/A'}</p>
+                                </div>
+                                <div className="space-y-1">
+                                    <Label className="text-muted-foreground">Payroll Number</Label>
+                                    <p className="font-medium text-lg">{student.payrollNumber || 'N/A'}</p>
+                                </div>
                             </div>
                         </div>
-                    </div>
-                )}
-               
-                {isEmployee && (
-                    <div>
-                        <Separator className="my-4" />
-                        <h3 className="text-lg font-semibold mb-3">Employee Information</h3>
-                         <div className="grid gap-4 sm:grid-cols-2">
-                            <div className="space-y-1">
-                                <Label className="text-muted-foreground">Employee Number</Label>
-                                <p className="font-medium text-lg">{student.employeeNumber || 'N/A'}</p>
-                            </div>
-                            <div className="space-y-1">
-                                <Label className="text-muted-foreground">Payroll Number</Label>
-                                <p className="font-medium text-lg">{student.payrollNumber || 'N/A'}</p>
-                            </div>
-                        </div>
-                    </div>
-                )}
-            </CardContent>
-        </Card>
+                    )}
+                </CardContent>
+            </Card>
+
+            {isStudent && (
+                 <>
+                    <Card>
+                        <CardHeader>
+                            <CardTitle className="flex items-center gap-2"><School className="h-6 w-6" /> Class Enrollment History</CardTitle>
+                        </CardHeader>
+                        <CardContent className="p-0">
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>Course</TableHead>
+                                        <TableHead>Class Code</TableHead>
+                                        <TableHead>Dates</TableHead>
+                                        <TableHead>Status</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {classHistory.length > 0 ? (
+                                        classHistory.map((cls) => {
+                                            const status = getClassStatus(cls.startDate, cls.endDate);
+                                            return (
+                                                <TableRow key={cls.id}>
+                                                    <TableCell>
+                                                        <div className="font-medium">{cls.courseName}</div>
+                                                        <div className="text-sm text-muted-foreground">{cls.instructorName}</div>
+                                                    </TableCell>
+                                                    <TableCell>{cls.classCode}</TableCell>
+                                                    <TableCell>
+                                                        {format(parseISO(cls.startDate), 'dd MMM yyyy')} - {format(parseISO(cls.endDate), 'dd MMM yyyy')}
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <Badge variant="outline" className={status.className}>{status.icon}{status.text}</Badge>
+                                                    </TableCell>
+                                                </TableRow>
+                                            );
+                                        })
+                                    ) : (
+                                        <TableRow>
+                                            <TableCell colSpan={4} className="h-24 text-center">
+                                                No class history found for this student.
+                                            </TableCell>
+                                        </TableRow>
+                                    )}
+                                </TableBody>
+                            </Table>
+                        </CardContent>
+                    </Card>
+
+                    <Card>
+                        <CardHeader>
+                            <CardTitle className="flex items-center gap-2"><Wallet className="h-6 w-6" /> Payment History</CardTitle>
+                        </CardHeader>
+                        <CardContent className="p-0">
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>Payment Code</TableHead>
+                                        <TableHead>Date</TableHead>
+                                        <TableHead>Method</TableHead>
+                                        <TableHead className="text-right">Amount</TableHead>
+                                        <TableHead>Status</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {paymentHistory.length > 0 ? (
+                                        paymentHistory.map((payment) => (
+                                            <TableRow key={payment.id}>
+                                                <TableCell className="font-mono">{payment.paymentNumber ?? 'N/A'}</TableCell>
+                                                <TableCell>{format(parseISO(payment.paymentDate), 'dd MMM yyyy')}</TableCell>
+                                                <TableCell>
+                                                    <Badge variant={getMethodBadgeVariant(payment.paymentMethod)}>{payment.paymentMethod}</Badge>
+                                                </TableCell>
+                                                <TableCell className="text-right font-mono">{payment.amount.toFixed(2)}</TableCell>
+                                                <TableCell>
+                                                    {payment.allocated ? (
+                                                        <Badge variant="default" className="bg-green-100 text-green-800">Allocated</Badge>
+                                                    ) : (
+                                                        <Badge variant="secondary">Pending</Badge>
+                                                    )}
+                                                </TableCell>
+                                            </TableRow>
+                                        ))
+                                    ) : (
+                                        <TableRow>
+                                            <TableCell colSpan={5} className="h-24 text-center">
+                                                No payment history found for this student.
+                                            </TableCell>
+                                        </TableRow>
+                                    )}
+                                </TableBody>
+                            </Table>
+                        </CardContent>
+                    </Card>
+                 </>
+            )}
+        </div>
     );
 }

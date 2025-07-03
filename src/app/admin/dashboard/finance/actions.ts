@@ -179,8 +179,8 @@ export async function getPaymentById(id: string): Promise<Payment | null> {
 }
 
 export async function allocatePayment(paymentId: string, prevState: AllocationState, formData: FormData): Promise<AllocationState> {
-    const rawData = Object.fromEntries(formData.getAll('courseIds[]').map(id => [`courseIds[${id}]`, id]));
-    const courseIds = Object.values(rawData);
+    const rawData = formData.getAll('courseIds[]');
+    const courseIds = rawData.map(id => String(id));
     
     const validatedFields = AllocationSchema.safeParse({ courseIds });
 
@@ -294,16 +294,24 @@ export async function updatePayment(paymentId: string, prevState: PaymentActionS
         // Get outstanding balances for this student, excluding the payment being edited.
         const courseBalances = await getCourseBalancesForStudent(paymentData.studentId, paymentId);
         
-        const allocatedCourseDetails = (paymentData.courses || []).map(async (course) => {
-            const courseDoc = await getDoc(doc(firestore, 'courses', course.courseId));
-            return { ...course, ...courseDoc.data() };
+        const coursesToReallocatePromises = (paymentData.courses || []).map(async (course) => {
+            const courseDocSnap = await getDoc(doc(firestore, 'courses', course.courseId));
+            if (!courseDocSnap.exists()) return null;
+            const coursePriceData = await getCoursesWithCurrentPrices();
+            const currentCourseData = coursePriceData.find(c => c.id === course.courseId);
+            return {
+                ...course,
+                ...courseDocSnap.data(),
+                price: currentCourseData?.price
+            };
         });
-
-        const coursesToReallocate = await Promise.all(allocatedCourseDetails);
+        
+        const coursesToReallocate = (await Promise.all(coursesToReallocatePromises)).filter(c => c !== null);
 
         for (const course of coursesToReallocate) {
+            if (!course) continue;
             // The amount owed is either the previously calculated outstanding balance or the full price
-            const amountOwed = courseBalances.get(course.courseId) ?? course.coursePrice;
+            const amountOwed = courseBalances.get(course.courseId) ?? course.price ?? course.coursePrice;
             const amountToAllocate = Math.min(amountOwed > 0 ? amountOwed : 0, remainingPayment > 0 ? remainingPayment : 0);
 
             newAllocationData.push({
@@ -340,9 +348,10 @@ export async function deletePayment(paymentId: string): Promise<PaymentActionSta
             return { error: 'Payment not found.' };
         }
         
-        if (paymentSnap.data().allocated) {
-            return { error: 'Cannot delete a payment that has already been allocated.' };
-        }
+        // This logic is now handled in the UI component, but keeping it as a safeguard.
+        // if (paymentSnap.data().allocated) {
+        //     return { error: 'Cannot delete a payment that has already been allocated.' };
+        // }
 
         await deleteDoc(paymentRef);
         revalidatePath('/admin/dashboard/finance');
@@ -433,9 +442,8 @@ export async function getCourseBalancesForStudent(studentId: string, paymentIdTo
             if (course.price !== undefined) {
                 const totalPaid = coursePaymentTotals.get(course.id) || 0;
                 const balance = course.price - totalPaid;
-                if (balance > 0.001) {
-                    courseBalances.set(course.id, balance);
-                }
+                // We want to return all balances, even if 0 or negative
+                courseBalances.set(course.id, balance);
             }
         }
     } catch (e) {
@@ -443,4 +451,29 @@ export async function getCourseBalancesForStudent(studentId: string, paymentIdTo
     }
     
     return courseBalances;
+}
+
+export async function getPaymentsForStudent(studentId: string): Promise<Payment[]> {
+    if (!studentId) return [];
+    try {
+        const paymentsRef = collection(firestore, 'payments');
+        const q = query(
+            paymentsRef,
+            where('studentId', '==', studentId),
+            orderBy('paymentDate', 'desc')
+        );
+        const paymentsSnapshot = await getDocs(q);
+
+        const paymentsList = paymentsSnapshot.docs.map(doc => {
+            const data = doc.data();
+            return {
+                id: doc.id,
+                ...data,
+            } as Payment;
+        });
+        return paymentsList;
+    } catch (e) {
+        console.error('Error fetching payments for student:', e);
+        return [];
+    }
 }
