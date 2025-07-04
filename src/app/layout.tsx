@@ -36,7 +36,14 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning={true}>
-      <body className={`font-body antialiased ${inter.variable} ${spaceGrotesk.variable}`}>
+      <body
+        className={cn(
+          "font-body antialiased",
+          inter.variable,
+          spaceGrotesk.variable
+        )}
+        suppressHydrationWarning={true}
+      >
         {children}
         <Toaster />
       </body>
