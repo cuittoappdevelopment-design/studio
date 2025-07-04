@@ -1,3 +1,4 @@
+
 'use server';
 
 import { z } from 'zod';
@@ -96,9 +97,14 @@ export async function getCompanyDetails(): Promise<CompanyDetails | null> {
 
         return null;
     } catch (e) {
-        console.error('Error fetching company details:', e);
+        // If the error is due to permissions, we can expect this on public pages
+        // if the rules are not set for public read. We'll suppress the console error
+        // for this specific case and return null, allowing the app to use fallbacks.
         if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
-            console.error("Firestore permission denied. Check your security rules.");
+            // This is an expected "error" for unauthenticated users, so we don't log it.
+        } else {
+            // Log any other unexpected errors.
+            console.error('Error fetching company details:', e);
         }
         return null;
     }
