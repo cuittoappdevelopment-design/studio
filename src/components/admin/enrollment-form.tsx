@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useActionState, useEffect, useState, useMemo, startTransition, useRef } from 'react';
@@ -5,15 +6,15 @@ import { useFormStatus } from 'react-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
-import { Loader2, UserPlus, AlertCircle, CheckCircle } from 'lucide-react';
+import { Loader2, UserPlus, AlertCircle, CheckCircle, PlusCircle, Trash2 } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { enrollStudentInClasses, getClassesForStudent, type ClassData } from '@/app/admin/dashboard/classes/actions';
 import type { EnrollmentState } from '@/app/admin/dashboard/classes/actions';
 import type { UserData } from '@/app/admin/dashboard/actions';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Checkbox } from '../ui/checkbox';
 import { Skeleton } from '../ui/skeleton';
 import { Separator } from '../ui/separator';
+import { format, parseISO } from 'date-fns';
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -42,7 +43,7 @@ const initialState: EnrollmentState = {
 
 type EnrollmentFormProps = {
     students: UserData[];
-    allAvailableClasses: (ClassData & { enrolledCount: number })[];
+    allAvailableClasses: (ClassData & { enrolledCount: number; price?: number })[];
 };
 
 export default function EnrollmentForm({ students, allAvailableClasses }: EnrollmentFormProps) {
@@ -52,14 +53,16 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
     const [selectedStudentId, setSelectedStudentId] = useState<string>('');
     const [enrolledCourseIds, setEnrolledCourseIds] = useState<Set<string>>(new Set());
     const [isLoadingClasses, setIsLoadingClasses] = useState(false);
-    const [checkedClasses, setCheckedClasses] = useState<Set<string>>(new Set());
+    
+    const [classesToEnroll, setClassesToEnroll] = useState<(ClassData & { price?: number })[]>([]);
+    const [classToAdd, setClassToAdd] = useState<string>('');
 
     useEffect(() => {
         if (state?.message || state?.error) {
             // Refetch enrolled courses for the student to update the list
             fetchEnrolledCourses(selectedStudentId);
             // Clear selections on successful/failed submission
-            setCheckedClasses(new Set());
+            setClassesToEnroll([]);
         }
     }, [state, selectedStudentId]);
 
@@ -77,35 +80,45 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
 
     const handleStudentChange = (studentId: string) => {
         setSelectedStudentId(studentId);
-        setCheckedClasses(new Set()); // Reset checks when student changes
+        setClassesToEnroll([]); // Reset selections when student changes
         startTransition(() => {
             fetchEnrolledCourses(studentId);
         });
     };
 
-    const handleCheckboxChange = (classId: string, checked: boolean) => {
-        setCheckedClasses(prev => {
-            const newSet = new Set(prev);
-            if (checked) {
-                newSet.add(classId);
-            } else {
-                newSet.delete(classId);
-            }
-            return newSet;
-        });
-    }
-
-    const displayClasses = useMemo(() => {
+    const availableClassesForDropdown = useMemo(() => {
         if (!selectedStudentId) return [];
-        return allAvailableClasses.filter(cls => !enrolledCourseIds.has(cls.courseId));
-    }, [selectedStudentId, allAvailableClasses, enrolledCourseIds]);
+        const selectedClassIds = new Set(classesToEnroll.map(c => c.id));
+        return allAvailableClasses.filter(cls => 
+            !enrolledCourseIds.has(cls.courseId) && 
+            !selectedClassIds.has(cls.id)
+        );
+    }, [selectedStudentId, allAvailableClasses, enrolledCourseIds, classesToEnroll]);
+
+    const handleAddClass = () => {
+        if (!classToAdd) return;
+        const course = allAvailableClasses.find(c => c.id === classToAdd);
+        if (course) {
+            setClassesToEnroll(prev => [...prev, course]);
+            setClassToAdd('');
+        }
+    };
+    
+    const handleRemoveClass = (classId: string) => {
+        setClassesToEnroll(prev => prev.filter(c => c.id !== classId));
+    };
+
+    const totalAmount = useMemo(() => {
+        return classesToEnroll.reduce((sum, cls) => sum + (cls.price || 0), 0);
+    }, [classesToEnroll]);
+
 
     return (
         <Card>
             <form action={formAction} ref={formRef}>
                 <CardHeader>
                     <CardTitle>Enrollment Details</CardTitle>
-                    <CardDescription>First, select a student. Then, choose the classes to enroll them in.</CardDescription>
+                    <CardDescription>First, select a student. Then, add the classes to enroll them in.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
                     {state?.error && (
@@ -143,46 +156,75 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
                     {selectedStudentId && (
                         <>
                             <Separator />
-                            <div className="space-y-2">
-                                <Label>Select Classes</Label>
+                            <div className="space-y-4">
                                 {isLoadingClasses ? (
                                     <div className="space-y-2">
                                         <Skeleton className="h-10 w-full" />
                                         <Skeleton className="h-10 w-full" />
                                     </div>
                                 ) : (
-                                    displayClasses.length > 0 ? (
-                                        <div className="border rounded-md p-4 max-h-96 overflow-y-auto space-y-4">
-                                            {displayClasses.map(cls => (
-                                                <div key={cls.id} className="flex items-center space-x-3 rounded-md border p-3 hover:bg-accent/50">
-                                                    <Checkbox 
-                                                        id={`class-${cls.id}`} 
-                                                        name="classIds"
-                                                        value={cls.id}
-                                                        checked={checkedClasses.has(cls.id)}
-                                                        onCheckedChange={(checked) => handleCheckboxChange(cls.id, !!checked)}
-                                                    />
-                                                    <div className="grid gap-1.5 leading-none">
-                                                        <label htmlFor={`class-${cls.id}`} className="font-medium cursor-pointer">
-                                                            {cls.courseName} <span className="font-mono text-muted-foreground text-sm">({cls.classCode})</span>
-                                                        </label>
-                                                        <p className="text-sm text-muted-foreground">
-                                                            Instructor: {cls.instructorName} | Enrolled: {cls.enrolledCount} / {cls.classCapacity}
-                                                        </p>
-                                                    </div>
-                                                </div>
-                                            ))}
+                                    <>
+                                        <div className="space-y-2">
+                                            <Label>Select Classes to Add</Label>
+                                            <div className="flex items-start sm:items-center gap-2 flex-col sm:flex-row">
+                                                <Select value={classToAdd} onValueChange={setClassToAdd}>
+                                                    <SelectTrigger>
+                                                        <SelectValue placeholder="Select a class to add..." />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        {availableClassesForDropdown.length > 0 ? availableClassesForDropdown.map(cls => (
+                                                            <SelectItem key={cls.id} value={cls.id}>
+                                                                {cls.courseName} ({cls.classCode}) - {format(parseISO(cls.startDate), 'dd MMM yy')} - {(cls.price || 0).toFixed(2)}
+                                                            </SelectItem>
+                                                        )) : <div className="p-4 text-sm text-muted-foreground">No more available classes.</div>}
+                                                    </SelectContent>
+                                                </Select>
+                                                <Button type="button" onClick={handleAddClass} disabled={!classToAdd} className="w-full sm:w-auto">
+                                                    <PlusCircle className="mr-2 h-4 w-4" /> Add Class
+                                                </Button>
+                                            </div>
                                         </div>
-                                    ) : (
-                                        <p className="text-sm text-muted-foreground text-center py-4 border rounded-md">This student is already enrolled in all available courses, or no classes are available.</p>
-                                    )
+
+                                        <div className="space-y-2">
+                                            <Label>Classes to Enroll</Label>
+                                            {classesToEnroll.length > 0 ? (
+                                                <div className="border rounded-md p-2 space-y-2">
+                                                    {classesToEnroll.map(cls => (
+                                                        <div key={cls.id} className="flex items-center justify-between p-1">
+                                                            <input type="hidden" name="classIds" value={cls.id} />
+                                                            <div>
+                                                                <p className="font-medium">{cls.courseName}</p>
+                                                                <p className="text-xs text-muted-foreground">
+                                                                    {cls.classCode} | Price: {(cls.price || 0).toFixed(2)}
+                                                                </p>
+                                                            </div>
+                                                            <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleRemoveClass(cls.id)}>
+                                                                <Trash2 className="h-4 w-4 text-destructive" />
+                                                            </Button>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            ) : (
+                                                <div className="text-center py-4 border rounded-md text-sm text-muted-foreground">
+                                                    No classes selected for enrollment.
+                                                </div>
+                                            )}
+                                        </div>
+                                        
+                                        {classesToEnroll.length > 0 && (
+                                            <div className="flex justify-end items-center gap-4 border-t pt-4 mt-4">
+                                                <span className="font-semibold">Total Amount:</span>
+                                                <span className="text-xl font-bold font-mono">{(totalAmount).toFixed(2)}</span>
+                                            </div>
+                                        )}
+                                    </>
                                 )}
                             </div>
                         </>
                     )}
 
                 </CardContent>
-                {selectedStudentId && (
+                {selectedStudentId && classesToEnroll.length > 0 && (
                     <CardFooter>
                         <SubmitButton />
                     </CardFooter>

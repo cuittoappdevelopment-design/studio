@@ -1,7 +1,9 @@
+
 'use server';
 
 import { getUsers } from '../actions';
-import { getClasses } from '../classes/actions';
+import { getClasses, type ClassData } from '../classes/actions';
+import { getCoursesWithCurrentPrices } from '../prices/actions';
 import EnrollmentForm from '@/components/admin/enrollment-form';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
@@ -13,12 +15,21 @@ export default async function StudentEnrollmentPage() {
     const students = allUsers.filter(user => user.roles.includes('student'));
 
     const allClasses = await getClasses();
-    // Filter out completed classes
-    const availableClasses = allClasses.filter(c => {
-        const now = new Date();
-        const end = endOfDay(parseISO(c.endDate));
-        return !isAfter(now, end);
-    });
+    const coursesWithPrices = await getCoursesWithCurrentPrices();
+
+    const coursesPriceMap = new Map(coursesWithPrices.map(c => [c.id, c.price]));
+
+    // Filter out completed classes and add price information
+    const availableClasses = allClasses
+        .filter(c => {
+            const now = new Date();
+            const end = endOfDay(parseISO(c.endDate));
+            return !isAfter(now, end);
+        })
+        .map(c => ({
+            ...c,
+            price: coursesPriceMap.get(c.courseId)
+        }));
 
     return (
         <div className="p-4 md:p-8">
