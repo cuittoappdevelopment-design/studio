@@ -17,7 +17,7 @@ export default async function StudentEnrollmentPage() {
     const allClasses = await getClasses();
     const coursesWithPrices = await getCoursesWithCurrentPrices();
 
-    const coursesPriceMap = new Map(coursesWithPrices.map(c => [c.id, c.price]));
+    const coursesInfoMap = new Map(coursesWithPrices.map(c => [c.id, { price: c.price, courseCode: c.courseCode }]));
 
     // Filter out completed classes and add price information
     const availableClasses = allClasses
@@ -26,10 +26,14 @@ export default async function StudentEnrollmentPage() {
             const end = endOfDay(parseISO(c.endDate));
             return !isAfter(now, end);
         })
-        .map(c => ({
-            ...c,
-            price: coursesPriceMap.get(c.courseId)
-        }));
+        .map(c => {
+            const courseInfo = coursesInfoMap.get(c.courseId);
+            return {
+                ...c,
+                price: courseInfo?.price,
+                courseCode: courseInfo?.courseCode,
+            };
+        });
 
     return (
         <div className="p-4 md:p-8">

@@ -43,7 +43,7 @@ const initialState: EnrollmentState = {
 
 type EnrollmentFormProps = {
     students: UserData[];
-    allAvailableClasses: (ClassData & { enrolledCount: number; price?: number })[];
+    allAvailableClasses: (ClassData & { enrolledCount: number; price?: number; courseCode?: string | null })[];
 };
 
 export default function EnrollmentForm({ students, allAvailableClasses }: EnrollmentFormProps) {
@@ -54,7 +54,7 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
     const [enrolledCourseIds, setEnrolledCourseIds] = useState<Set<string>>(new Set());
     const [isLoadingClasses, setIsLoadingClasses] = useState(false);
     
-    const [classesToEnroll, setClassesToEnroll] = useState<(ClassData & { price?: number })[]>([]);
+    const [classesToEnroll, setClassesToEnroll] = useState<(ClassData & { price?: number; courseCode?: string | null })[]>([]);
     const [classToAdd, setClassToAdd] = useState<string>('');
 
     useEffect(() => {
@@ -88,11 +88,16 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
 
     const availableClassesForDropdown = useMemo(() => {
         if (!selectedStudentId) return [];
+        
         const selectedClassIds = new Set(classesToEnroll.map(c => c.id));
+        const selectedCourseCodes = new Set(classesToEnroll.map(c => c.courseCode).filter(Boolean));
+
         const sorted = [...allAvailableClasses].sort((a,b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime());
+        
         return sorted.filter(cls => 
             !enrolledCourseIds.has(cls.courseId) && 
-            !selectedClassIds.has(cls.id)
+            !selectedClassIds.has(cls.id) &&
+            (!cls.courseCode || !selectedCourseCodes.has(cls.courseCode))
         );
     }, [selectedStudentId, allAvailableClasses, enrolledCourseIds, classesToEnroll]);
 
