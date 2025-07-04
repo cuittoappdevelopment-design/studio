@@ -100,7 +100,7 @@ export async function getCompanyDetails(): Promise<CompanyDetails | null> {
         // If the error is due to permissions, we can expect this on public pages
         // if the rules are not set for public read. We'll suppress the console error
         // for this specific case and return null, allowing the app to use fallbacks.
-        if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
+        if (e instanceof Error && ((e as any).code === 'permission-denied' || e.message.includes('insufficient permissions'))) {
             // This is an expected "error" for unauthenticated users, so we don't log it.
         } else {
             // Log any other unexpected errors.
