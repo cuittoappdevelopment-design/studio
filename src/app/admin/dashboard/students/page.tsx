@@ -55,7 +55,7 @@ export default function StudentManagementPage() {
             <Button asChild variant="outline">
                 <Link href="/admin/dashboard/enrollment">
                     <UserPlus className="mr-2 h-4 w-4" />
-                    Bulk Enrollment
+                    Student Enrollment
                 </Link>
             </Button>
             <Button asChild variant="outline">

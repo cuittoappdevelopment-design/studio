@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
 import { isAfter, parseISO, endOfDay } from 'date-fns';
 
-export default async function BulkEnrollmentPage() {
+export default async function StudentEnrollmentPage() {
     const allUsers = await getUsers();
     const students = allUsers.filter(user => user.roles.includes('student'));
 
@@ -32,7 +32,7 @@ export default async function BulkEnrollmentPage() {
                     </Button>
                 </div>
                  <div>
-                    <h1 className="text-3xl font-bold font-headline">Bulk Student Enrollment</h1>
+                    <h1 className="text-3xl font-bold font-headline">Student Enrollment</h1>
                     <p className="text-muted-foreground mt-1">
                         Select a student to enroll them in one or more available classes.
                     </p>
