@@ -189,18 +189,18 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
                                         <div className="space-y-2">
                                             <Label>Classes to Enroll</Label>
                                             {classesToEnroll.length > 0 ? (
-                                                <div className="border rounded-md p-2 space-y-2">
+                                                <div className="border rounded-md divide-y divide-border">
                                                     {classesToEnroll.map(cls => (
-                                                        <div key={cls.id} className="flex items-center justify-between p-1">
+                                                        <div key={cls.id} className="flex items-center justify-between p-3">
                                                             <input type="hidden" name="classIds" value={cls.id} />
-                                                            <div>
-                                                                <p className="font-medium">#{cls.classIdNumber} - {cls.courseName}</p>
-                                                                <p className="text-xs text-muted-foreground">
-                                                                    {cls.classCode} | Price: {(cls.price || 0).toFixed(2)}
-                                                                </p>
+                                                            <div className="flex items-center gap-x-4 gap-y-1 flex-wrap flex-grow">
+                                                                <p className="font-medium whitespace-nowrap">#{cls.classIdNumber} - {cls.courseName}</p>
+                                                                <p className="text-sm text-muted-foreground whitespace-nowrap">{cls.classCode}</p>
+                                                                <p className="text-sm text-muted-foreground whitespace-nowrap">Price: <span className="font-mono">{(cls.price || 0).toFixed(2)}</span></p>
                                                             </div>
-                                                            <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleRemoveClass(cls.id)}>
+                                                            <Button type="button" variant="ghost" size="icon" className="h-8 w-8 flex-shrink-0" onClick={() => handleRemoveClass(cls.id)}>
                                                                 <Trash2 className="h-4 w-4 text-destructive" />
+                                                                <span className="sr-only">Remove {cls.courseName}</span>
                                                             </Button>
                                                         </div>
                                                     ))}
