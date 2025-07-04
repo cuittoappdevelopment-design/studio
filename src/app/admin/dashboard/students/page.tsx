@@ -7,7 +7,7 @@ import StudentList from '@/components/admin/student-list';
 import { Skeleton } from '@/components/ui/skeleton';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { Users } from 'lucide-react';
+import { Users, UserPlus } from 'lucide-react';
 
 export default function StudentManagementPage() {
   const [role, setRole] = useState<string | null>(null);
@@ -53,9 +53,15 @@ export default function StudentManagementPage() {
         <div className="flex flex-wrap items-start gap-2">
             {canAdd && <StudentManagement />}
             <Button asChild variant="outline">
+                <Link href="/admin/dashboard/enrollment">
+                    <UserPlus className="mr-2 h-4 w-4" />
+                    Bulk Enrollment
+                </Link>
+            </Button>
+            <Button asChild variant="outline">
                 <Link href="/admin/dashboard/classes">
                     <Users className="mr-2 h-4 w-4" />
-                    Manage Enrollments
+                    Manage Classes
                 </Link>
             </Button>
         </div>

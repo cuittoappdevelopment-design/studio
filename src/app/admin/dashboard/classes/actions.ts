@@ -2,7 +2,7 @@
 
 import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
-import { collection, addDoc, getDoc, doc, getDocs, updateDoc, arrayUnion, arrayRemove, deleteDoc } from 'firebase/firestore';
+import { collection, addDoc, getDoc, doc, getDocs, updateDoc, arrayUnion, arrayRemove, deleteDoc, writeBatch } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
 import { add, format, parseISO, addBusinessDays } from 'date-fns';
 import type { UserData } from '../actions';
@@ -42,6 +42,12 @@ const EnrollStudentSchema = z.object({
   studentId: z.string().min(1, 'Please select a student to enroll.'),
 });
 
+const EnrollStudentInClassesSchema = z.object({
+  studentId: z.string().min(1, 'Please select a student.'),
+  classIds: z.array(z.string()).min(1, 'Please select at least one class to enroll.'),
+});
+
+
 export type EnrolledStudent = {
   studentId: string;
   studentName: string;
@@ -68,6 +74,12 @@ export type ClassData = {
 };
 
 export type ClassActionState = {
+  message?: string | null;
+  error?: string | null;
+  errors?: any;
+};
+
+export type EnrollmentState = {
   message?: string | null;
   error?: string | null;
   errors?: any;
@@ -322,5 +334,96 @@ export async function getClassesForStudent(studentId: string): Promise<ClassData
     } catch (e) {
         console.error('Error fetching classes for student:', e);
         return [];
+    }
+}
+
+export async function enrollStudentInClasses(prevState: EnrollmentState, formData: FormData): Promise<EnrollmentState> {
+    const studentId = formData.get('studentId') as string;
+    const classIds = formData.getAll('classIds') as string[];
+
+    const validatedFields = EnrollStudentInClassesSchema.safeParse({ studentId, classIds });
+
+    if (!validatedFields.success) {
+      return {
+        error: 'Invalid data provided. Please select a student and at least one class.',
+        errors: validatedFields.error.flatten().fieldErrors,
+      };
+    }
+
+    try {
+        const studentRef = doc(firestore, 'users', studentId);
+        const studentSnap = await getDoc(studentRef);
+        if (!studentSnap.exists()) {
+          return { error: 'Selected student not found.' };
+        }
+        const studentData = studentSnap.data() as UserData;
+
+        // Get courses student is already in
+        const enrolledClasses = await getClassesForStudent(studentId);
+        const enrolledCourseIds = new Set(enrolledClasses.map(c => c.courseId));
+
+        const batch = writeBatch(firestore);
+        const successMessages: string[] = [];
+        const errorMessages: string[] = [];
+
+        for (const classId of classIds) {
+            const classRef = doc(firestore, 'classes', classId);
+            const classSnap = await getDoc(classRef);
+
+            if (!classSnap.exists()) {
+                errorMessages.push(`Class with ID ${classId} not found.`);
+                continue;
+            }
+
+            const classData = classSnap.data() as ClassData;
+
+            if (enrolledCourseIds.has(classData.courseId)) {
+                errorMessages.push(`Student is already enrolled in course '${classData.courseName}' (Class: ${classData.classCode}).`);
+                continue;
+            }
+            if ((classData.enrolledStudents?.length || 0) >= classData.classCapacity) {
+                errorMessages.push(`Class '${classData.classCode}' is at full capacity.`);
+                continue;
+            }
+            if (classData.enrolledStudents?.some(s => s.studentId === studentId)) {
+                errorMessages.push(`Student is already in class '${classData.classCode}'.`);
+                continue;
+            }
+
+            const newEnrolledStudent: EnrolledStudent = {
+                studentId,
+                studentName: studentData.name,
+                studentNumber: studentData.studentNumber,
+                enrolledAt: new Date().toISOString(),
+            };
+
+            batch.update(classRef, { enrolledStudents: arrayUnion(newEnrolledStudent) });
+            successMessages.push(classData.classCode);
+            enrolledCourseIds.add(classData.courseId); // Prevent enrolling in same course in same transaction
+        }
+        
+        if (errorMessages.length > 0 && successMessages.length === 0) {
+            return { error: `Enrollment failed for all selected classes. Errors: ${errorMessages.join('; ')}` };
+        }
+
+        await batch.commit();
+
+        revalidatePath('/admin/dashboard/enrollment');
+        revalidatePath('/admin/dashboard/classes');
+        revalidatePath(`/admin/dashboard/students/${studentId}/view`);
+        
+        let finalMessage = successMessages.length > 0 ? `Successfully enrolled student in classes: ${successMessages.join(', ')}.` : '';
+        if (errorMessages.length > 0) {
+             return { message: `${finalMessage} Some enrollments failed: ${errorMessages.join('; ')}` };
+        }
+
+        return { message: finalMessage };
+
+    } catch (e) {
+        console.error('Error enrolling student in classes:', e);
+        if (e instanceof Error && e.message.includes('permission-denied')) {
+          return { error: 'Database permission denied.' };
+        }
+        return { error: 'An unexpected error occurred.' };
     }
 }
