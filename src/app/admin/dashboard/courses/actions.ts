@@ -12,6 +12,8 @@ const CourseSchema = z.object({
   name: z.string().min(1, 'Course name is required.'),
   description: z.string().optional(),
   courseCode: z.string().optional(),
+  price: z.coerce.number().positive('Price must be a positive number.'),
+  validFrom: z.string().min(1, 'Effective date is required.'),
 });
 
 export type Course = z.infer<typeof CourseSchema> & {
@@ -61,6 +63,8 @@ export type CourseActionState = {
     name?: string[];
     description?: string[];
     courseCode?: string[];
+    price?: string[];
+    validFrom?: string[];
   }
 };
 
@@ -101,6 +105,8 @@ export async function addCourse(prevState: CourseActionState, formData: FormData
         name: formData.get('name'),
         description: formData.get('description'),
         courseCode: formData.get('courseCode'),
+        price: formData.get('price'),
+        validFrom: formData.get('validFrom'),
     });
 
     if (!validatedFields.success) {
@@ -110,7 +116,7 @@ export async function addCourse(prevState: CourseActionState, formData: FormData
         };
     }
     
-    const { name, description, courseCode } = validatedFields.data;
+    const { name, description, courseCode, price, validFrom } = validatedFields.data;
 
     try {
         // 1. Create the initial course document
@@ -123,11 +129,21 @@ export async function addCourse(prevState: CourseActionState, formData: FormData
         };
         const courseRef = await addDoc(collection(firestore, 'courses'), courseData);
 
+        // 2. Add the initial price for the course
+        const priceData = {
+            courseId: courseRef.id,
+            price,
+            validFrom,
+            createdAt: new Date().toISOString(),
+        };
+        await addDoc(collection(firestore, 'coursePrices'), priceData);
+
+
         const modulesToAdd: Module[] = [];
         const assignmentsToAdd: Assignment[] = [];
         const currentDate = new Date().toISOString();
 
-        // 2. If courseCode is provided, fetch and add corresponding active modules
+        // 3. If courseCode is provided, fetch and add corresponding active modules
         if (courseCode) {
             const modulesRef = collection(firestore, 'modules');
             const q = query(modulesRef, where('courseCode', '==', courseCode.toUpperCase()), where('active', '==', true));
@@ -147,7 +163,7 @@ export async function addCourse(prevState: CourseActionState, formData: FormData
             });
         }
 
-        // 3. Fetch and add default assignments
+        // 4. Fetch and add default assignments
         const requiredAssignments = ['Final Assessment', 'Practical Assessment', 'Class Test 1'];
         const assignmentsRef = collection(firestore, 'assignments');
         const qAssignments = query(assignmentsRef, where('name', 'in', requiredAssignments));
@@ -172,7 +188,7 @@ export async function addCourse(prevState: CourseActionState, formData: FormData
             assignmentsToAdd.push(newAssignment);
         });
         
-        // 4. Update the course with the new modules and assignments
+        // 5. Update the course with the new modules and assignments
         if (modulesToAdd.length > 0 || assignmentsToAdd.length > 0) {
             await updateDoc(courseRef, {
                 modules: modulesToAdd,
@@ -181,7 +197,8 @@ export async function addCourse(prevState: CourseActionState, formData: FormData
         }
 
         revalidatePath('/admin/dashboard/courses');
-        return { message: `Course "${name}" added successfully with default modules and assignments.` };
+        revalidatePath('/admin/dashboard/prices');
+        return { message: `Course "${name}" and its initial price have been added successfully.` };
     } catch (e) {
         console.error('Error adding course:', e);
         if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
