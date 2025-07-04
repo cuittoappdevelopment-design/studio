@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useActionState, useEffect, useState, useMemo, startTransition, useRef } from 'react';
@@ -14,7 +13,8 @@ import type { UserData } from '@/app/admin/dashboard/actions';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '../ui/skeleton';
 import { Separator } from '../ui/separator';
-import { format, parseISO } from 'date-fns';
+import { format, parseISO, isAfter } from 'date-fns';
+import { useToast } from '@/hooks/use-toast';
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -49,6 +49,7 @@ type EnrollmentFormProps = {
 export default function EnrollmentForm({ students, allAvailableClasses }: EnrollmentFormProps) {
     const [state, formAction] = useActionState(enrollStudentInClasses, initialState);
     const formRef = useRef<HTMLFormElement>(null);
+    const { toast } = useToast();
 
     const [selectedStudentId, setSelectedStudentId] = useState<string>('');
     const [enrolledCourseIds, setEnrolledCourseIds] = useState<Set<string>>(new Set());
@@ -85,6 +86,12 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
             fetchEnrolledCourses(studentId);
         });
     };
+    
+    const sortedClassesToEnroll = useMemo(() => {
+        return [...classesToEnroll].sort((a, b) => 
+            parseISO(a.startDate).getTime() - parseISO(b.startDate).getTime()
+        );
+    }, [classesToEnroll]);
 
     const availableClassesForDropdown = useMemo(() => {
         if (!selectedStudentId) return [];
@@ -103,11 +110,55 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
 
     const handleAddClass = () => {
         if (!classToAdd) return;
-        const course = allAvailableClasses.find(c => c.id === classToAdd);
-        if (course) {
-            setClassesToEnroll(prev => [...prev, course]);
-            setClassToAdd('');
+        const newClass = allAvailableClasses.find(c => c.id === classToAdd);
+        if (!newClass) return;
+
+        if (classesToEnroll.length > 0) {
+            const currentSelectionSorted = [...classesToEnroll].sort((a, b) => 
+                parseISO(a.startDate).getTime() - parseISO(b.startDate).getTime()
+            );
+            const latestClassInSelection = currentSelectionSorted[currentSelectionSorted.length - 1];
+
+            if (!isAfter(parseISO(newClass.startDate), parseISO(latestClassInSelection.endDate))) {
+                toast({
+                    variant: 'destructive',
+                    title: 'Invalid Class Order',
+                    description: `The start date for "${newClass.courseName}" must be after the end date of "${latestClassInSelection.courseName}".`,
+                });
+                return;
+            }
+            
+            const gradeProgression = ['E', 'D', 'C', 'B', 'A'];
+            const arAllowedAfter = ['C', 'B', 'A'];
+            const prevCode = latestClassInSelection.courseCode?.toUpperCase();
+            const nextCode = newClass.courseCode?.toUpperCase();
+            let isProgressionValid = false;
+
+            if (prevCode && nextCode) {
+                 const prevIndex = gradeProgression.indexOf(prevCode);
+                 const nextIndex = gradeProgression.indexOf(nextCode);
+                 if (prevIndex !== -1 && nextIndex !== -1 && nextIndex === prevIndex + 1) {
+                     isProgressionValid = true;
+                 } else if (arAllowedAfter.includes(prevCode) && nextCode === 'AR') {
+                    const hasAR = classesToEnroll.some(c => c.courseCode?.toUpperCase() === 'AR');
+                    if (!hasAR) {
+                        isProgressionValid = true;
+                    }
+                 }
+            }
+
+            if (!isProgressionValid) {
+                 toast({
+                    variant: 'destructive',
+                    title: 'Invalid Course Progression',
+                    description: `Course "${newClass.courseName}" cannot be taken after "${latestClassInSelection.courseName}" in this sequence.`,
+                });
+                return;
+            }
         }
+
+        setClassesToEnroll(prev => [...prev, newClass]);
+        setClassToAdd('');
     };
     
     const handleRemoveClass = (classId: string) => {
@@ -193,9 +244,9 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
 
                                         <div className="space-y-2">
                                             <Label>Classes to Enroll</Label>
-                                            {classesToEnroll.length > 0 ? (
+                                            {sortedClassesToEnroll.length > 0 ? (
                                                 <div className="border rounded-md divide-y divide-border">
-                                                    {classesToEnroll.map(cls => (
+                                                    {sortedClassesToEnroll.map(cls => (
                                                         <div key={cls.id} className="flex items-center justify-between p-3">
                                                             <input type="hidden" name="classIds" value={cls.id} />
                                                             <div className="flex items-center gap-x-4 gap-y-1 flex-wrap flex-grow">
@@ -217,7 +268,7 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
                                             )}
                                         </div>
                                         
-                                        {classesToEnroll.length > 0 && (
+                                        {sortedClassesToEnroll.length > 0 && (
                                             <div className="flex justify-end items-center gap-4 border-t pt-4 mt-4">
                                                 <span className="font-semibold">Total Amount:</span>
                                                 <span className="text-xl font-bold font-mono">{(totalAmount).toFixed(2)}</span>
@@ -230,7 +281,7 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
                     )}
 
                 </CardContent>
-                {selectedStudentId && classesToEnroll.length > 0 && (
+                {selectedStudentId && sortedClassesToEnroll.length > 0 && (
                     <CardFooter>
                         <SubmitButton />
                     </CardFooter>
