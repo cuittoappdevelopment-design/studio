@@ -3,8 +3,7 @@
 import { getClassById } from '../actions';
 import { getCourseById } from '../../courses/actions';
 import { getUsers } from '../../actions';
-import EditClassForm from '@/components/admin/edit-class-form';
-import ManageEnrollment from '@/components/admin/manage-enrollment';
+import ClassManagementView from '@/components/admin/class-management-view';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
@@ -115,10 +114,13 @@ export default async function ManageClassPage({ params }: { params: { id: string
                     </p>
                 </div>
 
-                <div className="grid md:grid-cols-2 gap-8 items-start">
-                    <EditClassForm classData={classData} course={course} instructors={allInstructors} isCompleted={isCompleted} />
-                    <ManageEnrollment classData={classData} allStudents={allStudents} isCompleted={isCompleted} />
-                </div>
+                <ClassManagementView
+                    classData={classData}
+                    course={course}
+                    allStudents={allStudents}
+                    allInstructors={allInstructors}
+                    isCompleted={isCompleted}
+                />
             </div>
         </div>
     );
