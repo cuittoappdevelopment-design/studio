@@ -101,7 +101,9 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
 
         const sorted = [...allAvailableClasses].sort((a,b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime());
         
-        return sorted.filter(cls => 
+        return sorted.filter(cls =>
+            cls.price !== undefined &&
+            cls.price > 0 &&
             !enrolledCourseIds.has(cls.courseId) && 
             !selectedClassIds.has(cls.id) &&
             (!cls.courseCode || !selectedCourseCodes.has(cls.courseCode))
@@ -231,9 +233,9 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
                                                     <SelectContent>
                                                         {availableClassesForDropdown.length > 0 ? availableClassesForDropdown.map(cls => (
                                                             <SelectItem key={cls.id} value={cls.id}>
-                                                                #{cls.classIdNumber} - {cls.courseName} ({cls.classCode}) - {format(parseISO(cls.startDate), 'dd MMM yy')} - {(cls.price || 0).toFixed(2)}
+                                                                #{cls.classIdNumber} - {cls.courseName} ({cls.courseCode}) - {format(parseISO(cls.startDate), 'dd MMM yy')} - {(cls.price || 0).toFixed(2)}
                                                             </SelectItem>
-                                                        )) : <div className="p-4 text-sm text-muted-foreground">No more available classes.</div>}
+                                                        )) : <div className="p-4 text-sm text-muted-foreground">No available classes with a valid price.</div>}
                                                     </SelectContent>
                                                 </Select>
                                                 <Button type="button" onClick={handleAddClass} disabled={!classToAdd} className="w-full sm:w-auto">
