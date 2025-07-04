@@ -33,7 +33,7 @@ function SubmitButton() {
   );
 }
 
-function EnrolledStudentList({ classId, students }: { classId: string, students: EnrolledStudent[] }) {
+function EnrolledStudentList({ classId, students, isCompleted }: { classId: string, students: EnrolledStudent[], isCompleted: boolean }) {
     const { toast } = useToast();
 
     const handleUnenroll = async (studentId: string, studentName: string) => {
@@ -57,7 +57,7 @@ function EnrolledStudentList({ classId, students }: { classId: string, students:
                         <p className="font-medium">{student.studentName}</p>
                         <p className="text-sm text-muted-foreground">{student.studentNumber}</p>
                     </div>
-                    <Button variant="outline" size="icon" onClick={() => handleUnenroll(student.studentId, student.studentName)}>
+                    <Button variant="outline" size="icon" onClick={() => handleUnenroll(student.studentId, student.studentName)} disabled={isCompleted}>
                         <Trash2 className="h-4 w-4" />
                         <span className="sr-only">Unenroll student</span>
                     </Button>
@@ -127,7 +127,7 @@ function EnrollmentForm({
     )
 }
 
-export default function ManageEnrollment({ classData, allStudents }: { classData: ClassData, allStudents: UserData[] }) {
+export default function ManageEnrollment({ classData, allStudents, isCompleted }: { classData: ClassData, allStudents: UserData[], isCompleted: boolean }) {
     const [isFormVisible, setIsFormVisible] = useState(false);
     
     const availableStudents = useMemo(() => {
@@ -150,7 +150,7 @@ export default function ManageEnrollment({ classData, allStudents }: { classData
                 </CardDescription>
             </CardHeader>
             <CardContent>
-                <EnrolledStudentList classId={classData.id} students={classData.enrolledStudents || []} />
+                <EnrolledStudentList classId={classData.id} students={classData.enrolledStudents || []} isCompleted={isCompleted} />
             </CardContent>
 
             <Separator />
@@ -173,11 +173,12 @@ export default function ManageEnrollment({ classData, allStudents }: { classData
                     </div>
                 ) : (
                     <div className="w-full">
-                        <Button onClick={() => setIsFormVisible(true)} disabled={isFull} className="w-full">
+                        <Button onClick={() => setIsFormVisible(true)} disabled={isFull || isCompleted} className="w-full">
                             <UserPlus className="mr-2 h-4 w-4" />
                             Enroll New Student
                         </Button>
-                        {isFull && <p className="text-sm font-medium text-destructive text-center mt-2">Class is full.</p>}
+                        {isFull && !isCompleted && <p className="text-sm font-medium text-destructive text-center mt-2">Class is full.</p>}
+                        {isCompleted && <p className="text-sm font-medium text-destructive text-center mt-2">Enrollment is closed for completed classes.</p>}
                     </div>
                 )}
             </CardFooter>

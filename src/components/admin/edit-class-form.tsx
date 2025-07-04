@@ -44,7 +44,7 @@ const initialState: ClassActionState = {
   errors: {},
 };
 
-export default function EditClassForm({ classData, course, instructors }: { classData: ClassData, course: Course, instructors: UserData[] }) {
+export default function EditClassForm({ classData, course, instructors, isCompleted }: { classData: ClassData, course: Course, instructors: UserData[], isCompleted: boolean }) {
   const [isEditing, setIsEditing] = useState(false);
   const updateClassAction = updateClass.bind(null, classData.id);
   const [state, formAction] = useActionState(updateClassAction, initialState);
@@ -111,6 +111,13 @@ export default function EditClassForm({ classData, course, instructors }: { clas
             </CardHeader>
             <CardContent>
                 <p className="text-sm text-muted-foreground">Click the button below to make changes to the class schedule, instructor, capacity, and other details.</p>
+                 {isCompleted && (
+                    <Alert variant="destructive" className="mt-4">
+                        <AlertCircle className="h-4 w-4" />
+                        <AlertTitle>Class Completed</AlertTitle>
+                        <AlertDescription>This class has been completed and can no longer be edited.</AlertDescription>
+                    </Alert>
+                )}
                 {state?.message && !state.error && (
                     <Alert variant="default" className="mt-4 bg-green-50 border-green-200 text-green-800 dark:bg-green-950 dark:border-green-800 dark:text-green-200 [&>svg]:text-green-600">
                     <CheckCircle className="h-4 w-4" />
@@ -120,7 +127,7 @@ export default function EditClassForm({ classData, course, instructors }: { clas
                 )}
             </CardContent>
             <CardFooter>
-                <Button onClick={() => setIsEditing(true)}>
+                <Button onClick={() => setIsEditing(true)} disabled={isCompleted}>
                     <Pencil className="mr-2 h-4 w-4" />
                     Edit Details
                 </Button>
