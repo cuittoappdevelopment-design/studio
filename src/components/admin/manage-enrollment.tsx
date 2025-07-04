@@ -54,8 +54,10 @@ function EnrolledStudentList({ classId, students, isCompleted }: { classId: stri
             {students.map(student => (
                 <li key={student.studentId} className="flex justify-between items-center border-b pb-3 last:border-b-0 gap-2">
                     <div>
-                        <p className="font-medium">{student.studentName}</p>
-                        <p className="text-sm text-muted-foreground">{student.studentNumber}</p>
+                        <p className="font-medium">
+                            {student.studentName}
+                            <span className="text-sm text-muted-foreground"> ({student.studentNumber})</span>
+                        </p>
                     </div>
                     <Button variant="outline" size="icon" onClick={() => handleUnenroll(student.studentId, student.studentName)} disabled={isCompleted}>
                         <Trash2 className="h-4 w-4" />
