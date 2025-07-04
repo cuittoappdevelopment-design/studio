@@ -153,9 +153,15 @@ export default function EditClassForm({ classData, course, instructors, isComple
                 <AlertDescription>{state.error}</AlertDescription>
                 </Alert>
             )}
-            <div className="space-y-2">
-                <Label>Course Name</Label>
-                <Input defaultValue={classData.courseName} disabled />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="space-y-2">
+                  <Label>Course Name</Label>
+                  <Input defaultValue={classData.courseName} disabled />
+              </div>
+              <div className="space-y-2">
+                  <Label>Class ID</Label>
+                  <Input defaultValue={`#${classData.classIdNumber}`} disabled />
+              </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

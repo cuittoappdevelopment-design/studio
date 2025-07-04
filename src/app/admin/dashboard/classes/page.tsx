@@ -59,7 +59,7 @@ function ClassList({ classes }: { classes: Array<ClassData & { enrolledCount: nu
         );
     }
     
-    const sortedClasses = [...classes].sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime());
+    const sortedClasses = [...classes].sort((a, b) => (a.classIdNumber || 0) - (b.classIdNumber || 0));
 
     return (
         <Card>
@@ -71,6 +71,7 @@ function ClassList({ classes }: { classes: Array<ClassData & { enrolledCount: nu
                 <Table>
                     <TableHeader>
                         <TableRow>
+                            <TableHead>Class ID</TableHead>
                             <TableHead>Course</TableHead>
                             <TableHead>Instructor</TableHead>
                             <TableHead>Class Code</TableHead>
@@ -85,6 +86,9 @@ function ClassList({ classes }: { classes: Array<ClassData & { enrolledCount: nu
                             const status = getStatus(cls.startDate, cls.endDate);
                             return (
                                 <TableRow key={cls.id}>
+                                    <TableCell>
+                                        <div className="font-medium font-mono">#{cls.classIdNumber}</div>
+                                    </TableCell>
                                     <TableCell>
                                         <div className="font-medium">{cls.courseName}</div>
                                     </TableCell>

@@ -89,7 +89,8 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
     const availableClassesForDropdown = useMemo(() => {
         if (!selectedStudentId) return [];
         const selectedClassIds = new Set(classesToEnroll.map(c => c.id));
-        return allAvailableClasses.filter(cls => 
+        const sorted = [...allAvailableClasses].sort((a,b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime());
+        return sorted.filter(cls => 
             !enrolledCourseIds.has(cls.courseId) && 
             !selectedClassIds.has(cls.id)
         );
@@ -174,7 +175,7 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
                                                     <SelectContent>
                                                         {availableClassesForDropdown.length > 0 ? availableClassesForDropdown.map(cls => (
                                                             <SelectItem key={cls.id} value={cls.id}>
-                                                                {cls.courseName} ({cls.classCode}) - {format(parseISO(cls.startDate), 'dd MMM yy')} - {(cls.price || 0).toFixed(2)}
+                                                                #{cls.classIdNumber} - {cls.courseName} ({cls.classCode}) - {format(parseISO(cls.startDate), 'dd MMM yy')} - {(cls.price || 0).toFixed(2)}
                                                             </SelectItem>
                                                         )) : <div className="p-4 text-sm text-muted-foreground">No more available classes.</div>}
                                                     </SelectContent>
@@ -193,7 +194,7 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
                                                         <div key={cls.id} className="flex items-center justify-between p-1">
                                                             <input type="hidden" name="classIds" value={cls.id} />
                                                             <div>
-                                                                <p className="font-medium">{cls.courseName}</p>
+                                                                <p className="font-medium">#{cls.classIdNumber} - {cls.courseName}</p>
                                                                 <p className="text-xs text-muted-foreground">
                                                                     {cls.classCode} | Price: {(cls.price || 0).toFixed(2)}
                                                                 </p>

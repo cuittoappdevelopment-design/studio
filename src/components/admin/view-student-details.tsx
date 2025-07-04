@@ -187,6 +187,7 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
                             <Table>
                                 <TableHeader>
                                     <TableRow>
+                                        <TableHead>Class ID</TableHead>
                                         <TableHead>Course</TableHead>
                                         <TableHead>Class Code</TableHead>
                                         <TableHead>Dates</TableHead>
@@ -199,6 +200,9 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
                                             const status = getClassStatus(cls.startDate, cls.endDate);
                                             return (
                                                 <TableRow key={cls.id}>
+                                                    <TableCell>
+                                                        <div className="font-medium font-mono">#{cls.classIdNumber}</div>
+                                                    </TableCell>
                                                     <TableCell>
                                                         <div className="font-medium">{cls.courseName}</div>
                                                         <div className="text-sm text-muted-foreground">{cls.instructorName}</div>
@@ -215,7 +219,7 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
                                         })
                                     ) : (
                                         <TableRow>
-                                            <TableCell colSpan={4} className="h-24 text-center">
+                                            <TableCell colSpan={5} className="h-24 text-center">
                                                 No class history found for this student.
                                             </TableCell>
                                         </TableRow>

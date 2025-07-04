@@ -2,7 +2,7 @@
 
 import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
-import { collection, addDoc, getDoc, doc, getDocs, updateDoc, arrayUnion, arrayRemove, deleteDoc, writeBatch } from 'firebase/firestore';
+import { collection, addDoc, getDoc, doc, getDocs, updateDoc, arrayUnion, arrayRemove, deleteDoc, writeBatch, runTransaction } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
 import { add, format, parseISO, addBusinessDays } from 'date-fns';
 import type { UserData } from '../actions';
@@ -57,6 +57,7 @@ export type EnrolledStudent = {
 
 export type ClassData = {
   id: string;
+  classIdNumber: number;
   courseId: string;
   courseName: string;
   classCode: string;
@@ -122,7 +123,24 @@ export async function addClass(prevState: ClassActionState, formData: FormData):
         endDate = addBusinessDays(parsedStartDate, Math.max(0, totalBusinessDays - 1));
     }
 
+    const classIdNumber = await runTransaction(firestore, async (transaction) => {
+        const counterRef = doc(firestore, 'counters', 'classes');
+        const counterSnap = await transaction.get(counterRef);
+        
+        let newSequence = 1700;
+        if (counterSnap.exists()) {
+            newSequence = (Number(counterSnap.data().currentNumber) || 1699) + 1;
+        } else {
+            newSequence = 1700;
+        }
+        
+        transaction.set(counterRef, { currentNumber: newSequence }, { merge: true });
+        
+        return newSequence;
+    });
+
     const classData = {
+        classIdNumber,
         courseId, courseName, classCode, classroomNumber, startDate, 
         durationWeeks, durationDays, dayType, classCapacity, instructorId, instructorName,
         endDate: format(endDate, 'yyyy-MM-dd'),
@@ -133,7 +151,7 @@ export async function addClass(prevState: ClassActionState, formData: FormData):
     await addDoc(collection(firestore, 'classes'), classData);
     
     revalidatePath('/admin/dashboard/classes');
-    return { message: `Class "${courseName}" has been successfully created.` };
+    return { message: `Class "${courseName}" has been successfully created with ID #${classIdNumber}.` };
   } catch (e) {
       console.error('Error adding class:', e);
       if (e instanceof Error && e.message.includes('permission-denied')) {
@@ -151,6 +169,7 @@ export async function getClasses(): Promise<Array<ClassData & { enrolledCount: n
             return {
                 id: doc.id,
                 ...data,
+                classIdNumber: data.classIdNumber ?? 0,
                 enrolledCount: data.enrolledStudents?.length || 0,
                 durationWeeks: data.durationWeeks ?? data.duration ?? 0,
                 durationDays: data.durationDays ?? 0,
@@ -174,6 +193,7 @@ export async function getClassById(id: string): Promise<ClassData | null> {
         return {
             id: docSnap.id,
             ...data,
+            classIdNumber: data.classIdNumber ?? 0,
             durationWeeks: data.durationWeeks ?? data.duration ?? 0,
             durationDays: data.durationDays ?? 0,
             dayType: data.dayType ?? 'consecutive'

@@ -106,6 +106,7 @@ export default async function ManageClassPage({ params }: { params: { id: string
                  <div>
                     <div className="flex items-center gap-4">
                         <h1 className="text-3xl font-bold font-headline">{classData.courseName}</h1>
+                        <Badge variant="outline" className="text-lg">#{classData.classIdNumber}</Badge>
                         <Badge variant="secondary" className="text-lg">{classData.classCode}</Badge>
                         <Badge variant="outline" className={`${status.className} text-lg`}>{status.icon}{status.text}</Badge>
                     </div>
