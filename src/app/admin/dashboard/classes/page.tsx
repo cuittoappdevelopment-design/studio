@@ -1,3 +1,4 @@
+
 'use server';
 
 import AddClassForm from '@/components/admin/add-class-form';
@@ -59,7 +60,7 @@ function ClassList({ classes }: { classes: Array<ClassData & { enrolledCount: nu
         );
     }
     
-    const sortedClasses = [...classes].sort((a, b) => (a.classIdNumber || 0) - (b.classIdNumber || 0));
+    const sortedClasses = [...classes].sort((a, b) => parseISO(a.startDate).getTime() - parseISO(b.startDate).getTime());
 
     return (
         <Card>
