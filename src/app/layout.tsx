@@ -35,9 +35,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning={true} className={`${inter.variable} ${spaceGrotesk.variable}`}>
+    <html lang="en" suppressHydrationWarning={true}>
       <body className={cn(
-        "font-body antialiased"
+        "font-body antialiased",
+        inter.variable,
+        spaceGrotesk.variable
       )}>
         {children}
         <Toaster />
