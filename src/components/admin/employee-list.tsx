@@ -33,7 +33,10 @@ export default function EmployeeList({ employees, role }: EmployeeListProps) {
         if (!lowerCaseSearchTerm) return false;
 
         if (searchType === 'full') {
-            return employee.name.toLowerCase() === lowerCaseSearchTerm ||
+            const nameMatch = employee.name.toLowerCase() === lowerCaseSearchTerm || 
+                              employee.name.toLowerCase().split(' ').includes(lowerCaseSearchTerm);
+            
+            return nameMatch ||
                 employee.email.toLowerCase() === lowerCaseSearchTerm ||
                 (employee.employeeNumber && employee.employeeNumber.toLowerCase() === lowerCaseSearchTerm) ||
                 (employee.identityNumber && employee.identityNumber.toLowerCase() === lowerCaseSearchTerm);
@@ -78,7 +81,7 @@ export default function EmployeeList({ employees, role }: EmployeeListProps) {
                 </div>
                 <div className="flex items-center space-x-2">
                     <RadioGroupItem value="full" id="r2-employee" />
-                    <Label htmlFor="r2-employee" className="cursor-pointer">Full Match</Label>
+                    <Label htmlFor="r2-employee" className="cursor-pointer">Full Word Match</Label>
                 </div>
             </RadioGroup>
         </div>
