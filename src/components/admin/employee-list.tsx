@@ -15,6 +15,8 @@ import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { Pencil, Search, Eye } from 'lucide-react';
 import { Input } from '@/components/ui/input';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Label } from '@/components/ui/label';
 
 interface EmployeeListProps {
   employees: UserData[];
@@ -23,14 +25,25 @@ interface EmployeeListProps {
 
 export default function EmployeeList({ employees, role }: EmployeeListProps) {
   const [searchTerm, setSearchTerm] = useState('');
+  const [searchType, setSearchType] = useState<'partial' | 'full'>('partial');
 
   const filteredEmployees = searchTerm 
-    ? employees.filter(employee => 
-        employee.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        employee.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (employee.employeeNumber && employee.employeeNumber.toLowerCase().includes(searchTerm.toLowerCase())) ||
-        (employee.identityNumber && employee.identityNumber.toLowerCase().includes(searchTerm.toLowerCase()))
-      )
+    ? employees.filter(employee => {
+        const lowerCaseSearchTerm = searchTerm.toLowerCase().trim();
+        if (!lowerCaseSearchTerm) return false;
+
+        if (searchType === 'full') {
+            return employee.name.toLowerCase() === lowerCaseSearchTerm ||
+                employee.email.toLowerCase() === lowerCaseSearchTerm ||
+                (employee.employeeNumber && employee.employeeNumber.toLowerCase() === lowerCaseSearchTerm) ||
+                (employee.identityNumber && employee.identityNumber.toLowerCase() === lowerCaseSearchTerm);
+        } else { // partial
+            return employee.name.toLowerCase().includes(lowerCaseSearchTerm) ||
+                employee.email.toLowerCase().includes(lowerCaseSearchTerm) ||
+                (employee.employeeNumber && employee.employeeNumber.toLowerCase().includes(lowerCaseSearchTerm)) ||
+                (employee.identityNumber && employee.identityNumber.toLowerCase().includes(lowerCaseSearchTerm));
+        }
+      })
     : [];
   
   const canEdit = role === 'admin';
@@ -42,15 +55,32 @@ export default function EmployeeList({ employees, role }: EmployeeListProps) {
         <CardDescription>
           Search for an employee by name, email, employee number, or identity number to view or edit their details.
         </CardDescription>
-        <div className="relative pt-2">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-                type="search"
-                placeholder="Search employees..."
-                className="pl-8 w-full sm:w-1/2 md:w-1/3"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-            />
+        <div className="pt-2 space-y-4">
+            <div className="relative">
+                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                    type="search"
+                    placeholder="Search employees..."
+                    className="pl-8 w-full sm:w-1/2 md:w-1/3"
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                />
+            </div>
+             <RadioGroup
+                defaultValue="partial"
+                onValueChange={(value) => setSearchType(value as 'partial' | 'full')}
+                className="flex items-center gap-4"
+            >
+                <Label>Search type:</Label>
+                <div className="flex items-center space-x-2">
+                    <RadioGroupItem value="partial" id="r1-employee" />
+                    <Label htmlFor="r1-employee" className="cursor-pointer">Partial Match</Label>
+                </div>
+                <div className="flex items-center space-x-2">
+                    <RadioGroupItem value="full" id="r2-employee" />
+                    <Label htmlFor="r2-employee" className="cursor-pointer">Full Match</Label>
+                </div>
+            </RadioGroup>
         </div>
       </CardHeader>
       <CardContent className="p-0">
