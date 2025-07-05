@@ -28,7 +28,8 @@ export default function EmployeeList({ employees, role }: EmployeeListProps) {
     ? employees.filter(employee => 
         employee.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
         employee.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (employee.employeeNumber && employee.employeeNumber.toLowerCase().includes(searchTerm.toLowerCase()))
+        (employee.employeeNumber && employee.employeeNumber.toLowerCase().includes(searchTerm.toLowerCase())) ||
+        (employee.identityNumber && employee.identityNumber.toLowerCase().includes(searchTerm.toLowerCase()))
       )
     : [];
   
@@ -39,7 +40,7 @@ export default function EmployeeList({ employees, role }: EmployeeListProps) {
       <CardHeader>
         <CardTitle>View & Edit Employees</CardTitle>
         <CardDescription>
-          Search for an employee by name, email, or employee number to view or edit their details.
+          Search for an employee by name, email, employee number, or identity number to view or edit their details.
         </CardDescription>
         <div className="relative pt-2">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
