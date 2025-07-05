@@ -4,10 +4,11 @@ import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
 import { collection, doc, writeBatch, getDocs, query, where } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
+import type { Module } from '../../../courses/actions';
 
 const MarkSchema = z.coerce.number().min(0, "Mark cannot be negative.").max(100, "Mark cannot exceed 100.");
 
-const StudentResultsSchema = z.record(z.string(), MarkSchema); // assignmentId -> mark
+const StudentResultsSchema = z.record(z.string(), MarkSchema); // moduleId -> mark
 
 const ResultsSchema = z.record(z.string(), StudentResultsSchema); // studentId -> StudentResultsSchema
 
@@ -17,21 +18,21 @@ export type ResultsSaveState = {
   errors?: z.ZodIssue[];
 };
 
-export async function saveAssignmentResults(classId: string, courseAssignments: any[], prevState: ResultsSaveState, formData: FormData): Promise<ResultsSaveState> {
+export async function saveResults(classId: string, courseModules: Module[], prevState: ResultsSaveState, formData: FormData): Promise<ResultsSaveState> {
     const rawData = Object.fromEntries(formData.entries());
 
     // Reconstruct nested object from form data
     const structuredData: Record<string, Record<string, any>> = {};
     for (const [key, value] of Object.entries(rawData)) {
-        const match = key.match(/^results\[(\w+)\]\[(\w+)\]$/);
+        const match = key.match(/^results\[(.*?)\]\[(.*?)\]$/);
         if (match) {
-            const [, studentId, assignmentId] = match;
+            const [, studentId, moduleId] = match;
             if (!structuredData[studentId]) {
                 structuredData[studentId] = {};
             }
             // Only include non-empty strings to be parsed by Zod
             if (String(value).trim() !== '') {
-                structuredData[studentId][assignmentId] = value;
+                structuredData[studentId][moduleId] = value;
             }
         }
     }
@@ -55,13 +56,12 @@ export async function saveAssignmentResults(classId: string, courseAssignments: 
             const resultsDocRef = doc(firestore, 'classResults', `${classId}_${studentId}`);
 
             const resultsForFirestore: Record<string, any> = {};
-            for (const [assignmentId, mark] of Object.entries(studentResults)) {
-                const assignmentDetails = courseAssignments.find(a => a.masterAssignmentId === assignmentId);
-                if (assignmentDetails) {
-                    resultsForFirestore[assignmentId] = {
+            for (const [moduleId, mark] of Object.entries(studentResults)) {
+                const moduleDetails = courseModules.find(m => m.id === moduleId);
+                if (moduleDetails) {
+                    resultsForFirestore[moduleId] = {
                         mark: mark,
-                        assignmentName: assignmentDetails.name,
-                        weight: assignmentDetails.weight,
+                        moduleName: moduleDetails.name,
                     };
                 }
             }
@@ -91,10 +91,9 @@ export type SavedResult = {
     classId: string;
     studentId: string;
     results: {
-        [masterAssignmentId: string]: {
+        [moduleId: string]: {
             mark: number;
-            assignmentName: string;
-            weight: number;
+            moduleName: string;
         }
     }
 }

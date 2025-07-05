@@ -9,7 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Loader2, Save, AlertCircle, CheckCircle } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { cn } from '@/lib/utils';
-import { saveAssignmentResults, type ResultsSaveState, type SavedResult } from '@/app/admin/dashboard/classes/[id]/results/actions';
+import { saveResults, type ResultsSaveState, type SavedResult } from '@/app/admin/dashboard/classes/[id]/results/actions';
 import type { ClassData } from '@/app/admin/dashboard/classes/actions';
 import type { Course } from '@/app/admin/dashboard/courses/actions';
 
@@ -44,50 +44,38 @@ type FormProps = {
 }
 
 export default function CaptureResultsForm({ classData, course, savedResults }: FormProps) {
-    const saveAction = saveAssignmentResults.bind(null, classData.id, course.assignments || []);
+    const saveAction = saveResults.bind(null, classData.id, course.modules || []);
     const [state, formAction] = useActionState(saveAction, initialState);
 
     const [marks, setMarks] = useState<Record<string, Record<string, number | string>>>(() => {
         const initialMarks: Record<string, Record<string, number | string>> = {};
         classData.enrolledStudents.forEach(student => {
             initialMarks[student.studentId] = {};
-            (course.assignments || []).forEach(assignment => {
-                 initialMarks[student.studentId][assignment.masterAssignmentId] = savedResults[student.studentId]?.[assignment.masterAssignmentId]?.mark ?? '';
+            (course.modules || []).forEach(module => {
+                 initialMarks[student.studentId][module.id] = savedResults[student.studentId]?.[module.id]?.mark ?? '';
             });
         });
         return initialMarks;
     });
 
-    const handleMarkChange = (studentId: string, assignmentId: string, value: string) => {
+    const handleMarkChange = (studentId: string, moduleId: string, value: string) => {
         setMarks(prev => ({
             ...prev,
             [studentId]: {
                 ...prev[studentId],
-                [assignmentId]: value,
+                [moduleId]: value,
             }
         }));
     };
-
-    const calculateTotal = (studentId: string) => {
-        const studentMarks = marks[studentId] || {};
-        let total = 0;
-        (course.assignments || []).forEach(assignment => {
-            const mark = parseFloat(String(studentMarks[assignment.masterAssignmentId]));
-            if (!isNaN(mark) && assignment.weight > 0) {
-                total += (mark * assignment.weight) / 100;
-            }
-        });
-        return total;
-    };
     
-    const assignments = course.assignments || [];
+    const modules = course.modules || [];
 
-    if (assignments.length === 0) {
+    if (modules.length === 0) {
         return (
             <Card>
                 <CardHeader>
-                    <CardTitle>No Assignments</CardTitle>
-                    <CardDescription>This course has no assignments set up. Results cannot be captured.</CardDescription>
+                    <CardTitle>No Modules</CardTitle>
+                    <CardDescription>This course has no modules set up. Results cannot be captured.</CardDescription>
                 </CardHeader>
             </Card>
         );
@@ -109,7 +97,7 @@ export default function CaptureResultsForm({ classData, course, savedResults }: 
             <form action={formAction}>
                 <CardHeader>
                     <CardTitle>Enter Marks</CardTitle>
-                    <CardDescription>Enter the final mark (out of 100) for each student and assignment. Leave blank if not applicable.</CardDescription>
+                    <CardDescription>Enter the final mark (out of 100) for each student and module. Leave blank if not applicable.</CardDescription>
                 </CardHeader>
                 <CardContent>
                      {state?.error && (
@@ -131,31 +119,28 @@ export default function CaptureResultsForm({ classData, course, savedResults }: 
                             <TableHeader>
                                 <TableRow>
                                     <TableHead className="min-w-[200px]">Student</TableHead>
-                                    {assignments.map(a => (
-                                        <TableHead key={a.id} className="text-center min-w-[120px]">
-                                            {a.name}
-                                            <span className="font-normal text-muted-foreground block">({a.weight}%)</span>
+                                    {modules.map(m => (
+                                        <TableHead key={m.id} className="text-center min-w-[150px]">
+                                            {m.name}
                                         </TableHead>
                                     ))}
-                                    <TableHead className="text-right min-w-[100px]">Total</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
                                 {classData.enrolledStudents.map(student => {
-                                    const totalMark = calculateTotal(student.studentId);
                                     return (
                                         <TableRow key={student.studentId}>
                                             <TableCell className="font-medium">
                                                 {student.studentName}
                                                 <span className="text-sm text-muted-foreground block">{student.studentNumber}</span>
                                             </TableCell>
-                                            {assignments.map(a => (
-                                                <TableCell key={a.id} className="text-center">
+                                            {modules.map(m => (
+                                                <TableCell key={m.id} className="text-center">
                                                     <Input 
                                                         type="number" 
-                                                        name={`results[${student.studentId}][${a.masterAssignmentId}]`}
-                                                        value={marks[student.studentId]?.[a.masterAssignmentId] ?? ''}
-                                                        onChange={(e) => handleMarkChange(student.studentId, a.masterAssignmentId, e.target.value)}
+                                                        name={`results[${student.studentId}][${m.id}]`}
+                                                        value={marks[student.studentId]?.[m.id] ?? ''}
+                                                        onChange={(e) => handleMarkChange(student.studentId, m.id, e.target.value)}
                                                         className="w-24 text-center mx-auto"
                                                         min="0"
                                                         max="100"
@@ -163,14 +148,6 @@ export default function CaptureResultsForm({ classData, course, savedResults }: 
                                                     />
                                                 </TableCell>
                                             ))}
-                                            <TableCell className="text-right font-bold text-lg font-mono">
-                                                 <span className={cn(
-                                                    totalMark >= 50 && 'text-green-600',
-                                                    totalMark < 50 && 'text-destructive'
-                                                )}>
-                                                    {totalMark.toFixed(2)}%
-                                                </span>
-                                            </TableCell>
                                         </TableRow>
                                     );
                                 })}
