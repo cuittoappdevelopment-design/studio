@@ -88,10 +88,10 @@ export default function AddCoursePage() {
                                 {state.errors?.name && <p className="text-sm font-medium text-destructive">{state.errors.name[0]}</p>}
                             </div>
                             <div className="space-y-2">
-                                <Label htmlFor="courseCode">Course Code (Optional)</Label>
-                                <Input id="courseCode" name="courseCode" placeholder="e.g., E, D, C" />
+                                <Label htmlFor="courseCode">Course Code</Label>
+                                <Input id="courseCode" name="courseCode" placeholder="e.g., E, D, C" required />
                                 <p className="text-sm text-muted-foreground">
-                                    If provided, this code will be used to filter relevant master modules (e.g., a code of 'D' will only show Grade D modules).
+                                    This code is used to filter relevant master modules (e.g., a code of 'D' will only show Grade D modules).
                                 </p>
                                 {state.errors?.courseCode && <p className="text-sm font-medium text-destructive">{state.errors.courseCode[0]}</p>}
                             </div>

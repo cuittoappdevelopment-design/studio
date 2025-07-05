@@ -11,7 +11,7 @@ import { getAssignmentById as getMasterAssignmentById } from '../assignments/act
 const CourseSchema = z.object({
   name: z.string().min(1, 'Course name is required.'),
   description: z.string().optional(),
-  courseCode: z.string().optional(),
+  courseCode: z.string().min(1, 'Course code is required.'),
   price: z.coerce.number().positive('Price must be a positive number.'),
   validFrom: z.string().min(1, 'Effective date is required.'),
 });
@@ -123,7 +123,7 @@ export async function addCourse(prevState: CourseActionState, formData: FormData
         const courseData = {
             name,
             description: description || '',
-            courseCode: courseCode || '',
+            courseCode,
             modules: [],
             assignments: [],
         };
