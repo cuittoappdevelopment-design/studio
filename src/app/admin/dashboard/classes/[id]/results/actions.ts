@@ -6,11 +6,11 @@ import { collection, doc, writeBatch, getDocs, query, where } from 'firebase/fir
 import { revalidatePath } from 'next/cache';
 import type { Module } from '../../../courses/actions';
 
-const MarkSchema = z.coerce.number().min(0, "Mark cannot be negative.").max(100, "Mark cannot exceed 100.");
+const MarkSchema = z.coerce.number().min(0, "Mark cannot be negative.").max(100, "Mark cannot exceed 100.").optional().nullable();
 
-const StudentResultsSchema = z.record(z.string(), MarkSchema); // moduleId -> mark
+const StudentResultsSchema = z.record(z.string(), MarkSchema); // key is moduleId, 'finalAssessment', or 'practicalAssessment'
 
-const ResultsSchema = z.record(z.string(), StudentResultsSchema); // studentId -> StudentResultsSchema
+const ResultsSchema = z.record(z.string(), StudentResultsSchema); // key is studentId
 
 export type ResultsSaveState = {
   message?: string | null;
@@ -26,13 +26,13 @@ export async function saveResults(classId: string, courseModules: Module[], prev
     for (const [key, value] of Object.entries(rawData)) {
         const match = key.match(/^results\[(.*?)\]\[(.*?)\]$/);
         if (match) {
-            const [, studentId, moduleId] = match;
+            const [, studentId, field] = match; // field can be moduleId, finalAssessment, etc.
             if (!structuredData[studentId]) {
                 structuredData[studentId] = {};
             }
             // Only include non-empty strings to be parsed by Zod
             if (String(value).trim() !== '') {
-                structuredData[studentId][moduleId] = value;
+                structuredData[studentId][field] = value;
             }
         }
     }
@@ -55,23 +55,43 @@ export async function saveResults(classId: string, courseModules: Module[], prev
         for (const [studentId, studentResults] of Object.entries(resultsData)) {
             const resultsDocRef = doc(firestore, 'classResults', `${classId}_${studentId}`);
 
-            const resultsForFirestore: Record<string, any> = {};
-            for (const [moduleId, mark] of Object.entries(studentResults)) {
-                const moduleDetails = courseModules.find(m => m.id === moduleId);
-                if (moduleDetails) {
-                    resultsForFirestore[moduleId] = {
-                        mark: mark,
-                        moduleName: moduleDetails.name,
-                    };
+            const modulesForFirestore: Record<string, any> = {};
+            let finalAssessmentMark: number | null | undefined = undefined;
+            let practicalAssessmentMark: number | null | undefined = undefined;
+
+            for (const [field, mark] of Object.entries(studentResults)) {
+                 if (mark === null || mark === undefined) continue;
+
+                if (field === 'finalAssessment') {
+                    finalAssessmentMark = mark;
+                } else if (field === 'practicalAssessment') {
+                    practicalAssessmentMark = mark;
+                } else {
+                    const moduleDetails = courseModules.find(m => m.id === field);
+                    if (moduleDetails) {
+                        modulesForFirestore[field] = {
+                            mark: mark,
+                            moduleName: moduleDetails.name,
+                        };
+                    }
                 }
             }
 
-            batch.set(resultsDocRef, {
+            const dataToSet: any = {
                 classId,
                 studentId,
-                results: resultsForFirestore,
+                modules: modulesForFirestore,
                 updatedAt: new Date().toISOString(),
-            }, { merge: true });
+            };
+
+            if (finalAssessmentMark !== undefined) {
+                dataToSet.finalAssessment = finalAssessmentMark;
+            }
+             if (practicalAssessmentMark !== undefined) {
+                dataToSet.practicalAssessment = practicalAssessmentMark;
+            }
+
+            batch.set(resultsDocRef, dataToSet, { merge: true });
         }
 
         await batch.commit();
@@ -88,17 +108,17 @@ export async function saveResults(classId: string, courseModules: Module[], prev
 }
 
 export type SavedResult = {
-    classId: string;
-    studentId: string;
-    results: {
+    modules: {
         [moduleId: string]: {
             mark: number;
             moduleName: string;
         }
-    }
+    };
+    finalAssessment?: number;
+    practicalAssessment?: number;
 }
 
-export async function getResultsForClass(classId: string): Promise<Record<string, SavedResult['results']>> {
+export async function getResultsForClass(classId: string): Promise<Record<string, SavedResult>> {
     try {
         const resultsRef = collection(firestore, 'classResults');
         const q = query(resultsRef, where('classId', '==', classId));
@@ -108,10 +128,14 @@ export async function getResultsForClass(classId: string): Promise<Record<string
             return {};
         }
 
-        const resultsMap: Record<string, SavedResult['results']> = {};
+        const resultsMap: Record<string, SavedResult> = {};
         querySnapshot.forEach(doc => {
-            const data = doc.data() as SavedResult;
-            resultsMap[data.studentId] = data.results;
+            const data = doc.data();
+            resultsMap[data.studentId] = {
+                modules: data.modules || {},
+                finalAssessment: data.finalAssessment,
+                practicalAssessment: data.practicalAssessment,
+            };
         });
 
         return resultsMap;

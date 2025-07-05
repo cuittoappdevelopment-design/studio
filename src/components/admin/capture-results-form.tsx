@@ -40,8 +40,23 @@ const initialState: ResultsSaveState = {
 type FormProps = {
     classData: ClassData;
     course: Course;
-    savedResults: Record<string, SavedResult['results']>;
+    savedResults: Record<string, SavedResult>;
 }
+
+const calculateAverage = (studentMarks: Record<string, number | string>) => {
+    const numericMarks = Object.values(studentMarks)
+        .map(mark => parseFloat(String(mark)))
+        .filter(mark => !isNaN(mark) && mark >= 0 && mark <= 100);
+
+    if (numericMarks.length === 0) {
+        return 'N/A';
+    }
+
+    const sum = numericMarks.reduce((acc, mark) => acc + mark, 0);
+    const average = sum / numericMarks.length;
+    return average.toFixed(2);
+};
+
 
 export default function CaptureResultsForm({ classData, course, savedResults }: FormProps) {
     const saveAction = saveResults.bind(null, classData.id, course.modules || []);
@@ -51,19 +66,24 @@ export default function CaptureResultsForm({ classData, course, savedResults }: 
         const initialMarks: Record<string, Record<string, number | string>> = {};
         classData.enrolledStudents.forEach(student => {
             initialMarks[student.studentId] = {};
+            const studentSavedResults = savedResults[student.studentId];
+
             (course.modules || []).forEach(module => {
-                 initialMarks[student.studentId][module.id] = savedResults[student.studentId]?.[module.id]?.mark ?? '';
+                 initialMarks[student.studentId][module.id] = studentSavedResults?.modules?.[module.id]?.mark ?? '';
             });
+
+            initialMarks[student.studentId]['finalAssessment'] = studentSavedResults?.finalAssessment ?? '';
+            initialMarks[student.studentId]['practicalAssessment'] = studentSavedResults?.practicalAssessment ?? '';
         });
         return initialMarks;
     });
 
-    const handleMarkChange = (studentId: string, moduleId: string, value: string) => {
+    const handleMarkChange = (studentId: string, field: string, value: string) => {
         setMarks(prev => ({
             ...prev,
             [studentId]: {
                 ...prev[studentId],
-                [moduleId]: value,
+                [field]: value,
             }
         }));
     };
@@ -97,7 +117,7 @@ export default function CaptureResultsForm({ classData, course, savedResults }: 
             <form action={formAction}>
                 <CardHeader>
                     <CardTitle>Enter Marks</CardTitle>
-                    <CardDescription>Enter the final mark (out of 100) for each student and module. Leave blank if not applicable.</CardDescription>
+                    <CardDescription>Enter the final mark (out of 100) for each student. Leave blank if not applicable.</CardDescription>
                 </CardHeader>
                 <CardContent>
                      {state?.error && (
@@ -118,19 +138,24 @@ export default function CaptureResultsForm({ classData, course, savedResults }: 
                         <Table>
                             <TableHeader>
                                 <TableRow>
-                                    <TableHead className="min-w-[200px]">Student</TableHead>
+                                    <TableHead className="min-w-[200px] sticky left-0 bg-background z-10">Student</TableHead>
                                     {modules.map(m => (
                                         <TableHead key={m.id} className="text-center min-w-[150px]">
                                             {m.name}
                                         </TableHead>
                                     ))}
+                                    <TableHead className="text-center min-w-[150px]">Final Assessment</TableHead>
+                                    <TableHead className="text-center min-w-[150px]">Practical Assessment</TableHead>
+                                    <TableHead className="text-center min-w-[120px] font-bold">Average</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
                                 {classData.enrolledStudents.map(student => {
+                                    const studentMarks = marks[student.studentId] || {};
+                                    const average = calculateAverage(studentMarks);
                                     return (
                                         <TableRow key={student.studentId}>
-                                            <TableCell className="font-medium">
+                                            <TableCell className="font-medium sticky left-0 bg-background z-10">
                                                 {student.studentName}
                                                 <span className="text-sm text-muted-foreground block">{student.studentNumber}</span>
                                             </TableCell>
@@ -139,7 +164,7 @@ export default function CaptureResultsForm({ classData, course, savedResults }: 
                                                     <Input 
                                                         type="number" 
                                                         name={`results[${student.studentId}][${m.id}]`}
-                                                        value={marks[student.studentId]?.[m.id] ?? ''}
+                                                        value={studentMarks[m.id] ?? ''}
                                                         onChange={(e) => handleMarkChange(student.studentId, m.id, e.target.value)}
                                                         className="w-24 text-center mx-auto"
                                                         min="0"
@@ -148,6 +173,35 @@ export default function CaptureResultsForm({ classData, course, savedResults }: 
                                                     />
                                                 </TableCell>
                                             ))}
+                                            <TableCell className="text-center">
+                                                <Input 
+                                                    type="number" 
+                                                    name={`results[${student.studentId}][finalAssessment]`}
+                                                    value={studentMarks['finalAssessment'] ?? ''}
+                                                    onChange={(e) => handleMarkChange(student.studentId, 'finalAssessment', e.target.value)}
+                                                    className="w-24 text-center mx-auto"
+                                                    min="0"
+                                                    max="100"
+                                                    step="0.01"
+                                                />
+                                            </TableCell>
+                                            <TableCell className="text-center">
+                                                <Input 
+                                                    type="number" 
+                                                    name={`results[${student.studentId}][practicalAssessment]`}
+                                                    value={studentMarks['practicalAssessment'] ?? ''}
+                                                    onChange={(e) => handleMarkChange(student.studentId, 'practicalAssessment', e.target.value)}
+                                                    className="w-24 text-center mx-auto"
+                                                    min="0"
+                                                    max="100"
+                                                    step="0.01"
+                                                />
+                                            </TableCell>
+                                            <TableCell className="text-center font-bold font-mono text-base">
+                                                <span className={cn(parseFloat(average) < 50 && 'text-destructive', parseFloat(average) >= 50 && 'text-green-600')}>
+                                                    {average}
+                                                </span>
+                                            </TableCell>
                                         </TableRow>
                                     );
                                 })}
