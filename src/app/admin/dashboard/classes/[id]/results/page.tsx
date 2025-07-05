@@ -83,7 +83,7 @@ export default async function CaptureResultsPage({ params }: { params: { id: str
 
                 <div>
                     <div className="flex items-center gap-4">
-                        <h1 className="text-3xl font-bold font-headline">Capture Assignment Results</h1>
+                        <h1 className="text-3xl font-bold font-headline">Capture Module Results</h1>
                     </div>
                      <div className="flex items-center gap-2 mt-1">
                         <Badge variant="outline" className="text-base">#{classData.classIdNumber}</Badge>
