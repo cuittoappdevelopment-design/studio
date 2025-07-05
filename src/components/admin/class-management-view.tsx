@@ -1,11 +1,13 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import EditClassForm from '@/components/admin/edit-class-form';
 import ManageEnrollment from '@/components/admin/manage-enrollment';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { ArrowLeft, Pencil, Users } from 'lucide-react';
+import { ArrowLeft, Pencil, Users, BookCheck } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 import type { ClassData } from '@/app/admin/dashboard/classes/actions';
 import type { Course } from '@/app/admin/dashboard/courses/actions';
@@ -68,7 +70,7 @@ export default function ClassManagementView({
                 <CardTitle>Management Options</CardTitle>
                 <CardDescription>Select an option to manage this class.</CardDescription>
             </CardHeader>
-            <CardContent className="grid sm:grid-cols-2 gap-4">
+            <CardContent className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 <Button variant="outline" className="h-20 text-lg" onClick={() => setView('details')}>
                     <Pencil className="mr-4 h-6 w-6" />
                     Manage Class Details
@@ -77,6 +79,22 @@ export default function ClassManagementView({
                     <Users className="mr-4 h-6 w-6" />
                     Manage Student Enrollment
                 </Button>
+                 <Link
+                    href={`/admin/dashboard/classes/${classData.id}/results`}
+                    aria-disabled={!isCompleted}
+                    tabIndex={!isCompleted ? -1 : undefined}
+                    onClick={(e) => {
+                        if (!isCompleted) e.preventDefault();
+                    }}
+                    className={cn(
+                        buttonVariants({ variant: 'outline' }),
+                        'h-20 text-lg',
+                        !isCompleted && 'pointer-events-none opacity-50'
+                    )}
+                >
+                    <BookCheck className="mr-4 h-6 w-6" />
+                    Capture Results
+                </Link>
             </CardContent>
         </Card>
     );
