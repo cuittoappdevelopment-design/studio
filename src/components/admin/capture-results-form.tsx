@@ -3,16 +3,15 @@
 import { useActionState, useState } from 'react';
 import { useFormStatus } from 'react-dom';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Loader2, Save, AlertCircle, CheckCircle } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { cn } from '@/lib/utils';
 import { saveResults, type ResultsSaveState, type SavedResult } from '@/app/admin/dashboard/classes/[id]/results/actions';
 import type { ClassData } from '@/app/admin/dashboard/classes/actions';
-import type { Course } from '@/app/admin/dashboard/courses/actions';
-import { Separator } from '../ui/separator';
+import type { Course, Module } from '@/app/admin/dashboard/courses/actions';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../ui/table';
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -58,83 +57,6 @@ const calculateAverage = (studentMarks: Record<string, number | string>) => {
     return average.toFixed(2);
 };
 
-function StudentResultsCard({ student, course, initialMarks, onMarkChange }: { 
-    student: ClassData['enrolledStudents'][0]; 
-    course: Course;
-    initialMarks: Record<string, string | number>;
-    onMarkChange: (field: string, value: string) => void;
-}) {
-    const studentMarks = initialMarks || {};
-    const average = calculateAverage(studentMarks);
-    
-    return (
-        <Card key={student.studentId}>
-            <CardHeader>
-                <CardTitle>{student.studentName}</CardTitle>
-                <CardDescription>{student.studentNumber}</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-                {(course.modules || []).map(module => (
-                    <div key={module.id} className="flex items-center justify-between gap-4">
-                        <Label htmlFor={`mark-${student.studentId}-${module.id}`} className="flex-1">{module.name}</Label>
-                        <Input
-                            id={`mark-${student.studentId}-${module.id}`}
-                            type="number"
-                            name={`results[${student.studentId}][${module.id}]`}
-                            value={studentMarks[module.id] ?? ''}
-                            onChange={(e) => onMarkChange(module.id, e.target.value)}
-                            className="w-28 text-center"
-                            min="0"
-                            max="100"
-                            step="0.01"
-                            placeholder="Mark"
-                        />
-                    </div>
-                ))}
-                 <Separator />
-                 <div className="flex items-center justify-between gap-4">
-                    <Label htmlFor={`mark-${student.studentId}-finalAssessment`} className="flex-1 font-semibold">Final Assessment</Label>
-                    <Input
-                        id={`mark-${student.studentId}-finalAssessment`}
-                        type="number"
-                        name={`results[${student.studentId}][finalAssessment]`}
-                        value={studentMarks['finalAssessment'] ?? ''}
-                        onChange={(e) => onMarkChange('finalAssessment', e.target.value)}
-                        className="w-28 text-center"
-                        min="0"
-                        max="100"
-                        step="0.01"
-                        placeholder="Mark"
-                    />
-                </div>
-                 <div className="flex items-center justify-between gap-4">
-                    <Label htmlFor={`mark-${student.studentId}-practicalAssessment`} className="flex-1 font-semibold">Practical Assessment</Label>
-                    <Input
-                        id={`mark-${student.studentId}-practicalAssessment`}
-                        type="number"
-                        name={`results[${student.studentId}][practicalAssessment]`}
-                        value={studentMarks['practicalAssessment'] ?? ''}
-                        onChange={(e) => onMarkChange('practicalAssessment', e.target.value)}
-                        className="w-28 text-center"
-                        min="0"
-                        max="100"
-                        step="0.01"
-                        placeholder="Mark"
-                    />
-                </div>
-            </CardContent>
-            <CardFooter className="bg-muted p-4 flex justify-end">
-                <div className="text-lg font-bold flex items-center gap-2">
-                    <span>Average:</span>
-                    <span className={cn('font-mono', parseFloat(average) < 50 && 'text-destructive', parseFloat(average) >= 50 && 'text-green-600')}>
-                        {average}
-                    </span>
-                </div>
-            </CardFooter>
-        </Card>
-    )
-}
-
 export default function CaptureResultsForm({ classData, course, savedResults }: FormProps) {
     const saveAction = saveResults.bind(null, classData.id, course.modules || []);
     const [state, formAction] = useActionState(saveAction, initialState);
@@ -175,6 +97,14 @@ export default function CaptureResultsForm({ classData, course, savedResults }: 
             </Card>
         );
     }
+    
+    const allItems: (Module | {id: string; name: string})[] = [
+        ...(course.modules || []),
+        { id: 'finalAssessment', name: 'Final Assessment' },
+        { id: 'practicalAssessment', name: 'Practical Assessment' },
+    ];
+    
+    const students = classData.enrolledStudents;
 
     return (
         <form action={formAction} className="space-y-6">
@@ -193,19 +123,72 @@ export default function CaptureResultsForm({ classData, course, savedResults }: 
                 </Alert>
             )}
 
-            {classData.enrolledStudents.map(student => (
-                <StudentResultsCard
-                    key={student.studentId}
-                    student={student}
-                    course={course}
-                    initialMarks={marks[student.studentId]}
-                    onMarkChange={(field, value) => handleMarkChange(student.studentId, field, value)}
-                />
-            ))}
-            
+            <Card>
+                <CardContent className="p-0">
+                    <div className="overflow-x-auto">
+                        <Table className="min-w-full">
+                            <TableHeader className="sticky top-0 bg-background z-20">
+                                <TableRow>
+                                    <TableHead className="w-[250px] sticky left-0 bg-background z-30">Module / Assessment</TableHead>
+                                    {students.map(student => (
+                                        <TableHead key={student.studentId} className="w-[150px] text-center">
+                                            {student.studentName}
+                                            <span className="block text-xs font-normal text-muted-foreground">{student.studentNumber}</span>
+                                        </TableHead>
+                                    ))}
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {allItems.map(item => {
+                                    const isBold = item.id === 'finalAssessment' || item.id === 'practicalAssessment';
+                                    return (
+                                        <TableRow key={item.id}>
+                                            <TableCell className={cn("font-medium sticky left-0 bg-background z-10", isBold && "font-semibold")}>
+                                                {item.name}
+                                            </TableCell>
+                                            {students.map(student => (
+                                                <TableCell key={student.studentId} className="text-center">
+                                                    <Input
+                                                        id={`mark-${student.studentId}-${item.id}`}
+                                                        type="number"
+                                                        name={`results[${student.studentId}][${item.id}]`}
+                                                        value={marks[student.studentId]?.[item.id] ?? ''}
+                                                        onChange={(e) => handleMarkChange(student.studentId, item.id, e.target.value)}
+                                                        className="w-24 text-center mx-auto"
+                                                        min="0"
+                                                        max="100"
+                                                        step="0.01"
+                                                        placeholder="-"
+                                                    />
+                                                </TableCell>
+                                            ))}
+                                        </TableRow>
+                                    );
+                                })}
+                                {/* Average Row */}
+                                <TableRow className="bg-muted hover:bg-muted">
+                                    <TableCell className="font-bold sticky left-0 bg-muted z-10">Average</TableCell>
+                                    {students.map(student => {
+                                        const studentMarks = marks[student.studentId] || {};
+                                        const average = calculateAverage(studentMarks);
+                                        return (
+                                            <TableCell key={student.studentId} className="text-center">
+                                                <span className={cn('text-lg font-bold font-mono', parseFloat(average) < 50 && 'text-destructive', parseFloat(average) >= 50 && 'text-green-600')}>
+                                                    {average}
+                                                </span>
+                                            </TableCell>
+                                        );
+                                    })}
+                                </TableRow>
+                            </TableBody>
+                        </Table>
+                    </div>
+                </CardContent>
+            </Card>
+
             <div className="flex justify-end pt-4">
                 <SubmitButton />
             </div>
         </form>
-    )
+    );
 }
