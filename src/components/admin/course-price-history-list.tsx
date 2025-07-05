@@ -5,7 +5,9 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { format, parseISO } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
-import { Clock, CheckCircle } from 'lucide-react';
+import { Clock, CheckCircle, Pencil } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import Link from 'next/link';
 
 export default function CoursePriceHistoryList({ prices }: { prices: CoursePrice[] }) {
 
@@ -40,6 +42,7 @@ export default function CoursePriceHistoryList({ prices }: { prices: CoursePrice
                             <TableHead>Price</TableHead>
                             <TableHead>Effective From</TableHead>
                             <TableHead>Status</TableHead>
+                            <TableHead className="text-right">Actions</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -72,6 +75,14 @@ export default function CoursePriceHistoryList({ prices }: { prices: CoursePrice
                                                 {validFromDate <= now ? 'Archived' : 'Upcoming'}
                                             </Badge>
                                         )}
+                                    </TableCell>
+                                    <TableCell className="text-right">
+                                        <Button asChild variant="outline" size="icon">
+                                            <Link href={`/admin/dashboard/prices/edit/${price.id}`}>
+                                                <Pencil className="h-4 w-4" />
+                                                <span className="sr-only">Edit Price</span>
+                                            </Link>
+                                        </Button>
                                     </TableCell>
                                 </TableRow>
                             )
