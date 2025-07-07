@@ -1,11 +1,10 @@
-
 'use client';
 
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import type { UserData } from '@/app/admin/dashboard/actions';
-import { User, Building, Shield, Clock, CheckCircle, Wallet, School, History } from 'lucide-react';
+import { User, Building, Shield, Clock, CheckCircle, Wallet, School, History, DollarSign } from 'lucide-react';
 import { Separator } from '../ui/separator';
 import type { Payment, AllocatedCourse } from '@/app/admin/dashboard/finance/actions';
 import type { ClassData } from '@/app/admin/dashboard/classes/actions';
@@ -13,6 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { format, parseISO, isBefore, isAfter, endOfDay } from 'date-fns';
 import type { AllClassResults } from '@/app/admin/dashboard/classes/[id]/results/actions';
 import type { CourseWithPrice } from '@/app/admin/dashboard/prices/actions';
+import { cn } from '@/lib/utils';
 
 
 type ViewStudentDetailsProps = {
@@ -100,6 +100,8 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
         const price = coursePriceMap.get(cls.courseId) || 0;
         return sum + price;
     }, 0);
+
+    const balance = totalCourseCost - totalPayments;
 
 
     return (
@@ -192,6 +194,34 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
                  <>
                     <Card>
                         <CardHeader>
+                            <CardTitle className="flex items-center gap-2"><DollarSign className="h-6 w-6" /> Financial Summary</CardTitle>
+                        </CardHeader>
+                        <CardContent className="grid gap-4 sm:grid-cols-3">
+                            <div className="space-y-1 rounded-md border p-3 bg-muted/25">
+                                <Label className="text-muted-foreground">Total Course Cost</Label>
+                                <p className="font-mono text-xl font-semibold">{totalCourseCost.toFixed(2)}</p>
+                            </div>
+                            <div className="space-y-1 rounded-md border p-3 bg-muted/25">
+                                <Label className="text-muted-foreground">Total Payments Made</Label>
+                                <p className="font-mono text-xl font-semibold text-green-600">{totalPayments.toFixed(2)}</p>
+                            </div>
+                             <div className="space-y-1 rounded-md border p-3 bg-muted/25">
+                                <Label className="text-muted-foreground">
+                                    {balance > 0.001 ? 'Outstanding Balance' : (balance < -0.001 ? 'Credit Balance' : 'Account Balance')}
+                                </Label>
+                                <p className={cn(
+                                    "font-mono text-xl font-semibold",
+                                    balance > 0.001 && "text-destructive",
+                                    balance < -0.001 && "text-green-600"
+                                )}>
+                                    {Math.abs(balance).toFixed(2)}
+                                </p>
+                            </div>
+                        </CardContent>
+                    </Card>
+
+                    <Card>
+                        <CardHeader>
                             <CardTitle className="flex items-center gap-2"><School className="h-6 w-6" /> Class Enrollment History</CardTitle>
                         </CardHeader>
                         <CardContent className="p-0">
@@ -234,7 +264,7 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
                                                         {hasResults ? (
                                                             <Badge className="bg-green-100 text-green-800 hover:bg-green-100/80">
                                                                 <CheckCircle className="mr-1.5 h-3 w-3" />
-                                                                Captured ({format(parseISO(studentResult.updatedAt!), 'dd/MM/yy')})
+                                                                Captured ({studentResult.updatedAt ? format(parseISO(studentResult.updatedAt), 'dd/MM/yy') : ''})
                                                             </Badge>
                                                         ) : (
                                                             <Badge variant="outline">Pending</Badge>
@@ -253,12 +283,6 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
                                 </TableBody>
                             </Table>
                         </CardContent>
-                         <CardFooter className="justify-end bg-muted/50 p-4 font-semibold">
-                            <div className="flex items-center gap-4">
-                                <span>Total Course Cost:</span>
-                                <span className="font-mono text-lg">{totalCourseCost.toFixed(2)}</span>
-                            </div>
-                        </CardFooter>
                     </Card>
 
                     <Card>
@@ -305,12 +329,6 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
                                 </TableBody>
                             </Table>
                         </CardContent>
-                        <CardFooter className="justify-end bg-muted/50 p-4 font-semibold">
-                            <div className="flex items-center gap-4">
-                                <span>Total Payments Made:</span>
-                                <span className="font-mono text-lg">{totalPayments.toFixed(2)}</span>
-                            </div>
-                        </CardFooter>
                     </Card>
 
                     <Card>
