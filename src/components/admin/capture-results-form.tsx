@@ -1,36 +1,17 @@
 'use client';
 
-import { useActionState, useState, useMemo } from 'react';
+import { useActionState, useState } from 'react';
 import { useFormStatus } from 'react-dom';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Loader2, Save, AlertCircle, CheckCircle } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { cn } from '@/lib/utils';
 import { saveResults, type ResultsSaveState, type SavedResult } from '@/app/admin/dashboard/classes/[id]/results/actions';
-import type { ClassData } from '@/app/admin/dashboard/classes/actions';
+import type { ClassData, EnrolledStudent } from '@/app/admin/dashboard/classes/actions';
 import type { Course } from '@/app/admin/dashboard/courses/actions';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '../ui/table';
-
-function SubmitButton() {
-  const { pending } = useFormStatus();
-  return (
-    <Button type="submit" disabled={pending} className="w-full sm:w-auto">
-      {pending ? (
-        <>
-          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-          Saving All Results...
-        </>
-      ) : (
-        <>
-          <Save className="mr-2 h-4 w-4" />
-          Save All Results
-        </>
-      )}
-    </Button>
-  );
-}
 
 const initialState: ResultsSaveState = {
   message: null,
@@ -41,6 +22,7 @@ type FormProps = {
     classData: ClassData;
     course: Course;
     savedResults: Record<string, SavedResult>;
+    student: EnrolledStudent;
 }
 
 const calculateModuleAverage = (finalMarkStr: string | number, practicalMarkStr: string | number): string => {
@@ -86,50 +68,55 @@ const calculateMarkTypeAverage = (moduleMarks: Record<string, { finalMark: strin
     return average.toFixed(2);
 };
 
+function SubmitButton({ studentName }: { studentName: string }) {
+  const { pending } = useFormStatus();
+  return (
+    <Button type="submit" disabled={pending} className="w-full sm:w-auto">
+      {pending ? (
+        <>
+          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+          Saving Results...
+        </>
+      ) : (
+        <>
+          <Save className="mr-2 h-4 w-4" />
+          Save Results for {studentName}
+        </>
+      )}
+    </Button>
+  );
+}
 
-export default function CaptureResultsForm({ classData, course, savedResults }: FormProps) {
+export default function CaptureResultsForm({ classData, course, savedResults, student }: FormProps) {
     const saveAction = saveResults.bind(null, classData.id, course.modules || []);
     const [state, formAction] = useActionState(saveAction, initialState);
 
     const [marks, setMarks] = useState<Record<string, Record<string, { finalMark: string | number, practicalMark: string | number }>>>(() => {
         const initialMarks: Record<string, Record<string, { finalMark: string | number, practicalMark: string | number }>> = {};
-        classData.enrolledStudents.forEach(student => {
-            initialMarks[student.studentId] = {};
-            const studentSavedResults = savedResults[student.studentId];
+        initialMarks[student.studentId] = {};
+        const studentSavedResults = savedResults[student.studentId];
 
-            (course.modules || []).forEach(module => {
-                 initialMarks[student.studentId][module.id] = {
-                     finalMark: studentSavedResults?.modules?.[module.id]?.finalMark ?? '',
-                     practicalMark: studentSavedResults?.modules?.[module.id]?.practicalMark ?? '',
-                 };
-            });
+        (course.modules || []).forEach(module => {
+             initialMarks[student.studentId][module.id] = {
+                 finalMark: studentSavedResults?.modules?.[module.id]?.finalMark ?? '',
+                 practicalMark: studentSavedResults?.modules?.[module.id]?.practicalMark ?? '',
+             };
         });
         return initialMarks;
     });
 
-    const handleMarkChange = (studentId: string, moduleId: string, markType: 'finalMark' | 'practicalMark', value: string) => {
+    const handleMarkChange = (moduleId: string, markType: 'finalMark' | 'practicalMark', value: string) => {
         setMarks(prev => ({
             ...prev,
-            [studentId]: {
-                ...prev[studentId],
+            [student.studentId]: {
+                ...prev[student.studentId],
                 [moduleId]: {
-                    ...prev[studentId][moduleId],
+                    ...prev[student.studentId][moduleId],
                     [markType]: value,
                 }
             }
         }));
     };
-    
-    if (classData.enrolledStudents.length === 0) {
-         return (
-            <Card>
-                <CardHeader>
-                    <CardTitle>No Students</CardTitle>
-                    <CardDescription>There are no students enrolled in this class.</CardDescription>
-                </CardHeader>
-            </Card>
-        );
-    }
     
     if (!course.modules || course.modules.length === 0) {
         return (
@@ -141,6 +128,11 @@ export default function CaptureResultsForm({ classData, course, savedResults }: 
             </Card>
         );
     }
+    
+    const studentMarks = marks[student.studentId] || {};
+    const finalMarksAverage = calculateMarkTypeAverage(studentMarks, 'finalMark');
+    const practicalMarksAverage = calculateMarkTypeAverage(studentMarks, 'practicalMark');
+    const studentAverage = calculateStudentAverage(studentMarks);
 
     return (
         <form action={formAction} className="space-y-6">
@@ -159,94 +151,83 @@ export default function CaptureResultsForm({ classData, course, savedResults }: 
                 </Alert>
             )}
             
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                {classData.enrolledStudents.map(student => {
-                    const studentMarks = marks[student.studentId] || {};
-                    const finalMarksAverage = calculateMarkTypeAverage(studentMarks, 'finalMark');
-                    const practicalMarksAverage = calculateMarkTypeAverage(studentMarks, 'practicalMark');
-                    const studentAverage = calculateStudentAverage(studentMarks);
-
-                    return (
-                        <Card key={student.studentId}>
-                            <CardHeader>
-                                <CardTitle>{student.studentName}</CardTitle>
-                                <CardDescription>{student.studentNumber}</CardDescription>
-                            </CardHeader>
-                            <CardContent>
-                                <Table>
-                                    <TableHeader>
-                                        <TableRow>
-                                            <TableHead>Module</TableHead>
-                                            <TableHead className="text-center w-[100px]">Final Mark</TableHead>
-                                            <TableHead className="text-center w-[100px]">Practical Mark</TableHead>
-                                            <TableHead className="text-center w-[80px]">Average</TableHead>
-                                        </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {course.modules?.map(module => {
-                                            const moduleMarks = studentMarks[module.id] || { finalMark: '', practicalMark: '' };
-                                            const moduleAverage = calculateModuleAverage(moduleMarks.finalMark, moduleMarks.practicalMark);
-                                            return (
-                                                <TableRow key={module.id}>
-                                                    <TableCell className="font-medium text-sm">{module.name}</TableCell>
-                                                    <TableCell className="text-right">
-                                                        <Input
-                                                            type="number"
-                                                            name={`results[${student.studentId}][${module.id}][finalMark]`}
-                                                            value={moduleMarks.finalMark}
-                                                            onChange={(e) => handleMarkChange(student.studentId, module.id, 'finalMark', e.target.value)}
-                                                            className="w-20 text-center mx-auto"
-                                                            min="60" max="100" step="0.01" placeholder="-"
-                                                        />
-                                                    </TableCell>
-                                                    <TableCell className="text-right">
-                                                        <Input
-                                                            type="number"
-                                                            name={`results[${student.studentId}][${module.id}][practicalMark]`}
-                                                            value={moduleMarks.practicalMark}
-                                                            onChange={(e) => handleMarkChange(student.studentId, module.id, 'practicalMark', e.target.value)}
-                                                            className="w-20 text-center mx-auto"
-                                                            min="60" max="100" step="0.01" placeholder="-"
-                                                        />
-                                                    </TableCell>
-                                                    <TableCell className="text-center font-mono font-semibold">
-                                                        <span className={cn(parseFloat(moduleAverage) < 60 && 'text-destructive', parseFloat(moduleAverage) >= 60 && 'text-green-600')}>
-                                                            {moduleAverage}
-                                                        </span>
-                                                    </TableCell>
-                                                </TableRow>
-                                            )
-                                        })}
-                                    </TableBody>
-                                    <TableFooter>
-                                        <TableRow className="bg-muted/50 hover:bg-muted/50">
-                                            <TableHead className="text-right font-semibold">Averages</TableHead>
-                                            <TableCell className="text-center font-mono font-semibold">
-                                                <span className={cn(parseFloat(finalMarksAverage) < 60 && 'text-destructive', parseFloat(finalMarksAverage) >= 60 && 'text-green-600')}>
-                                                    {finalMarksAverage}
-                                                </span>
-                                            </TableCell>
-                                            <TableCell className="text-center font-mono font-semibold">
-                                                <span className={cn(parseFloat(practicalMarksAverage) < 60 && 'text-destructive', parseFloat(practicalMarksAverage) >= 60 && 'text-green-600')}>
-                                                    {practicalMarksAverage}
-                                                </span>
-                                            </TableCell>
-                                            <TableCell className="text-center font-mono font-bold text-lg">
-                                                 <span className={cn(parseFloat(studentAverage) < 60 && 'text-destructive', parseFloat(studentAverage) >= 60 && 'text-green-600')}>
-                                                    {studentAverage}
-                                                </span>
-                                            </TableCell>
-                                        </TableRow>
-                                    </TableFooter>
-                                </Table>
-                            </CardContent>
-                        </Card>
-                    );
-                })}
-            </div>
+            <Card>
+                <CardHeader>
+                    <CardTitle>{student.studentName}</CardTitle>
+                    <CardDescription>{student.studentNumber}</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>Module</TableHead>
+                                <TableHead className="text-center w-[100px]">Final Mark</TableHead>
+                                <TableHead className="text-center w-[100px]">Practical Mark</TableHead>
+                                <TableHead className="text-center w-[80px]">Average</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {course.modules?.map(module => {
+                                const moduleMarks = studentMarks[module.id] || { finalMark: '', practicalMark: '' };
+                                const moduleAverage = calculateModuleAverage(moduleMarks.finalMark, moduleMarks.practicalMark);
+                                return (
+                                    <TableRow key={module.id}>
+                                        <TableCell className="font-medium text-sm">{module.name}</TableCell>
+                                        <TableCell className="text-right">
+                                            <Input
+                                                type="number"
+                                                name={`results[${student.studentId}][${module.id}][finalMark]`}
+                                                value={marks[student.studentId]?.[module.id]?.finalMark ?? ''}
+                                                onChange={(e) => handleMarkChange(module.id, 'finalMark', e.target.value)}
+                                                className="w-20 text-center mx-auto"
+                                                min="60" max="100" step="0.01" placeholder="-"
+                                            />
+                                        </TableCell>
+                                        <TableCell className="text-right">
+                                            <Input
+                                                type="number"
+                                                name={`results[${student.studentId}][${module.id}][practicalMark]`}
+                                                value={marks[student.studentId]?.[module.id]?.practicalMark ?? ''}
+                                                onChange={(e) => handleMarkChange(module.id, 'practicalMark', e.target.value)}
+                                                className="w-20 text-center mx-auto"
+                                                min="60" max="100" step="0.01" placeholder="-"
+                                            />
+                                        </TableCell>
+                                        <TableCell className="text-center font-mono font-semibold">
+                                            <span className={cn(parseFloat(moduleAverage) < 60 && 'text-destructive', parseFloat(moduleAverage) >= 60 && 'text-green-600')}>
+                                                {moduleAverage}
+                                            </span>
+                                        </TableCell>
+                                    </TableRow>
+                                )
+                            })}
+                        </TableBody>
+                        <TableFooter>
+                            <TableRow className="bg-muted/50 hover:bg-muted/50">
+                                <TableHead className="text-right font-semibold">Averages</TableHead>
+                                <TableCell className="text-center font-mono font-semibold">
+                                    <span className={cn(parseFloat(finalMarksAverage) < 60 && 'text-destructive', parseFloat(finalMarksAverage) >= 60 && 'text-green-600')}>
+                                        {finalMarksAverage}
+                                    </span>
+                                </TableCell>
+                                <TableCell className="text-center font-mono font-semibold">
+                                    <span className={cn(parseFloat(practicalMarksAverage) < 60 && 'text-destructive', parseFloat(practicalMarksAverage) >= 60 && 'text-green-600')}>
+                                        {practicalMarksAverage}
+                                    </span>
+                                </TableCell>
+                                <TableCell className="text-center font-mono font-bold text-lg">
+                                     <span className={cn(parseFloat(studentAverage) < 60 && 'text-destructive', parseFloat(studentAverage) >= 60 && 'text-green-600')}>
+                                        {studentAverage}
+                                    </span>
+                                </TableCell>
+                            </TableRow>
+                        </TableFooter>
+                    </Table>
+                </CardContent>
+            </Card>
 
             <div className="flex justify-end pt-4">
-                <SubmitButton />
+                <SubmitButton studentName={student.studentName} />
             </div>
         </form>
     );

@@ -1,5 +1,6 @@
-'use server';
+'use client';
 
+import { useState, useEffect } from 'react';
 import { getClassById } from '../../actions';
 import { getCourseById } from '../../../courses/actions';
 import { getResultsForClass } from './actions';
@@ -11,54 +12,104 @@ import { ArrowLeft, AlertCircle } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { isAfter, parseISO, endOfDay } from 'date-fns';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Label } from '@/components/ui/label';
+import { Skeleton } from '@/components/ui/skeleton';
+import type { ClassData } from '../../actions';
+import type { Course } from '../../../courses/actions';
+import type { SavedResult } from './actions';
 
-export default async function CaptureResultsPage({ params }: { params: { id: string }}) {
-    const classData = await getClassById(params.id);
-
-    if (!classData) {
-        return (
-            <div className="p-4 md:p-8">
-                <div className="max-w-4xl mx-auto">
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Class Not Found</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <Button asChild variant="outline">
-                                <Link href="/admin/dashboard/classes">
-                                    <ArrowLeft className="mr-2 h-4 w-4" />
-                                    Back to Class Management
-                                </Link>
-                            </Button>
-                        </CardContent>
-                    </Card>
+function PageSkeleton() {
+    return (
+        <div className="space-y-8">
+            <Skeleton className="h-10 w-48" />
+            <div>
+                <div className="flex items-center gap-4">
+                    <Skeleton className="h-9 w-1/3" />
                 </div>
+                 <div className="flex items-center gap-2 mt-1">
+                    <Skeleton className="h-6 w-24" />
+                    <Skeleton className="h-5 w-48" />
+                </div>
+            </div>
+            <div className="space-y-6">
+                <div className="space-y-2 max-w-sm">
+                    <Skeleton className="h-4 w-1/2" />
+                    <Skeleton className="h-10 w-full" />
+                </div>
+            </div>
+        </div>
+    )
+}
+
+export default function CaptureResultsPage({ params }: { params: { id: string }}) {
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
+    const [classData, setClassData] = useState<ClassData | null>(null);
+    const [course, setCourse] = useState<Course | null>(null);
+    const [savedResults, setSavedResults] = useState<Record<string, SavedResult>>({});
+    const [selectedStudentId, setSelectedStudentId] = useState<string>('');
+
+    useEffect(() => {
+        async function fetchData() {
+            try {
+                const fetchedClassData = await getClassById(params.id);
+                if (!fetchedClassData) {
+                    setError('Class not found.');
+                    setLoading(false);
+                    return;
+                }
+                setClassData(fetchedClassData);
+
+                const now = new Date();
+                const end = endOfDay(parseISO(fetchedClassData.endDate));
+                if (!isAfter(now, end)) {
+                    setError('Results can only be captured for classes that have been completed.');
+                    setLoading(false);
+                    return;
+                }
+
+                const fetchedCourse = await getCourseById(fetchedClassData.courseId);
+                if (!fetchedCourse) {
+                    setError('Course data for this class is missing.');
+                    setLoading(false);
+                    return;
+                }
+                setCourse(fetchedCourse);
+                
+                const fetchedSavedResults = await getResultsForClass(params.id);
+                setSavedResults(fetchedSavedResults);
+                
+            } catch (e) {
+                console.error(e);
+                setError('An error occurred while fetching data.');
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        fetchData();
+    }, [params.id]);
+
+
+    if (loading) {
+        return (
+            <div className="p-4 md:p-8 max-w-7xl mx-auto">
+                <PageSkeleton />
             </div>
         );
     }
 
-    const course = await getCourseById(classData.courseId);
-    if (!course) {
-        // This case is unlikely if a class exists, but good to handle.
-        return <div>Course data for this class is missing.</div>;
-    }
-    
-    const now = new Date();
-    const end = endOfDay(parseISO(classData.endDate));
-    const isCompleted = isAfter(now, end);
-
-    if (!isCompleted) {
-        return (
+    if (error) {
+         return (
             <div className="p-4 md:p-8 max-w-4xl mx-auto">
                 <Alert variant="destructive">
                     <AlertCircle className="h-4 w-4" />
-                    <AlertTitle>Action Not Allowed</AlertTitle>
-                    <AlertDescription>
-                        Results can only be captured for classes that have been completed. This class is still active or upcoming.
-                    </AlertDescription>
+                    <AlertTitle>Error</AlertTitle>
+                    <AlertDescription>{error}</AlertDescription>
                 </Alert>
                 <Button asChild variant="outline" className="mt-4">
-                    <Link href={`/admin/dashboard/classes/${classData.id}`}>
+                    <Link href={`/admin/dashboard/classes/${params.id}`}>
                         <ArrowLeft className="mr-2 h-4 w-4" />
                         Back to Class Management
                     </Link>
@@ -67,7 +118,33 @@ export default async function CaptureResultsPage({ params }: { params: { id: str
         );
     }
     
-    const savedResults = await getResultsForClass(params.id);
+    if (!classData || !course) {
+        // This case should be covered by the error state, but as a fallback.
+        return null;
+    }
+    
+    if (classData.enrolledStudents.length === 0) {
+         return (
+            <div className="p-4 md:p-8 max-w-4xl mx-auto">
+                <Card>
+                    <CardHeader>
+                        <CardTitle>No Students Enrolled</CardTitle>
+                        <CardDescription>There are no students in this class to capture results for.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <Button asChild variant="outline" className="mt-4">
+                            <Link href={`/admin/dashboard/classes/${classData.id}`}>
+                                <ArrowLeft className="mr-2 h-4 w-4" />
+                                Back to Class Management
+                            </Link>
+                        </Button>
+                    </CardContent>
+                </Card>
+            </div>
+        );
+    }
+    
+    const selectedStudent = classData.enrolledStudents.find(s => s.studentId === selectedStudentId);
 
     return (
         <div className="p-4 md:p-8">
@@ -91,12 +168,34 @@ export default async function CaptureResultsPage({ params }: { params: { id: str
                     </div>
                 </div>
 
-                <CaptureResultsForm 
-                    classData={classData} 
-                    course={course}
-                    savedResults={savedResults}
-                />
+                <div className="space-y-6">
+                    <div className="space-y-2 max-w-sm">
+                        <Label htmlFor="student-select">Select Student</Label>
+                        <Select value={selectedStudentId} onValueChange={setSelectedStudentId}>
+                            <SelectTrigger id="student-select">
+                                <SelectValue placeholder="Select a student to capture marks..." />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {classData.enrolledStudents.map(student => (
+                                    <SelectItem key={student.studentId} value={student.studentId}>
+                                        {student.studentName} ({student.studentNumber})
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+
+                    {selectedStudent && (
+                        <CaptureResultsForm 
+                            classData={classData} 
+                            course={course}
+                            savedResults={savedResults}
+                            student={selectedStudent}
+                            key={selectedStudent.studentId}
+                        />
+                    )}
+                </div>
             </div>
         </div>
-    )
+    );
 }
