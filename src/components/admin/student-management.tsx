@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Loader2, UserPlus, AlertCircle, CheckCircle, Camera, Upload, Eye } from 'lucide-react';
+import { Loader2, UserPlus, AlertCircle, CheckCircle, Camera, Upload, Eye, Printer } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { addUser, type UserState } from '@/app/admin/dashboard/actions';
@@ -105,7 +105,11 @@ function UserForm({
                     </DropdownMenuItem>
                     <DropdownMenuItem onSelect={onScanFileClick}>
                         <Upload className="mr-2 h-4 w-4" />
-                        <span>Upload File</span>
+                        <span>Upload from Computer</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={onScanFileClick}>
+                        <Printer className="mr-2 h-4 w-4" />
+                        <span>Upload from Scanner/Printer</span>
                     </DropdownMenuItem>
                 </DropdownMenuContent>
             </DropdownMenu>
