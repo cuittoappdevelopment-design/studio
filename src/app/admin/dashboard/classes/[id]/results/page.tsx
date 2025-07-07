@@ -10,7 +10,7 @@ import CaptureResultsForm from '@/components/admin/capture-results-form';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { ArrowLeft, AlertCircle } from 'lucide-react';
+import { ArrowLeft, AlertCircle, CheckCircle } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { isAfter, parseISO, endOfDay } from 'date-fns';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
@@ -186,11 +186,22 @@ export default function CaptureResultsPage() {
                                 <SelectValue placeholder="Select a student to capture marks..." />
                             </SelectTrigger>
                             <SelectContent>
-                                {classData.enrolledStudents.map(student => (
-                                    <SelectItem key={student.studentId} value={student.studentId}>
-                                        {student.studentName} ({student.studentNumber})
-                                    </SelectItem>
-                                ))}
+                                {classData.enrolledStudents.map(student => {
+                                    const hasResults = savedResults[student.studentId] && Object.keys(savedResults[student.studentId].modules || {}).length > 0;
+                                    return (
+                                        <SelectItem key={student.studentId} value={student.studentId}>
+                                            <div className="flex items-center justify-between w-full">
+                                                <span>{student.studentName} ({student.studentNumber})</span>
+                                                {hasResults && (
+                                                    <span className="flex items-center gap-1.5 text-green-600 ml-2">
+                                                        <CheckCircle className="h-4 w-4" />
+                                                        <span className="text-xs font-medium">Captured</span>
+                                                    </span>
+                                                )}
+                                            </div>
+                                        </SelectItem>
+                                    );
+                                })}
                             </SelectContent>
                         </Select>
                     </div>
