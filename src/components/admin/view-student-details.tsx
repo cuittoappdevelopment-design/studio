@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
@@ -10,12 +11,16 @@ import type { Payment, AllocatedCourse } from '@/app/admin/dashboard/finance/act
 import type { ClassData } from '@/app/admin/dashboard/classes/actions';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { format, parseISO, isBefore, isAfter, endOfDay } from 'date-fns';
+import type { AllClassResults } from '@/app/admin/dashboard/classes/[id]/results/actions';
+import type { CourseWithPrice } from '@/app/admin/dashboard/prices/actions';
 
 
 type ViewStudentDetailsProps = {
     student: UserData;
     paymentHistory: Payment[];
     classHistory: ClassData[];
+    allResults: AllClassResults;
+    coursesWithPrices: CourseWithPrice[];
 }
 
 type AllocationRecord = AllocatedCourse & {
@@ -69,7 +74,7 @@ function getClassStatus(startDate: string, endDate: string): { text: 'Upcoming' 
 }
 
 
-export default function ViewStudentDetails({ student, paymentHistory, classHistory }: ViewStudentDetailsProps) {
+export default function ViewStudentDetails({ student, paymentHistory, classHistory, allResults, coursesWithPrices }: ViewStudentDetailsProps) {
     
     const isStudent = student.roles.includes('student');
     const isEmployee = student.roles.includes('employee');
@@ -89,6 +94,12 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
             const dateB = b.payment.allocatedAt ? new Date(b.payment.allocatedAt) : new Date(0);
             return dateB.getTime() - dateA.getTime();
         });
+
+    const coursePriceMap = new Map(coursesWithPrices.map(c => [c.id, c.price]));
+    const totalCourseCost = classHistory.reduce((sum, cls) => {
+        const price = coursePriceMap.get(cls.courseId) || 0;
+        return sum + price;
+    }, 0);
 
 
     return (
@@ -192,12 +203,17 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
                                         <TableHead>Class Code</TableHead>
                                         <TableHead>Dates</TableHead>
                                         <TableHead>Status</TableHead>
+                                        <TableHead>Results</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
                                     {classHistory.length > 0 ? (
                                         classHistory.map((cls) => {
                                             const status = getClassStatus(cls.startDate, cls.endDate);
+                                            const classResults = allResults[cls.id] || {};
+                                            const studentResult = classResults[student.id];
+                                            const hasResults = studentResult && Object.keys(studentResult.modules || {}).length > 0;
+
                                             return (
                                                 <TableRow key={cls.id}>
                                                     <TableCell>
@@ -214,12 +230,22 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
                                                     <TableCell>
                                                         <Badge variant="outline" className={status.className}>{status.icon}{status.text}</Badge>
                                                     </TableCell>
+                                                     <TableCell>
+                                                        {hasResults ? (
+                                                            <Badge className="bg-green-100 text-green-800 hover:bg-green-100/80">
+                                                                <CheckCircle className="mr-1.5 h-3 w-3" />
+                                                                Captured ({format(parseISO(studentResult.updatedAt!), 'dd/MM/yy')})
+                                                            </Badge>
+                                                        ) : (
+                                                            <Badge variant="outline">Pending</Badge>
+                                                        )}
+                                                    </TableCell>
                                                 </TableRow>
                                             );
                                         })
                                     ) : (
                                         <TableRow>
-                                            <TableCell colSpan={5} className="h-24 text-center">
+                                            <TableCell colSpan={6} className="h-24 text-center">
                                                 No class history found for this student.
                                             </TableCell>
                                         </TableRow>
@@ -227,6 +253,12 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
                                 </TableBody>
                             </Table>
                         </CardContent>
+                         <CardFooter className="justify-end bg-muted/50 p-4 font-semibold">
+                            <div className="flex items-center gap-4">
+                                <span>Total Course Cost:</span>
+                                <span className="font-mono text-lg">{totalCourseCost.toFixed(2)}</span>
+                            </div>
+                        </CardFooter>
                     </Card>
 
                     <Card>

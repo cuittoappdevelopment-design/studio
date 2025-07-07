@@ -1,3 +1,4 @@
+
 import { getStudentById } from '../edit/actions';
 import ViewStudentDetails from '@/components/admin/view-student-details';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -7,6 +8,8 @@ import { ArrowLeft } from 'lucide-react';
 import { getAdminUser } from '@/app/admin/dashboard/actions';
 import { getPaymentsForStudent } from '@/app/admin/dashboard/finance/actions';
 import { getClassesForStudent } from '@/app/admin/dashboard/classes/actions';
+import { getAllClassResults } from '@/app/admin/dashboard/classes/[id]/results/actions';
+import { getCoursesWithCurrentPrices } from '@/app/admin/dashboard/prices/actions';
 
 
 export default async function ViewStudentPage({ params }: { params: { id: string } }) {
@@ -62,6 +65,8 @@ export default async function ViewStudentPage({ params }: { params: { id: string
 
   const paymentHistory = await getPaymentsForStudent(student.id);
   const classHistory = await getClassesForStudent(student.id);
+  const allResults = await getAllClassResults();
+  const coursesWithPrices = await getCoursesWithCurrentPrices();
 
   return (
     <div className="p-4 md:p-8">
@@ -74,7 +79,13 @@ export default async function ViewStudentPage({ params }: { params: { id: string
                 </Link>
             </Button>
         </div>
-        <ViewStudentDetails student={student} paymentHistory={paymentHistory} classHistory={classHistory} />
+        <ViewStudentDetails 
+            student={student} 
+            paymentHistory={paymentHistory} 
+            classHistory={classHistory} 
+            allResults={allResults}
+            coursesWithPrices={coursesWithPrices}
+        />
       </div>
     </div>
   );
