@@ -51,7 +51,9 @@ function UserForm({
     onScanCameraClick,
     onScanFileClick,
     isScanning,
-    isUploading
+    isUploading,
+    capturedImageUri,
+    onSuccess,
 }: { 
     onCancel: () => void, 
     initialData?: ScanIdOutput | null,
@@ -59,6 +61,8 @@ function UserForm({
     onScanFileClick: () => void,
     isScanning: boolean,
     isUploading: boolean,
+    capturedImageUri: string | null,
+    onSuccess: () => void,
 }) {
   const [state, formAction] = useActionState(addUser, initialState);
   const formRef = useRef<HTMLFormElement>(null);
@@ -66,8 +70,9 @@ function UserForm({
   useEffect(() => {
     if (state.message) {
       formRef.current?.reset();
+      onSuccess();
     }
-  }, [state.message]);
+  }, [state.message, onSuccess]);
 
 
   return (
@@ -118,6 +123,15 @@ function UserForm({
                 <AlertDescription>{state.message}</AlertDescription>
                 </Alert>
             )}
+             {capturedImageUri && (
+                <div className="space-y-2">
+                    <Label>Scanned ID Copy</Label>
+                    <div className="p-2 border rounded-md inline-block bg-muted">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={capturedImageUri} alt="Scanned ID" className="rounded-md max-h-48 w-auto" />
+                    </div>
+                </div>
+            )}
             <input type="hidden" name="role" value="student" />
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-2">
@@ -166,6 +180,7 @@ export default function StudentManagement() {
   const [isScanVisible, setIsScanVisible] = useState(false);
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
   const [scannedData, setScannedData] = useState<ScanIdOutput | null>(null);
+  const [capturedImageUri, setCapturedImageUri] = useState<string | null>(null);
   const [isScanning, setIsScanning] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [formKey, setFormKey] = useState(Date.now());
@@ -219,6 +234,7 @@ export default function StudentManagement() {
     context?.drawImage(video, 0, 0, video.videoWidth, video.videoHeight);
 
     const dataUri = canvas.toDataURL('image/png');
+    setCapturedImageUri(dataUri);
 
     try {
       const result = await scanId({ photoDataUri: dataUri });
@@ -269,6 +285,8 @@ export default function StudentManagement() {
             setIsUploading(false);
             return;
         }
+        
+        setCapturedImageUri(dataUri);
 
         try {
           const result = await scanId({ photoDataUri: dataUri });
@@ -296,6 +314,10 @@ export default function StudentManagement() {
     }
   };
 
+  const handleFormSuccess = () => {
+      setScannedData(null);
+      setCapturedImageUri(null);
+  };
 
   if (!isFormVisible) {
     return (
@@ -310,12 +332,14 @@ export default function StudentManagement() {
     <>
         <UserForm 
             key={formKey}
-            onCancel={() => { setIsFormVisible(false); setScannedData(null); }} 
+            onCancel={() => { setIsFormVisible(false); setScannedData(null); setCapturedImageUri(null); }} 
             initialData={scannedData}
             onScanCameraClick={() => setIsScanVisible(true)}
             onScanFileClick={() => fileInputRef.current?.click()}
             isScanning={isScanning}
             isUploading={isUploading}
+            capturedImageUri={capturedImageUri}
+            onSuccess={handleFormSuccess}
         />
          <input
             type="file"
