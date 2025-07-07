@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Loader2, UserPlus, AlertCircle, CheckCircle, Camera, Upload } from 'lucide-react';
+import { Loader2, UserPlus, AlertCircle, CheckCircle, Camera, Upload, Eye } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { addUser, type UserState } from '@/app/admin/dashboard/actions';
@@ -18,7 +18,9 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+} from "@/components/ui/dropdown-menu";
+import { Slider } from '@/components/ui/slider';
+
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -53,6 +55,7 @@ function UserForm({
     isScanning,
     isUploading,
     capturedImageUri,
+    onViewIdClick,
     onSuccess,
 }: { 
     onCancel: () => void, 
@@ -62,6 +65,7 @@ function UserForm({
     isScanning: boolean,
     isUploading: boolean,
     capturedImageUri: string | null,
+    onViewIdClick: () => void,
     onSuccess: () => void,
 }) {
   const [state, formAction] = useActionState(addUser, initialState);
@@ -123,15 +127,7 @@ function UserForm({
                 <AlertDescription>{state.message}</AlertDescription>
                 </Alert>
             )}
-             {capturedImageUri && (
-                <div className="space-y-2">
-                    <Label>Scanned ID Copy</Label>
-                    <div className="p-2 border rounded-md inline-block bg-muted">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={capturedImageUri} alt="Scanned ID" className="rounded-md max-h-48 w-auto" />
-                    </div>
-                </div>
-            )}
+            
             <input type="hidden" name="role" value="student" />
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-2">
@@ -165,6 +161,17 @@ function UserForm({
                 <Label htmlFor="student-password">Password</Label>
                 <Input id="student-password" name="password" type="password" placeholder="Required for new users" />
             </div>
+             {capturedImageUri && (
+                <div className="space-y-2">
+                    <Label>Scanned ID</Label>
+                    <div>
+                        <Button type="button" variant="secondary" onClick={onViewIdClick}>
+                            <Eye className="mr-2 h-4 w-4" />
+                            View ID Copy
+                        </Button>
+                    </div>
+                </div>
+            )}
             <div className="flex items-center gap-4">
                 <SubmitButton />
                 <Button variant="ghost" type="button" onClick={onCancel}>Cancel</Button>
@@ -178,11 +185,13 @@ function UserForm({
 export default function StudentManagement() {
   const [isFormVisible, setIsFormVisible] = useState(false);
   const [isScanVisible, setIsScanVisible] = useState(false);
+  const [isIdViewVisible, setIsIdViewVisible] = useState(false);
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
   const [scannedData, setScannedData] = useState<ScanIdOutput | null>(null);
   const [capturedImageUri, setCapturedImageUri] = useState<string | null>(null);
   const [isScanning, setIsScanning] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+  const [zoomLevel, setZoomLevel] = useState([1]);
   const [formKey, setFormKey] = useState(Date.now());
   
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -339,6 +348,7 @@ export default function StudentManagement() {
             isScanning={isScanning}
             isUploading={isUploading}
             capturedImageUri={capturedImageUri}
+            onViewIdClick={() => setIsIdViewVisible(true)}
             onSuccess={handleFormSuccess}
         />
          <input
@@ -380,6 +390,39 @@ export default function StudentManagement() {
                             </>
                         )}
                     </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+
+        <Dialog open={isIdViewVisible} onOpenChange={setIsIdViewVisible}>
+            <DialogContent className="sm:max-w-2xl">
+                <DialogHeader>
+                    <DialogTitle>Scanned ID Copy</DialogTitle>
+                    <DialogDescription>
+                        Review the scanned ID. Use the slider to zoom in and out.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="p-4 border rounded-md w-full h-96 overflow-auto bg-muted">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                        src={capturedImageUri || ''}
+                        alt="Scanned ID"
+                        className="transition-transform duration-200 origin-center"
+                        style={{ transform: `scale(${zoomLevel[0]})` }}
+                    />
+                </div>
+                <DialogFooter className="sm:justify-start">
+                    <div className="flex items-center gap-4 w-full">
+                        <Label>Zoom</Label>
+                        <Slider
+                            defaultValue={[1]}
+                            value={zoomLevel}
+                            onValueChange={setZoomLevel}
+                            min={0.5}
+                            max={3}
+                            step={0.1}
+                        />
+                    </div>
                 </DialogFooter>
             </DialogContent>
         </Dialog>
