@@ -54,6 +54,18 @@ export default function CaptureResultsPage() {
     const [savedResults, setSavedResults] = useState<Record<string, SavedResult>>({});
     const [selectedStudentId, setSelectedStudentId] = useState<string>('');
 
+    // Function to fetch just the results, can be called to refresh
+    const fetchResults = async () => {
+        if (!id) return;
+        try {
+            const fetchedSavedResults = await getResultsForClass(id);
+            setSavedResults(fetchedSavedResults);
+        } catch (e) {
+            console.error('Error refreshing results:', e);
+            setError('Failed to refresh results.');
+        }
+    };
+    
     useEffect(() => {
         async function fetchData() {
             if (!id) {
@@ -87,8 +99,8 @@ export default function CaptureResultsPage() {
                 }
                 setCourse(fetchedCourse);
                 
-                const fetchedSavedResults = await getResultsForClass(id);
-                setSavedResults(fetchedSavedResults);
+                // Initial fetch of results
+                await fetchResults();
                 
             } catch (e) {
                 console.error(e);
@@ -213,6 +225,7 @@ export default function CaptureResultsPage() {
                             savedResults={savedResults}
                             student={selectedStudent}
                             key={selectedStudent.studentId}
+                            onSaveSuccess={fetchResults}
                         />
                     )}
                 </div>

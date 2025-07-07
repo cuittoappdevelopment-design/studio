@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useState } from 'react';
+import { useActionState, useState, useEffect } from 'react';
 import { useFormStatus } from 'react-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -23,6 +23,7 @@ type FormProps = {
     course: Course;
     savedResults: Record<string, SavedResult>;
     student: EnrolledStudent;
+    onSaveSuccess: () => void;
 }
 
 const calculateModuleAverage = (finalMarkStr: string | number, practicalMarkStr: string | number): string => {
@@ -87,7 +88,7 @@ function SubmitButton({ studentName }: { studentName: string }) {
   );
 }
 
-export default function CaptureResultsForm({ classData, course, savedResults, student }: FormProps) {
+export default function CaptureResultsForm({ classData, course, savedResults, student, onSaveSuccess }: FormProps) {
     const saveAction = saveResults.bind(null, classData.id, course.modules || []);
     const [state, formAction] = useActionState(saveAction, initialState);
 
@@ -104,6 +105,12 @@ export default function CaptureResultsForm({ classData, course, savedResults, st
         });
         return initialMarks;
     });
+
+    useEffect(() => {
+        if (state.message) {
+            onSaveSuccess();
+        }
+    }, [state.message, onSaveSuccess]);
 
     const handleMarkChange = (moduleId: string, markType: 'finalMark' | 'practicalMark', value: string) => {
         setMarks(prev => ({
