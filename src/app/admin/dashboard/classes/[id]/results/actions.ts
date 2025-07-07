@@ -6,7 +6,7 @@ import { collection, doc, writeBatch, getDocs, query, where } from 'firebase/fir
 import { revalidatePath } from 'next/cache';
 import type { Module } from '../../../courses/actions';
 
-const MarkSchema = z.coerce.number().min(0, "Mark cannot be negative.").max(100, "Mark cannot exceed 100.").optional().nullable();
+const MarkSchema = z.coerce.number().min(60, "Mark must be 60% or higher.").max(100, "Mark cannot exceed 100.").optional().nullable();
 
 const ModuleResultSchema = z.object({
     finalMark: MarkSchema,
@@ -50,7 +50,7 @@ export async function saveResults(classId: string, courseModules: Module[], prev
     if (!validatedFields.success) {
         console.error(validatedFields.error.issues);
         return {
-            error: 'Invalid marks entered. Please ensure all marks are numbers between 0 and 100.',
+            error: 'Invalid marks entered. Please ensure all marks are numbers between 60 and 100.',
             errors: validatedFields.error.issues,
         };
     }

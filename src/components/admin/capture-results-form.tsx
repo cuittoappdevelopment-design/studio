@@ -48,8 +48,8 @@ const calculateModuleAverage = (finalMarkStr: string | number, practicalMarkStr:
     const practicalMark = parseFloat(String(practicalMarkStr));
 
     const marks = [];
-    if (!isNaN(finalMark) && finalMark >= 0 && finalMark <= 100) marks.push(finalMark);
-    if (!isNaN(practicalMark) && practicalMark >= 0 && practicalMark <= 100) marks.push(practicalMark);
+    if (!isNaN(finalMark) && finalMark >= 60 && finalMark <= 100) marks.push(finalMark);
+    if (!isNaN(practicalMark) && practicalMark >= 60 && practicalMark <= 100) marks.push(practicalMark);
 
     if (marks.length === 0) return 'N/A';
     
@@ -75,7 +75,7 @@ const calculateMarkTypeAverage = (moduleMarks: Record<string, { finalMark: strin
     const marksList = Object.values(moduleMarks)
         .map(marks => {
             const markValue = parseFloat(String(marks[markType]));
-            return !isNaN(markValue) && markValue >= 0 && markValue <= 100 ? markValue : null;
+            return !isNaN(markValue) && markValue >= 60 && markValue <= 100 ? markValue : null;
         })
         .filter(mark => mark !== null) as number[];
 
@@ -196,7 +196,7 @@ export default function CaptureResultsForm({ classData, course, savedResults }: 
                                                             value={moduleMarks.finalMark}
                                                             onChange={(e) => handleMarkChange(student.studentId, module.id, 'finalMark', e.target.value)}
                                                             className="w-20 text-center mx-auto"
-                                                            min="0" max="100" step="0.01" placeholder="-"
+                                                            min="60" max="100" step="0.01" placeholder="-"
                                                         />
                                                     </TableCell>
                                                     <TableCell className="text-right">
@@ -206,7 +206,7 @@ export default function CaptureResultsForm({ classData, course, savedResults }: 
                                                             value={moduleMarks.practicalMark}
                                                             onChange={(e) => handleMarkChange(student.studentId, module.id, 'practicalMark', e.target.value)}
                                                             className="w-20 text-center mx-auto"
-                                                            min="0" max="100" step="0.01" placeholder="-"
+                                                            min="60" max="100" step="0.01" placeholder="-"
                                                         />
                                                     </TableCell>
                                                     <TableCell className="text-center font-mono font-semibold">
