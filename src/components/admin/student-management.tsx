@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useActionState, useEffect, useRef, useState } from 'react';
@@ -78,6 +79,18 @@ function UserForm({
     }
   }, [state.message, onSuccess]);
 
+  const handlePopulateForm = () => {
+    if (!initialData) return;
+    
+    const firstNameInput = document.getElementById('student-firstName') as HTMLInputElement | null;
+    const surnameInput = document.getElementById('student-surname') as HTMLInputElement | null;
+    const identityNumberInput = document.getElementById('student-identity-number') as HTMLInputElement | null;
+
+    if (firstNameInput) firstNameInput.value = initialData.firstName;
+    if (surnameInput) surnameInput.value = initialData.surname;
+    if (identityNumberInput) identityNumberInput.value = initialData.identityNumber;
+  };
+
 
   return (
     <Card>
@@ -134,18 +147,21 @@ function UserForm({
             
             {initialData && (
                 <Alert variant="default" className="bg-blue-50 border-blue-200 text-blue-800 dark:bg-blue-950 dark:border-blue-800 dark:text-blue-200 [&>svg]:text-blue-600">
-                <AlertCircle className="h-4 w-4" />
-                <AlertTitle>Information Scanned</AlertTitle>
-                <AlertDescription>
-                    <div className="space-y-1">
-                        <p>Please review the details below and enter them into the form.</p>
-                        <ul className="list-disc pl-5 mt-2">
-                            <li><strong>First Name(s):</strong> {initialData.firstName}</li>
-                            <li><strong>Surname:</strong> {initialData.surname}</li>
-                            <li><strong>Identity Number:</strong> {initialData.identityNumber}</li>
-                        </ul>
-                    </div>
-                </AlertDescription>
+                    <AlertCircle className="h-4 w-4" />
+                    <AlertTitle>Information Scanned</AlertTitle>
+                    <AlertDescription>
+                        <div className="flex flex-col sm:flex-row justify-between items-start gap-2">
+                            <div className="space-y-1">
+                                <p>The following details were extracted. Click the button to populate the form.</p>
+                                <ul className="list-disc pl-5 mt-2">
+                                    <li><strong>First Name(s):</strong> {initialData.firstName}</li>
+                                    <li><strong>Surname:</strong> {initialData.surname}</li>
+                                    <li><strong>Identity Number:</strong> {initialData.identityNumber}</li>
+                                </ul>
+                            </div>
+                            <Button type="button" onClick={handlePopulateForm} className="mt-2 sm:mt-0">Populate Form</Button>
+                        </div>
+                    </AlertDescription>
                 </Alert>
             )}
 
