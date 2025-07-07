@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { ArrowLeft, AlertCircle, CheckCircle } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import { isAfter, parseISO, endOfDay } from 'date-fns';
+import { isAfter, parseISO, endOfDay, format } from 'date-fns';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
@@ -174,6 +174,21 @@ export default function CaptureResultsPage() {
         return studentResults && Object.keys(studentResults.modules || {}).length > 0;
     }).length;
 
+    const allResultsCaptured = totalStudents > 0 && totalCaptured === totalStudents;
+
+    let lastCaptureDate: string | null = null;
+    if (allResultsCaptured) {
+        const captureDates = Object.values(savedResults)
+            .map(r => r.updatedAt ? parseISO(r.updatedAt) : null)
+            .filter((d): d is Date => d !== null);
+        
+        if (captureDates.length > 0) {
+            const latestDate = new Date(Math.max(...captureDates.map(d => d.getTime())));
+            lastCaptureDate = format(latestDate, 'PPP');
+        }
+    }
+
+
     return (
         <div className="p-4 md:p-8">
             <div className="max-w-7xl mx-auto space-y-8">
@@ -197,6 +212,15 @@ export default function CaptureResultsPage() {
                 </div>
 
                 <div className="space-y-6">
+                    {allResultsCaptured && lastCaptureDate && (
+                        <Alert variant="default" className="bg-green-50 border-green-200 text-green-800 dark:bg-green-950 dark:border-green-800 dark:text-green-200 [&>svg]:text-green-600">
+                            <CheckCircle className="h-4 w-4" />
+                            <AlertTitle>All Results Captured!</AlertTitle>
+                            <AlertDescription>
+                                All results for this class were captured. Last update on {lastCaptureDate}.
+                            </AlertDescription>
+                        </Alert>
+                    )}
                     <div className="space-y-2 max-w-sm">
                         <div className="flex justify-between items-center">
                             <Label htmlFor="student-select">Select Student</Label>

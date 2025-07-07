@@ -111,6 +111,7 @@ export async function saveResults(classId: string, courseModules: Module[], prev
 }
 
 export type SavedResult = {
+    updatedAt?: string;
     modules: {
         [moduleId: string]: {
             finalMark?: number;
@@ -135,6 +136,7 @@ export async function getResultsForClass(classId: string): Promise<Record<string
             const data = doc.data();
             resultsMap[data.studentId] = {
                 modules: data.modules || {},
+                updatedAt: data.updatedAt,
             };
         });
 
