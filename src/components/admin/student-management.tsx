@@ -411,7 +411,7 @@ export default function StudentManagement() {
                     <img
                         src={capturedImageUri || ''}
                         alt="Scanned ID"
-                        className="transition-transform duration-200 origin-center"
+                        className="transition-transform duration-200 origin-top-left"
                         style={{ transform: `scale(${zoomLevel[0]})` }}
                     />
                 </div>
