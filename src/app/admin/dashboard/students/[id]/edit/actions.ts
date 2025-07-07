@@ -8,18 +8,24 @@ import type { UserData } from '@/app/admin/dashboard/actions';
 
 const StudentUpdateSchema = z.object({
   id: z.string(),
-  name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
+  firstName: z.string().min(2, { message: 'First name must be at least 2 characters.' }),
+  surname: z.string().min(2, { message: 'Surname must be at least 2 characters.' }),
   email: z.string().email({ message: 'Please enter a valid email address.' }),
   identityNumber: z.string().min(1, { message: 'Identity number is required.' }),
+  address: z.string().min(1, { message: 'Full address is required.' }),
+  cellNumber: z.string().min(1, { message: 'Cell number is required.' }),
 });
 
 export type StudentUpdateState = {
   message?: string | null;
   error?: string | null;
   errors?: {
-    name?: string[];
+    firstName?: string[];
+    surname?: string[];
     email?: string[];
     identityNumber?: string[];
+    address?: string[];
+    cellNumber?: string[];
   }
 };
 
@@ -38,6 +44,8 @@ export async function getStudentById(id: string): Promise<UserData | null> {
         return {
             id: docSnap.id,
             name: data.name,
+            firstName: data.firstName,
+            surname: data.surname,
             email: data.email,
             roles: data.roles || [],
             studentNumber: data.studentNumber,
@@ -45,6 +53,8 @@ export async function getStudentById(id: string): Promise<UserData | null> {
             userNumber: data.userNumber,
             identityNumber: data.identityNumber,
             payrollNumber: data.payrollNumber,
+            address: data.address,
+            cellNumber: data.cellNumber,
         } as UserData;
     } catch (e) {
         console.error('Error fetching student by id:', e);
@@ -64,14 +74,19 @@ export async function updateStudent(prevState: StudentUpdateState, formData: For
         };
     }
 
-    const { id, name, email, identityNumber } = validatedFields.data;
+    const { id, firstName, surname, email, identityNumber, address, cellNumber } = validatedFields.data;
+    const name = `${firstName} ${surname}`;
 
     try {
         const userRef = doc(firestore, 'users', id);
         await updateDoc(userRef, {
             name,
+            firstName,
+            surname,
             email,
             identityNumber,
+            address,
+            cellNumber,
         });
 
         revalidatePath('/admin/dashboard/users');

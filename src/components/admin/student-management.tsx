@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Loader2, UserPlus, AlertCircle, CheckCircle } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { addUser, type UserState } from '@/app/admin/dashboard/actions';
+import { Textarea } from '../ui/textarea';
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -63,17 +64,33 @@ function UserForm({ onCancel }: { onCancel: () => void }) {
             </Alert>
         )}
         <input type="hidden" name="role" value="student" />
-        <div className="space-y-2">
-            <Label htmlFor="student-name">Full Name</Label>
-            <Input id="student-name" name="name" placeholder="John Doe" required />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="space-y-2">
+              <Label htmlFor="student-firstName">First Name(s)</Label>
+              <Input id="student-firstName" name="firstName" placeholder="John" required />
+          </div>
+          <div className="space-y-2">
+              <Label htmlFor="student-surname">Surname</Label>
+              <Input id="student-surname" name="surname" placeholder="Doe" required />
+          </div>
         </div>
         <div className="space-y-2">
             <Label htmlFor="student-email">Email Address</Label>
             <Input id="student-email" name="email" type="email" placeholder="student@example.com" required />
         </div>
-         <div className="space-y-2">
-            <Label htmlFor="student-identity-number">Identity Number</Label>
-            <Input id="student-identity-number" name="identityNumber" placeholder="e.g., National ID" required />
+        <div className="space-y-2">
+            <Label htmlFor="student-address">Full Address</Label>
+            <Textarea id="student-address" name="address" placeholder="123 Main St, Anytown, 12345" required />
+        </div>
+         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="space-y-2">
+              <Label htmlFor="student-cellNumber">Cell Number</Label>
+              <Input id="student-cellNumber" name="cellNumber" type="tel" placeholder="e.g. 0821234567" required />
+          </div>
+          <div className="space-y-2">
+              <Label htmlFor="student-identity-number">Identity Number</Label>
+              <Input id="student-identity-number" name="identityNumber" placeholder="e.g., National ID" required />
+          </div>
         </div>
         <div className="space-y-2">
             <Label htmlFor="student-password">Password</Label>

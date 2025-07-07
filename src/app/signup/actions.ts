@@ -5,14 +5,16 @@ import { firestore } from '@/lib/firebase';
 import { collection, query, where, getDocs, addDoc, orderBy, limit } from 'firebase/firestore';
 
 const SignupSchema = z.object({
-  name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
+  firstName: z.string().min(2, { message: 'First name must be at least 2 characters.' }),
+  surname: z.string().min(2, { message: 'Surname must be at least 2 characters.' }),
   email: z.string().email({ message: 'Please enter a valid email address.' }),
   password: z.string().min(6, { message: 'Password must be at least 6 characters.' }),
 });
 
 export type State = {
   errors?: {
-    name?: string[];
+    firstName?: string[];
+    surname?: string[];
     email?: string[];
     password?: string[];
   };
@@ -32,7 +34,8 @@ export async function signup(prevState: State, formData: FormData): Promise<Stat
     };
   }
   
-  const { name, email, password } = validatedFields.data;
+  const { firstName, surname, email, password } = validatedFields.data;
+  const name = `${firstName} ${surname}`;
   let isNewUserAdmin = false;
 
   try {
@@ -49,6 +52,8 @@ export async function signup(prevState: State, formData: FormData): Promise<Stat
     const userRoles: string[] = [];
     const userData: { [key: string]: any } = {
         name,
+        firstName,
+        surname,
         email,
         password, // Again, this is insecure. Use a library like bcrypt.
     };

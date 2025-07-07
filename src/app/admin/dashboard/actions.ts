@@ -7,13 +7,16 @@ import { collection, query, where, getDocs, addDoc, updateDoc, orderBy, limit, w
 import { revalidatePath } from 'next/cache';
 
 const userSchema = z.object({
-    name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
+    firstName: z.string().min(2, { message: 'First name must be at least 2 characters.' }),
+    surname: z.string().min(2, { message: 'Surname must be at least 2 characters.' }),
     email: z.string().email({ message: 'Please enter a valid email address.' }),
     password: z.string().min(6, { message: 'Password must be at least 6 characters.' }).optional(),
     role: z.enum(['student', 'employee']),
     identityNumber: z.string().optional(),
     payrollNumber: z.string().optional(),
     isInstructor: z.boolean().optional(),
+    address: z.string().optional(),
+    cellNumber: z.string().optional(),
 });
 
 export type UserState = {
@@ -33,11 +36,18 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
         };
     }
 
-    const { name, email, password, role, identityNumber, payrollNumber, isInstructor } = validatedFields.data;
+    const { firstName, surname, email, password, role, identityNumber, payrollNumber, isInstructor, address, cellNumber } = validatedFields.data;
+    const name = `${firstName} ${surname}`;
+
+    if (role === 'student') {
+        if (!identityNumber || identityNumber.trim() === '') return { error: 'Identity number is required for students.' };
+        if (!address || address.trim() === '') return { error: 'Full address is required for students.' };
+        if (!cellNumber || cellNumber.trim() === '') return { error: 'Cell number is required for students.' };
+    }
     
-    if ((role === 'student' || role === 'employee') && (!identityNumber || identityNumber.trim() === '')) {
+    if (role === 'employee' && (!identityNumber || identityNumber.trim() === '')) {
         return {
-            error: `Identity number is required for ${role}s.`,
+            error: `Identity number is required for employees.`,
         };
     }
 
@@ -82,6 +92,8 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
                 }
                 updateData.studentNumber = newStudentNumber;
                 updateData.identityNumber = identityNumber;
+                updateData.address = address;
+                updateData.cellNumber = cellNumber;
                 newNumber = newStudentNumber;
             } else if (role === 'employee') {
                 const year = new Date().getFullYear();
@@ -98,6 +110,8 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
                 }
                 updateData.employeeNumber = newEmployeeNumber;
                 updateData.identityNumber = identityNumber;
+                updateData.address = address;
+                updateData.cellNumber = cellNumber;
                 if (payrollNumber) {
                     updateData.payrollNumber = payrollNumber;
                 }
@@ -117,10 +131,14 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
 
             const userData: { [key: string]: any } = {
                 name,
+                firstName,
+                surname,
                 email,
                 password, // In a real app, you MUST hash the password before storing it.
                 roles: [role],
                 identityNumber,
+                address,
+                cellNumber,
             };
 
             let newNumber;
@@ -179,6 +197,8 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
 export type UserData = {
   id: string;
   name: string;
+  firstName?: string;
+  surname?: string;
   email: string;
   roles: Array<'admin' | 'student' | 'employee' | 'user' | 'supervisor' | 'admin_clerk'>;
   studentNumber?: string;
@@ -187,6 +207,8 @@ export type UserData = {
   identityNumber?: string;
   payrollNumber?: string;
   isInstructor?: boolean;
+  address?: string;
+  cellNumber?: string;
 };
 
 export async function getUsers(): Promise<UserData[]> {
@@ -198,6 +220,8 @@ export async function getUsers(): Promise<UserData[]> {
             return {
                 id: doc.id,
                 name: data.name,
+                firstName: data.firstName,
+                surname: data.surname,
                 email: data.email,
                 roles: data.roles || (data.role ? [data.role] : []), // Backward compatibility
                 studentNumber: data.studentNumber,
@@ -206,6 +230,8 @@ export async function getUsers(): Promise<UserData[]> {
                 identityNumber: data.identityNumber,
                 payrollNumber: data.payrollNumber,
                 isInstructor: data.isInstructor,
+                address: data.address,
+                cellNumber: data.cellNumber,
             };
         });
         return usersList as UserData[];
@@ -235,6 +261,8 @@ export async function getAdminUser(): Promise<UserData | null> {
         return {
             id: userDoc.id,
             name: data.name,
+            firstName: data.firstName,
+            surname: data.surname,
             email: data.email,
             roles: data.roles || [],
             studentNumber: data.studentNumber,
@@ -243,6 +271,8 @@ export async function getAdminUser(): Promise<UserData | null> {
             identityNumber: data.identityNumber,
             payrollNumber: data.payrollNumber,
             isInstructor: data.isInstructor,
+            address: data.address,
+            cellNumber: data.cellNumber,
         } as UserData;
 
     } catch (e) {

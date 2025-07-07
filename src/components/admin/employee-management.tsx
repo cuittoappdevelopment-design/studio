@@ -10,6 +10,7 @@ import { Loader2, UserPlus, AlertCircle, CheckCircle } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { addUser, type UserState } from '@/app/admin/dashboard/actions';
 import { Checkbox } from '../ui/checkbox';
+import { Textarea } from '../ui/textarea';
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -65,9 +66,15 @@ function UserForm({ onCancel }: { onCancel: () => void }) {
             </Alert>
         )}
         <input type="hidden" name="role" value="employee" />
-        <div className="space-y-2">
-            <Label htmlFor="employee-name">Full Name</Label>
-            <Input id="employee-name" name="name" placeholder="Jane Doe" required />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="space-y-2">
+                <Label htmlFor="employee-firstName">First Name(s)</Label>
+                <Input id="employee-firstName" name="firstName" placeholder="Jane" required />
+            </div>
+            <div className="space-y-2">
+                <Label htmlFor="employee-surname">Surname</Label>
+                <Input id="employee-surname" name="surname" placeholder="Doe" required />
+            </div>
         </div>
         <div className="space-y-2">
             <Label htmlFor="employee-email">Email Address</Label>
@@ -76,6 +83,14 @@ function UserForm({ onCancel }: { onCancel: () => void }) {
         <div className="space-y-2">
             <Label htmlFor="employee-identity-number">Identity Number</Label>
             <Input id="employee-identity-number" name="identityNumber" placeholder="e.g., National ID" required />
+        </div>
+        <div className="space-y-2">
+            <Label htmlFor="employee-address">Full Address (Optional)</Label>
+            <Textarea id="employee-address" name="address" placeholder="123 Main St, Anytown, 12345" />
+        </div>
+        <div className="space-y-2">
+            <Label htmlFor="employee-cellNumber">Cell Number (Optional)</Label>
+            <Input id="employee-cellNumber" name="cellNumber" type="tel" placeholder="e.g. 0821234567" />
         </div>
         <div className="space-y-2">
             <Label htmlFor="employee-payroll-number">Payroll Number (Optional)</Label>

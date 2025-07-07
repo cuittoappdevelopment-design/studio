@@ -25,6 +25,8 @@ export async function getUserProfileByEmail(email: string): Promise<UserData | n
         return {
             id: userDoc.id,
             name: data.name,
+            firstName: data.firstName,
+            surname: data.surname,
             email: data.email,
             roles: data.roles || [],
             studentNumber: data.studentNumber,
@@ -32,6 +34,8 @@ export async function getUserProfileByEmail(email: string): Promise<UserData | n
             userNumber: data.userNumber,
             identityNumber: data.identityNumber,
             payrollNumber: data.payrollNumber,
+            address: data.address,
+            cellNumber: data.cellNumber,
         } as UserData;
 
     } catch (e) {

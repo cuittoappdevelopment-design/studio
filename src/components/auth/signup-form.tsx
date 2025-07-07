@@ -61,20 +61,38 @@ export default function SignupForm() {
               </AlertDescription>
             </Alert>
           )}
-          <div className="space-y-2">
-            <Label htmlFor="name">Full Name</Label>
-            <Input
-              id="name"
-              name="name"
-              type="text"
-              placeholder="John Doe"
-              required
-              aria-describedby="name-error"
-            />
-            <div id="name-error" aria-live="polite" aria-atomic="true">
-              {state?.errors?.name &&
-                <p className="text-sm font-medium text-destructive">{state.errors.name[0]}</p>
-              }
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="firstName">First Name(s)</Label>
+              <Input
+                id="firstName"
+                name="firstName"
+                type="text"
+                placeholder="John"
+                required
+                aria-describedby="firstName-error"
+              />
+              <div id="firstName-error" aria-live="polite" aria-atomic="true">
+                {state?.errors?.firstName &&
+                  <p className="text-sm font-medium text-destructive">{state.errors.firstName[0]}</p>
+                }
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="surname">Surname</Label>
+              <Input
+                id="surname"
+                name="surname"
+                type="text"
+                placeholder="Doe"
+                required
+                aria-describedby="surname-error"
+              />
+              <div id="surname-error" aria-live="polite" aria-atomic="true">
+                {state?.errors?.surname &&
+                  <p className="text-sm font-medium text-destructive">{state.errors.surname[0]}</p>
+                }
+              </div>
             </div>
           </div>
           <div className="space-y-2">

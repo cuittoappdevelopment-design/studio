@@ -8,21 +8,27 @@ import type { UserData } from '@/app/admin/dashboard/actions';
 
 const EmployeeUpdateSchema = z.object({
   id: z.string(),
-  name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
+  firstName: z.string().min(2, { message: 'First name must be at least 2 characters.' }),
+  surname: z.string().min(2, { message: 'Surname must be at least 2 characters.' }),
   email: z.string().email({ message: 'Please enter a valid email address.' }),
   identityNumber: z.string().optional(),
   payrollNumber: z.string().optional(),
   isInstructor: z.boolean(),
+  address: z.string().optional(),
+  cellNumber: z.string().optional(),
 });
 
 export type EmployeeUpdateState = {
   message?: string | null;
   error?: string | null;
   errors?: {
-    name?: string[];
+    firstName?: string[];
+    surname?: string[];
     email?: string[];
     identityNumber?: string[];
     payrollNumber?: string[];
+    address?: string[];
+    cellNumber?: string[];
   }
 };
 
@@ -41,6 +47,8 @@ export async function getEmployeeById(id: string): Promise<UserData | null> {
         return {
             id: docSnap.id,
             name: data.name,
+            firstName: data.firstName,
+            surname: data.surname,
             email: data.email,
             roles: data.roles || [],
             studentNumber: data.studentNumber,
@@ -49,6 +57,8 @@ export async function getEmployeeById(id: string): Promise<UserData | null> {
             identityNumber: data.identityNumber,
             payrollNumber: data.payrollNumber,
             isInstructor: data.isInstructor,
+            address: data.address,
+            cellNumber: data.cellNumber,
         } as UserData;
     } catch (e) {
         console.error('Error fetching employee by id:', e);
@@ -69,16 +79,21 @@ export async function updateEmployee(prevState: EmployeeUpdateState, formData: F
         };
     }
 
-    const { id, name, email, identityNumber, payrollNumber, isInstructor } = validatedFields.data;
+    const { id, firstName, surname, email, identityNumber, payrollNumber, isInstructor, address, cellNumber } = validatedFields.data;
+    const name = `${firstName} ${surname}`;
 
     try {
         const userRef = doc(firestore, 'users', id);
         await updateDoc(userRef, {
             name,
+            firstName,
+            surname,
             email,
             identityNumber: identityNumber || '',
             payrollNumber: payrollNumber || '',
             isInstructor,
+            address: address || '',
+            cellNumber: cellNumber || '',
         });
 
         revalidatePath('/admin/dashboard/users');

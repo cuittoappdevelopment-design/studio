@@ -11,6 +11,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import type { UserData } from '@/app/admin/dashboard/actions';
 import { updateEmployee, type EmployeeUpdateState } from '@/app/admin/dashboard/employees/[id]/edit/actions';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Textarea } from '../ui/textarea';
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -69,10 +70,17 @@ export default function EditEmployeeForm({ employee }: EditEmployeeFormProps) {
                 <AlertDescription>{state.message}</AlertDescription>
                 </Alert>
             )}
-            <div className="space-y-2">
-                <Label htmlFor="name">Full Name</Label>
-                <Input id="name" name="name" defaultValue={employee.name} required />
-                {state.errors?.name && <p className="text-sm font-medium text-destructive">{state.errors.name[0]}</p>}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="space-y-2">
+                    <Label htmlFor="firstName">First Name(s)</Label>
+                    <Input id="firstName" name="firstName" defaultValue={employee.firstName ?? ''} required />
+                    {state.errors?.firstName && <p className="text-sm font-medium text-destructive">{state.errors.firstName[0]}</p>}
+                </div>
+                <div className="space-y-2">
+                    <Label htmlFor="surname">Surname</Label>
+                    <Input id="surname" name="surname" defaultValue={employee.surname ?? ''} required />
+                    {state.errors?.surname && <p className="text-sm font-medium text-destructive">{state.errors.surname[0]}</p>}
+                </div>
             </div>
             <div className="space-y-2">
                 <Label htmlFor="email">Email Address</Label>
@@ -83,6 +91,16 @@ export default function EditEmployeeForm({ employee }: EditEmployeeFormProps) {
                 <Label htmlFor="identityNumber">Identity Number</Label>
                 <Input id="identityNumber" name="identityNumber" defaultValue={employee.identityNumber ?? ''} />
                 {state.errors?.identityNumber && <p className="text-sm font-medium text-destructive">{state.errors.identityNumber[0]}</p>}
+            </div>
+            <div className="space-y-2">
+                <Label htmlFor="address">Full Address (Optional)</Label>
+                <Textarea id="address" name="address" defaultValue={employee.address ?? ''} />
+                {state.errors?.address && <p className="text-sm font-medium text-destructive">{state.errors.address[0]}</p>}
+            </div>
+            <div className="space-y-2">
+                <Label htmlFor="cellNumber">Cell Number (Optional)</Label>
+                <Input id="cellNumber" name="cellNumber" type="tel" defaultValue={employee.cellNumber ?? ''} />
+                {state.errors?.cellNumber && <p className="text-sm font-medium text-destructive">{state.errors.cellNumber[0]}</p>}
             </div>
              <div className="space-y-2">
                 <Label htmlFor="payrollNumber">Payroll Number</Label>

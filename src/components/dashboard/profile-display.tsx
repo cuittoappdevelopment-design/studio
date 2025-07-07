@@ -82,6 +82,14 @@ export default function ProfileDisplay({ user }: ProfileDisplayProps) {
                                 <Label className="text-muted-foreground">Identity Number</Label>
                                 <p className="font-medium text-lg">{user.identityNumber || 'N/A'}</p>
                             </div>
+                            <div className="space-y-1">
+                                <Label className="text-muted-foreground">Cell Number</Label>
+                                <p className="font-medium text-lg">{user.cellNumber || 'N/A'}</p>
+                            </div>
+                            <div className="space-y-1 sm:col-span-2">
+                                <Label className="text-muted-foreground">Address</Label>
+                                <p className="font-medium text-lg whitespace-pre-wrap">{user.address || 'N/A'}</p>
+                            </div>
                         </div>
                     </div>
                 )}
