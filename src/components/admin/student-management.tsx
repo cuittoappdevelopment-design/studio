@@ -186,7 +186,11 @@ function UserForm({
   )
 }
 
-export default function StudentManagement() {
+interface StudentManagementProps {
+    onStudentAdded: () => void;
+}
+
+export default function StudentManagement({ onStudentAdded }: StudentManagementProps) {
   const [isFormVisible, setIsFormVisible] = useState(false);
   const [isScanVisible, setIsScanVisible] = useState(false);
   const [isIdViewVisible, setIsIdViewVisible] = useState(false);
@@ -330,6 +334,7 @@ export default function StudentManagement() {
   const handleFormSuccess = () => {
       setScannedData(null);
       setCapturedImageUri(null);
+      onStudentAdded();
   };
 
   if (!isFormVisible) {

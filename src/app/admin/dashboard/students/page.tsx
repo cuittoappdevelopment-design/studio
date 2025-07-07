@@ -14,16 +14,23 @@ export default function StudentManagementPage() {
   const [students, setStudents] = useState<UserData[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const fetchStudents = async () => {
+    const allUsers = await getUsers();
+    setStudents(allUsers.filter(user => user.roles.includes('student')));
+    setLoading(false);
+  };
+  
   useEffect(() => {
     const userRole = localStorage.getItem('loggedInUserRole');
     setRole(userRole);
-    getUsers().then(allUsers => {
-        setStudents(allUsers.filter(user => user.roles.includes('student')));
-        setLoading(false);
-    });
+    fetchStudents();
   }, []);
 
-  if (loading) {
+  const handleStudentAdded = () => {
+    fetchStudents();
+  };
+
+  if (loading && students.length === 0) {
       return (
           <div className="p-4 md:p-8">
               <div className="max-w-4xl mx-auto space-y-8">
@@ -51,7 +58,7 @@ export default function StudentManagementPage() {
         </div>
         
         <div className="flex flex-wrap items-start gap-2">
-            {canAdd && <StudentManagement />}
+            {canAdd && <StudentManagement onStudentAdded={handleStudentAdded} />}
             <Button asChild variant="outline">
                 <Link href="/admin/dashboard/enrollment">
                     <UserPlus className="mr-2 h-4 w-4" />
