@@ -132,15 +132,32 @@ function UserForm({
                 </Alert>
             )}
             
+            {initialData && (
+                <Alert variant="default" className="bg-blue-50 border-blue-200 text-blue-800 dark:bg-blue-950 dark:border-blue-800 dark:text-blue-200 [&>svg]:text-blue-600">
+                <AlertCircle className="h-4 w-4" />
+                <AlertTitle>Information Scanned</AlertTitle>
+                <AlertDescription>
+                    <div className="space-y-1">
+                        <p>Please review the details below and enter them into the form.</p>
+                        <ul className="list-disc pl-5 mt-2">
+                            <li><strong>First Name(s):</strong> {initialData.firstName}</li>
+                            <li><strong>Surname:</strong> {initialData.surname}</li>
+                            <li><strong>Identity Number:</strong> {initialData.identityNumber}</li>
+                        </ul>
+                    </div>
+                </AlertDescription>
+                </Alert>
+            )}
+
             <input type="hidden" name="role" value="student" />
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-2">
                 <Label htmlFor="student-firstName">First Name(s)</Label>
-                <Input id="student-firstName" name="firstName" defaultValue={initialData?.firstName || ''} placeholder="John" required />
+                <Input id="student-firstName" name="firstName" placeholder="John" required />
             </div>
             <div className="space-y-2">
                 <Label htmlFor="student-surname">Surname</Label>
-                <Input id="student-surname" name="surname" defaultValue={initialData?.surname || ''} placeholder="Doe" required />
+                <Input id="student-surname" name="surname" placeholder="Doe" required />
             </div>
             </div>
             <div className="space-y-2">
@@ -158,7 +175,7 @@ function UserForm({
             </div>
             <div className="space-y-2">
                 <Label htmlFor="student-identity-number">Identity Number</Label>
-                <Input id="student-identity-number" name="identityNumber" defaultValue={initialData?.identityNumber || ''} placeholder="e.g., National ID" required />
+                <Input id="student-identity-number" name="identityNumber" placeholder="e.g., National ID" required />
             </div>
             </div>
             <div className="space-y-2">
@@ -261,7 +278,7 @@ export default function StudentManagement({ onStudentAdded }: StudentManagementP
       setIsScanVisible(false);
       toast({
         title: 'Scan Successful',
-        description: 'Please review the populated information.',
+        description: 'Information has been extracted. Please review and complete the form.',
       });
     } catch (e) {
       console.error('Error scanning ID:', e);
@@ -312,7 +329,7 @@ export default function StudentManagement({ onStudentAdded }: StudentManagementP
           setIsFormVisible(true);
           toast({
             title: 'Scan Successful',
-            description: 'Please review the populated information.',
+            description: 'Information has been extracted. Please review and complete the form.',
           });
         } catch (e) {
           console.error('Error scanning ID from file:', e);
