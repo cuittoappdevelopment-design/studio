@@ -6,13 +6,19 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Loader2, UserPlus, AlertCircle, CheckCircle, Camera } from 'lucide-react';
+import { Loader2, UserPlus, AlertCircle, CheckCircle, Camera, Upload } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { addUser, type UserState } from '@/app/admin/dashboard/actions';
 import { scanId, type ScanIdOutput } from '@/ai/flows/id-scanner';
 import { Textarea } from '../ui/textarea';
 import { useToast } from '@/hooks/use-toast';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -42,11 +48,17 @@ const initialState: UserState = {
 function UserForm({ 
     onCancel, 
     initialData,
-    onScanClick 
+    onScanCameraClick,
+    onScanFileClick,
+    isScanning,
+    isUploading
 }: { 
     onCancel: () => void, 
     initialData?: ScanIdOutput | null,
-    onScanClick: () => void 
+    onScanCameraClick: () => void,
+    onScanFileClick: () => void,
+    isScanning: boolean,
+    isUploading: boolean,
 }) {
   const [state, formAction] = useActionState(addUser, initialState);
   const formRef = useRef<HTMLFormElement>(null);
@@ -66,10 +78,28 @@ function UserForm({
                 <CardTitle>Add New Student</CardTitle>
                 <CardDescription>Fill out the form or scan an ID to populate it automatically.</CardDescription>
             </div>
-            <Button type="button" variant="outline" onClick={onScanClick}>
-                <Camera className="mr-2 h-4 w-4" />
-                Scan ID
-            </Button>
+             <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <Button type="button" variant="outline" disabled={isScanning || isUploading}>
+                        {isScanning || isUploading ? (
+                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        ) : (
+                            <Camera className="mr-2 h-4 w-4" />
+                        )}
+                        <span>{isScanning ? 'Scanning...' : isUploading ? 'Uploading...' : 'Scan ID'}</span>
+                    </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent>
+                    <DropdownMenuItem onSelect={onScanCameraClick}>
+                        <Camera className="mr-2 h-4 w-4" />
+                        <span>Use Camera</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={onScanFileClick}>
+                        <Upload className="mr-2 h-4 w-4" />
+                        <span>Upload File</span>
+                    </DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
         </div>
       </CardHeader>
       <CardContent>
@@ -137,10 +167,12 @@ export default function StudentManagement() {
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
   const [scannedData, setScannedData] = useState<ScanIdOutput | null>(null);
   const [isScanning, setIsScanning] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
   const [formKey, setFormKey] = useState(Date.now());
   
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -210,6 +242,60 @@ export default function StudentManagement() {
     }
   };
 
+  const handleFileScan = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+        toast({
+          variant: 'destructive',
+          title: 'Invalid File Type',
+          description: 'Please upload an image file.',
+        });
+        return;
+    }
+
+    setIsUploading(true);
+    
+    const reader = new FileReader();
+    reader.onload = async (readEvent) => {
+        const dataUri = readEvent.target?.result as string;
+        if (!dataUri) {
+            toast({
+              variant: 'destructive',
+              title: 'File Read Error',
+              description: 'Could not read the selected file.',
+            });
+            setIsUploading(false);
+            return;
+        }
+
+        try {
+          const result = await scanId({ photoDataUri: dataUri });
+          setScannedData(result);
+          setFormKey(Date.now());
+          setIsFormVisible(true);
+          toast({
+            title: 'Scan Successful',
+            description: 'Please review the populated information.',
+          });
+        } catch (e) {
+          console.error('Error scanning ID from file:', e);
+          toast({
+            variant: 'destructive',
+            title: 'Scan Failed',
+            description: 'Could not extract information from the ID. Please try again or enter manually.',
+          });
+        } finally {
+          setIsUploading(false);
+        }
+    };
+    reader.readAsDataURL(file);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
 
   if (!isFormVisible) {
     return (
@@ -226,7 +312,17 @@ export default function StudentManagement() {
             key={formKey}
             onCancel={() => { setIsFormVisible(false); setScannedData(null); }} 
             initialData={scannedData}
-            onScanClick={() => setIsScanVisible(true)}
+            onScanCameraClick={() => setIsScanVisible(true)}
+            onScanFileClick={() => fileInputRef.current?.click()}
+            isScanning={isScanning}
+            isUploading={isUploading}
+        />
+         <input
+            type="file"
+            ref={fileInputRef}
+            onChange={handleFileScan}
+            className="hidden"
+            accept="image/*"
         />
         <Dialog open={isScanVisible} onOpenChange={setIsScanVisible}>
             <DialogContent className="sm:max-w-xl">
