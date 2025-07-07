@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils';
 import { saveResults, type ResultsSaveState, type SavedResult } from '@/app/admin/dashboard/classes/[id]/results/actions';
 import type { ClassData } from '@/app/admin/dashboard/classes/actions';
 import type { Course } from '@/app/admin/dashboard/courses/actions';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../ui/table';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '../ui/table';
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -172,7 +172,7 @@ export default function CaptureResultsForm({ classData, course, savedResults }: 
                                 <CardTitle>{student.studentName}</CardTitle>
                                 <CardDescription>{student.studentNumber}</CardDescription>
                             </CardHeader>
-                            <CardContent className="space-y-4">
+                            <CardContent>
                                 <Table>
                                     <TableHeader>
                                         <TableRow>
@@ -218,28 +218,27 @@ export default function CaptureResultsForm({ classData, course, savedResults }: 
                                             )
                                         })}
                                     </TableBody>
+                                    <TableFooter>
+                                        <TableRow className="bg-muted/50 hover:bg-muted/50">
+                                            <TableHead className="text-right font-semibold">Averages</TableHead>
+                                            <TableCell className="text-center font-mono font-semibold">
+                                                <span className={cn(parseFloat(finalMarksAverage) < 50 && 'text-destructive', parseFloat(finalMarksAverage) >= 50 && 'text-green-600')}>
+                                                    {finalMarksAverage}
+                                                </span>
+                                            </TableCell>
+                                            <TableCell className="text-center font-mono font-semibold">
+                                                <span className={cn(parseFloat(practicalMarksAverage) < 50 && 'text-destructive', parseFloat(practicalMarksAverage) >= 50 && 'text-green-600')}>
+                                                    {practicalMarksAverage}
+                                                </span>
+                                            </TableCell>
+                                            <TableCell className="text-center font-mono font-bold text-lg">
+                                                 <span className={cn(parseFloat(studentAverage) < 50 && 'text-destructive', parseFloat(studentAverage) >= 50 && 'text-green-600')}>
+                                                    {studentAverage}
+                                                </span>
+                                            </TableCell>
+                                        </TableRow>
+                                    </TableFooter>
                                 </Table>
-                                
-                                <div className="pt-4 border-t space-y-2">
-                                     <div className="flex justify-end items-center gap-4">
-                                        <span className="font-semibold">Final Marks Average:</span>
-                                        <span className={cn('text-lg font-semibold font-mono', parseFloat(finalMarksAverage) < 50 && 'text-destructive', parseFloat(finalMarksAverage) >= 50 && 'text-green-600')}>
-                                            {finalMarksAverage}
-                                        </span>
-                                    </div>
-                                    <div className="flex justify-end items-center gap-4">
-                                        <span className="font-semibold">Practical Marks Average:</span>
-                                        <span className={cn('text-lg font-semibold font-mono', parseFloat(practicalMarksAverage) < 50 && 'text-destructive', parseFloat(practicalMarksAverage) >= 50 && 'text-green-600')}>
-                                            {practicalMarksAverage}
-                                        </span>
-                                    </div>
-                                    <div className="flex justify-end items-center gap-4 pt-2 border-t">
-                                        <span className="font-bold">Overall Student Average:</span>
-                                        <span className={cn('text-xl font-bold font-mono', parseFloat(studentAverage) < 50 && 'text-destructive', parseFloat(studentAverage) >= 50 && 'text-green-600')}>
-                                            {studentAverage}
-                                        </span>
-                                    </div>
-                                </div>
                             </CardContent>
                         </Card>
                     );
