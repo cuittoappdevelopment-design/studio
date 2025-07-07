@@ -1,9 +1,9 @@
 'use client';
 
-import { useActionState, useState } from 'react';
+import { useActionState, useState, useMemo } from 'react';
 import { useFormStatus } from 'react-dom';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Loader2, Save, AlertCircle, CheckCircle } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -12,7 +12,6 @@ import { saveResults, type ResultsSaveState, type SavedResult } from '@/app/admi
 import type { ClassData } from '@/app/admin/dashboard/classes/actions';
 import type { Course } from '@/app/admin/dashboard/courses/actions';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../ui/table';
-import { Label } from '../ui/label';
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -44,46 +43,64 @@ type FormProps = {
     savedResults: Record<string, SavedResult>;
 }
 
-const calculateAverage = (marks: Record<string, number | string>) => {
-    const numericMarks = Object.values(marks)
-        .map(mark => parseFloat(String(mark)))
-        .filter(mark => !isNaN(mark) && mark >= 0 && mark <= 100);
+const calculateModuleAverage = (finalMarkStr: string | number, practicalMarkStr: string | number): string => {
+    const finalMark = parseFloat(String(finalMarkStr));
+    const practicalMark = parseFloat(String(practicalMarkStr));
 
-    if (numericMarks.length === 0) {
-        return 'N/A';
-    }
+    const marks = [];
+    if (!isNaN(finalMark) && finalMark >= 0 && finalMark <= 100) marks.push(finalMark);
+    if (!isNaN(practicalMark) && practicalMark >= 0 && practicalMark <= 100) marks.push(practicalMark);
 
-    const sum = numericMarks.reduce((acc, mark) => acc + mark, 0);
-    const average = sum / numericMarks.length;
+    if (marks.length === 0) return 'N/A';
+    
+    const sum = marks.reduce((acc, mark) => acc + mark, 0);
+    const average = sum / marks.length;
     return average.toFixed(2);
 };
+
+const calculateStudentAverage = (moduleMarks: Record<string, { finalMark: string | number; practicalMark: string | number }>): string => {
+    const moduleAverages = Object.values(moduleMarks).map(marks => {
+        const avg = calculateModuleAverage(marks.finalMark, marks.practicalMark);
+        return avg !== 'N/A' ? parseFloat(avg) : null;
+    }).filter(avg => avg !== null) as number[];
+    
+    if (moduleAverages.length === 0) return 'N/A';
+
+    const sum = moduleAverages.reduce((acc, avg) => acc + avg, 0);
+    const totalAverage = sum / moduleAverages.length;
+    return totalAverage.toFixed(2);
+};
+
 
 export default function CaptureResultsForm({ classData, course, savedResults }: FormProps) {
     const saveAction = saveResults.bind(null, classData.id, course.modules || []);
     const [state, formAction] = useActionState(saveAction, initialState);
 
-    const [marks, setMarks] = useState<Record<string, Record<string, number | string>>>(() => {
-        const initialMarks: Record<string, Record<string, number | string>> = {};
+    const [marks, setMarks] = useState<Record<string, Record<string, { finalMark: string | number, practicalMark: string | number }>>>(() => {
+        const initialMarks: Record<string, Record<string, { finalMark: string | number, practicalMark: string | number }>> = {};
         classData.enrolledStudents.forEach(student => {
             initialMarks[student.studentId] = {};
             const studentSavedResults = savedResults[student.studentId];
 
             (course.modules || []).forEach(module => {
-                 initialMarks[student.studentId][module.id] = studentSavedResults?.modules?.[module.id]?.mark ?? '';
+                 initialMarks[student.studentId][module.id] = {
+                     finalMark: studentSavedResults?.modules?.[module.id]?.finalMark ?? '',
+                     practicalMark: studentSavedResults?.modules?.[module.id]?.practicalMark ?? '',
+                 };
             });
-
-            initialMarks[student.studentId]['finalAssessment'] = studentSavedResults?.finalAssessment ?? '';
-            initialMarks[student.studentId]['practicalAssessment'] = studentSavedResults?.practicalAssessment ?? '';
         });
         return initialMarks;
     });
 
-    const handleMarkChange = (studentId: string, field: string, value: string) => {
+    const handleMarkChange = (studentId: string, moduleId: string, markType: 'finalMark' | 'practicalMark', value: string) => {
         setMarks(prev => ({
             ...prev,
             [studentId]: {
                 ...prev[studentId],
-                [field]: value,
+                [moduleId]: {
+                    ...prev[studentId][moduleId],
+                    [markType]: value,
+                }
             }
         }));
     };
@@ -94,6 +111,17 @@ export default function CaptureResultsForm({ classData, course, savedResults }: 
                 <CardHeader>
                     <CardTitle>No Students</CardTitle>
                     <CardDescription>There are no students enrolled in this class.</CardDescription>
+                </CardHeader>
+            </Card>
+        );
+    }
+    
+    if (!course.modules || course.modules.length === 0) {
+        return (
+            <Card>
+                <CardHeader>
+                    <CardTitle>No Modules</CardTitle>
+                    <CardDescription>This course has no modules. Please add modules to the course to capture results.</CardDescription>
                 </CardHeader>
             </Card>
         );
@@ -119,7 +147,7 @@ export default function CaptureResultsForm({ classData, course, savedResults }: 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {classData.enrolledStudents.map(student => {
                     const studentMarks = marks[student.studentId] || {};
-                    const average = calculateAverage(studentMarks);
+                    const studentAverage = calculateStudentAverage(studentMarks);
 
                     return (
                         <Card key={student.studentId}>
@@ -128,67 +156,58 @@ export default function CaptureResultsForm({ classData, course, savedResults }: 
                                 <CardDescription>{student.studentNumber}</CardDescription>
                             </CardHeader>
                             <CardContent className="space-y-4">
-                                {(course.modules && course.modules.length > 0) && (
-                                    <Table>
-                                        <TableHeader>
-                                            <TableRow>
-                                                <TableHead>Module</TableHead>
-                                                <TableHead className="text-right w-[120px]">Mark (%)</TableHead>
-                                            </TableRow>
-                                        </TableHeader>
-                                        <TableBody>
-                                            {course.modules.map(module => (
+                                <Table>
+                                    <TableHeader>
+                                        <TableRow>
+                                            <TableHead>Module</TableHead>
+                                            <TableHead className="text-center w-[100px]">Final Mark</TableHead>
+                                            <TableHead className="text-center w-[100px]">Practical Mark</TableHead>
+                                            <TableHead className="text-center w-[80px]">Average</TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {course.modules?.map(module => {
+                                            const moduleMarks = studentMarks[module.id] || { finalMark: '', practicalMark: '' };
+                                            const moduleAverage = calculateModuleAverage(moduleMarks.finalMark, moduleMarks.practicalMark);
+                                            return (
                                                 <TableRow key={module.id}>
                                                     <TableCell className="font-medium text-sm">{module.name}</TableCell>
                                                     <TableCell className="text-right">
                                                         <Input
                                                             type="number"
-                                                            name={`results[${student.studentId}][${module.id}]`}
-                                                            value={studentMarks[module.id] ?? ''}
-                                                            onChange={(e) => handleMarkChange(student.studentId, module.id, e.target.value)}
-                                                            className="w-24 text-right ml-auto"
+                                                            name={`results[${student.studentId}][${module.id}][finalMark]`}
+                                                            value={moduleMarks.finalMark}
+                                                            onChange={(e) => handleMarkChange(student.studentId, module.id, 'finalMark', e.target.value)}
+                                                            className="w-20 text-center mx-auto"
                                                             min="0" max="100" step="0.01" placeholder="-"
                                                         />
                                                     </TableCell>
+                                                    <TableCell className="text-right">
+                                                        <Input
+                                                            type="number"
+                                                            name={`results[${student.studentId}][${module.id}][practicalMark]`}
+                                                            value={moduleMarks.practicalMark}
+                                                            onChange={(e) => handleMarkChange(student.studentId, module.id, 'practicalMark', e.target.value)}
+                                                            className="w-20 text-center mx-auto"
+                                                            min="0" max="100" step="0.01" placeholder="-"
+                                                        />
+                                                    </TableCell>
+                                                    <TableCell className="text-center font-mono font-semibold">
+                                                        <span className={cn(parseFloat(moduleAverage) < 50 && 'text-destructive', parseFloat(moduleAverage) >= 50 && 'text-green-600')}>
+                                                            {moduleAverage}
+                                                        </span>
+                                                    </TableCell>
                                                 </TableRow>
-                                            ))}
-                                        </TableBody>
-                                    </Table>
-                                )}
+                                            )
+                                        })}
+                                    </TableBody>
+                                </Table>
                                 
-                                <div className="grid grid-cols-3 gap-4 pt-4">
-                                     <div className="space-y-1.5 text-center">
-                                        <Label htmlFor={`final-${student.studentId}`} className="font-semibold">Final Mark</Label>
-                                        <Input
-                                            id={`final-${student.studentId}`}
-                                            type="number"
-                                            name={`results[${student.studentId}][finalAssessment]`}
-                                            value={studentMarks['finalAssessment'] ?? ''}
-                                            onChange={(e) => handleMarkChange(student.studentId, 'finalAssessment', e.target.value)}
-                                            className="w-24 text-center mx-auto"
-                                            min="0" max="100" step="0.01" placeholder="-"
-                                        />
-                                    </div>
-                                    <div className="space-y-1.5 text-center">
-                                        <Label htmlFor={`practical-${student.studentId}`} className="font-semibold">Practical Mark</Label>
-                                        <Input
-                                            id={`practical-${student.studentId}`}
-                                            type="number"
-                                            name={`results[${student.studentId}][practicalAssessment]`}
-                                            value={studentMarks['practicalAssessment'] ?? ''}
-                                            onChange={(e) => handleMarkChange(student.studentId, 'practicalAssessment', e.target.value)}
-                                            className="w-24 text-center mx-auto"
-                                            min="0" max="100" step="0.01" placeholder="-"
-                                        />
-                                    </div>
-                                    <div className="space-y-1.5 text-center">
-                                        <Label className="font-semibold">Average</Label>
-                                        <div className="flex items-center justify-center h-10">
-                                            <span className={cn('text-xl font-bold font-mono', parseFloat(average) < 50 && 'text-destructive', parseFloat(average) >= 50 && 'text-green-600')}>
-                                                {average}
-                                            </span>
-                                        </div>
-                                    </div>
+                                <div className="flex justify-end items-center gap-4 pt-4 border-t">
+                                    <span className="font-bold">Student Average:</span>
+                                    <span className={cn('text-xl font-bold font-mono', parseFloat(studentAverage) < 50 && 'text-destructive', parseFloat(studentAverage) >= 50 && 'text-green-600')}>
+                                        {studentAverage}
+                                    </span>
                                 </div>
                             </CardContent>
                         </Card>

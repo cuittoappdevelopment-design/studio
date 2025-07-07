@@ -8,7 +8,12 @@ import type { Module } from '../../../courses/actions';
 
 const MarkSchema = z.coerce.number().min(0, "Mark cannot be negative.").max(100, "Mark cannot exceed 100.").optional().nullable();
 
-const StudentResultsSchema = z.record(z.string(), MarkSchema); // key is moduleId, 'finalAssessment', or 'practicalAssessment'
+const ModuleResultSchema = z.object({
+    finalMark: MarkSchema,
+    practicalMark: MarkSchema,
+});
+
+const StudentResultsSchema = z.record(z.string(), ModuleResultSchema); // key is moduleId
 
 const ResultsSchema = z.record(z.string(), StudentResultsSchema); // key is studentId
 
@@ -22,17 +27,20 @@ export async function saveResults(classId: string, courseModules: Module[], prev
     const rawData = Object.fromEntries(formData.entries());
 
     // Reconstruct nested object from form data
-    const structuredData: Record<string, Record<string, any>> = {};
+    const structuredData: Record<string, Record<string, Record<string, any>>> = {};
     for (const [key, value] of Object.entries(rawData)) {
-        const match = key.match(/^results\[(.*?)\]\[(.*?)\]$/);
+        const match = key.match(/^results\[(.*?)\]\[(.*?)\]\[(.*?)\]$/);
         if (match) {
-            const [, studentId, field] = match; // field can be moduleId, finalAssessment, etc.
+            const [, studentId, moduleId, markType] = match;
             if (!structuredData[studentId]) {
                 structuredData[studentId] = {};
             }
+            if (!structuredData[studentId][moduleId]) {
+                structuredData[studentId][moduleId] = {};
+            }
             // Only include non-empty strings to be parsed by Zod
             if (String(value).trim() !== '') {
-                structuredData[studentId][field] = value;
+                structuredData[studentId][moduleId][markType] = value;
             }
         }
     }
@@ -56,24 +64,17 @@ export async function saveResults(classId: string, courseModules: Module[], prev
             const resultsDocRef = doc(firestore, 'classResults', `${classId}_${studentId}`);
 
             const modulesForFirestore: Record<string, any> = {};
-            let finalAssessmentMark: number | null | undefined = undefined;
-            let practicalAssessmentMark: number | null | undefined = undefined;
 
-            for (const [field, mark] of Object.entries(studentResults)) {
-                 if (mark === null || mark === undefined) continue;
+            for (const [moduleId, marks] of Object.entries(studentResults)) {
+                 if (marks.finalMark === undefined && marks.practicalMark === undefined) continue;
 
-                if (field === 'finalAssessment') {
-                    finalAssessmentMark = mark;
-                } else if (field === 'practicalAssessment') {
-                    practicalAssessmentMark = mark;
-                } else {
-                    const moduleDetails = courseModules.find(m => m.id === field);
-                    if (moduleDetails) {
-                        modulesForFirestore[field] = {
-                            mark: mark,
-                            moduleName: moduleDetails.name,
-                        };
-                    }
+                const moduleDetails = courseModules.find(m => m.id === moduleId);
+                if (moduleDetails) {
+                    modulesForFirestore[moduleId] = {
+                        finalMark: marks.finalMark,
+                        practicalMark: marks.practicalMark,
+                        moduleName: moduleDetails.name,
+                    };
                 }
             }
 
@@ -83,14 +84,7 @@ export async function saveResults(classId: string, courseModules: Module[], prev
                 modules: modulesForFirestore,
                 updatedAt: new Date().toISOString(),
             };
-
-            if (finalAssessmentMark !== undefined) {
-                dataToSet.finalAssessment = finalAssessmentMark;
-            }
-             if (practicalAssessmentMark !== undefined) {
-                dataToSet.practicalAssessment = practicalAssessmentMark;
-            }
-
+            
             batch.set(resultsDocRef, dataToSet, { merge: true });
         }
 
@@ -110,12 +104,11 @@ export async function saveResults(classId: string, courseModules: Module[], prev
 export type SavedResult = {
     modules: {
         [moduleId: string]: {
-            mark: number;
+            finalMark?: number;
+            practicalMark?: number;
             moduleName: string;
         }
     };
-    finalAssessment?: number;
-    practicalAssessment?: number;
 }
 
 export async function getResultsForClass(classId: string): Promise<Record<string, SavedResult>> {
@@ -133,8 +126,6 @@ export async function getResultsForClass(classId: string): Promise<Record<string
             const data = doc.data();
             resultsMap[data.studentId] = {
                 modules: data.modules || {},
-                finalAssessment: data.finalAssessment,
-                practicalAssessment: data.practicalAssessment,
             };
         });
 
