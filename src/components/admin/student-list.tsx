@@ -13,8 +13,11 @@ import {
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { Pencil, Search, Eye } from 'lucide-react';
+import { Pencil, Search, Eye, Camera } from 'lucide-react';
 import { Input } from '@/components/ui/input';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import { Slider } from '@/components/ui/slider';
 
 interface StudentListProps {
   students: UserData[];
@@ -23,6 +26,10 @@ interface StudentListProps {
 
 export default function StudentList({ students, role }: StudentListProps) {
   const [searchTerm, setSearchTerm] = useState('');
+  const [isIdViewVisible, setIsIdViewVisible] = useState(false);
+  const [viewingImageUri, setViewingImageUri] = useState<string | null>(null);
+  const [zoomLevel, setZoomLevel] = useState([1]);
+
 
   const filteredStudents = students.filter(student => {
     if (!searchTerm.trim()) {
@@ -36,73 +43,120 @@ export default function StudentList({ students, role }: StudentListProps) {
   
   const canEdit = role === 'admin' || role === 'supervisor';
 
+  const handleViewIdClick = (imageUri: string) => {
+    setViewingImageUri(imageUri);
+    setZoomLevel([1]);
+    setIsIdViewVisible(true);
+  };
+
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>All Students</CardTitle>
-        <CardDescription>
-          A list of all registered students. Use the search bar to filter the results.
-        </CardDescription>
-        <div className="relative pt-2">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-                type="search"
-                placeholder="Search students..."
-                className="pl-8 w-full sm:w-1/2 md:w-1/3"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-            />
-        </div>
-      </CardHeader>
-      <CardContent className="p-0">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="w-[200px]">Name</TableHead>
-              <TableHead>Email</TableHead>
-              <TableHead className="w-[180px]">Student Number</TableHead>
-              <TableHead className="w-[150px]">Identity Number</TableHead>
-              <TableHead className="w-[180px]">Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {filteredStudents.length > 0 ? (
-              filteredStudents.map((student) => (
-                <TableRow key={student.id}>
-                  <TableCell className="font-medium">{student.name}</TableCell>
-                  <TableCell>{student.email}</TableCell>
-                  <TableCell>{student.studentNumber ?? 'N/A'}</TableCell>
-                  <TableCell>{student.identityNumber ?? 'N/A'}</TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-2">
-                        <Button asChild variant="outline" size="sm">
-                            <Link href={`/admin/dashboard/students/${student.id}/view`}>
-                                <Eye className="mr-2 h-4 w-4" />
-                                View
-                            </Link>
-                        </Button>
-                        {canEdit && (
+    <>
+      <Card>
+        <CardHeader>
+          <CardTitle>All Students</CardTitle>
+          <CardDescription>
+            A list of all registered students. Use the search bar to filter the results.
+          </CardDescription>
+          <div className="relative pt-2">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                  type="search"
+                  placeholder="Search students..."
+                  className="pl-8 w-full sm:w-1/2 md:w-1/3"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+              />
+          </div>
+        </CardHeader>
+        <CardContent className="p-0">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="w-[200px]">Name</TableHead>
+                <TableHead>Email</TableHead>
+                <TableHead className="w-[180px]">Student Number</TableHead>
+                <TableHead className="w-[150px]">Identity Number</TableHead>
+                <TableHead className="w-[180px]">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredStudents.length > 0 ? (
+                filteredStudents.map((student) => (
+                  <TableRow key={student.id}>
+                    <TableCell className="font-medium">{student.name}</TableCell>
+                    <TableCell>{student.email}</TableCell>
+                    <TableCell>{student.studentNumber ?? 'N/A'}</TableCell>
+                    <TableCell>{student.identityNumber ?? 'N/A'}</TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-2">
                           <Button asChild variant="outline" size="sm">
-                              <Link href={`/admin/dashboard/students/${student.id}/edit`}>
-                                  <Pencil className="mr-2 h-4 w-4" />
-                                  Edit
+                              <Link href={`/admin/dashboard/students/${student.id}/view`}>
+                                  <Eye className="mr-2 h-4 w-4" />
+                                  View
                               </Link>
                           </Button>
-                        )}
-                    </div>
+                          {canEdit && (
+                            <Button asChild variant="outline" size="sm">
+                                <Link href={`/admin/dashboard/students/${student.id}/edit`}>
+                                    <Pencil className="mr-2 h-4 w-4" />
+                                    Edit
+                                </Link>
+                            </Button>
+                          )}
+                          {student.idPhotoDataUri && (
+                            <Button variant="outline" size="icon" onClick={() => handleViewIdClick(student.idPhotoDataUri!)}>
+                                <Camera className="h-4 w-4" />
+                                <span className="sr-only">View ID Copy</span>
+                            </Button>
+                          )}
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))
+              ) : (
+                <TableRow>
+                  <TableCell colSpan={5} className="h-24 text-center">
+                    {searchTerm ? 'No students match your search.' : 'No students found.'}
                   </TableCell>
                 </TableRow>
-              ))
-            ) : (
-              <TableRow>
-                <TableCell colSpan={5} className="h-24 text-center">
-                  {searchTerm ? 'No students match your search.' : 'No students found.'}
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
-      </CardContent>
-    </Card>
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+
+       <Dialog open={isIdViewVisible} onOpenChange={setIsIdViewVisible}>
+            <DialogContent className="sm:max-w-2xl">
+                <DialogHeader>
+                    <DialogTitle>Scanned ID Copy</DialogTitle>
+                    <DialogDescription>
+                        Review the scanned ID. Use the slider to zoom in and out.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="p-4 border rounded-md w-full h-96 overflow-auto bg-muted">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                        src={viewingImageUri || ''}
+                        alt="Scanned ID"
+                        className="transition-transform duration-200 origin-top-left"
+                        style={{ transform: `scale(${zoomLevel[0]})` }}
+                    />
+                </div>
+                <DialogFooter className="sm:justify-start">
+                    <div className="flex items-center gap-4 w-full">
+                        <Label>Zoom</Label>
+                        <Slider
+                            defaultValue={[1]}
+                            value={zoomLevel}
+                            onValueChange={setZoomLevel}
+                            min={0.5}
+                            max={3}
+                            step={0.1}
+                        />
+                    </div>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    </>
   );
 }

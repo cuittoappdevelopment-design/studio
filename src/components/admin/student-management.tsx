@@ -166,6 +166,7 @@ function UserForm({
             )}
 
             <input type="hidden" name="role" value="student" />
+            <input type="hidden" name="idPhotoDataUri" value={capturedImageUri || ''} />
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-2">
                 <Label htmlFor="student-firstName">First Name(s)</Label>

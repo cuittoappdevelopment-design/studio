@@ -36,6 +36,7 @@ export async function getUserProfileByEmail(email: string): Promise<UserData | n
             payrollNumber: data.payrollNumber,
             address: data.address,
             cellNumber: data.cellNumber,
+            idPhotoDataUri: data.idPhotoDataUri,
         } as UserData;
 
     } catch (e) {

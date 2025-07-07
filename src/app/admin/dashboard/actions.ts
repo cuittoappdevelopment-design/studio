@@ -17,6 +17,7 @@ const userSchema = z.object({
     isInstructor: z.boolean().optional(),
     address: z.string().optional(),
     cellNumber: z.string().optional(),
+    idPhotoDataUri: z.string().optional(),
 });
 
 export type UserState = {
@@ -36,7 +37,7 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
         };
     }
 
-    const { firstName, surname, email, password, role, identityNumber, payrollNumber, isInstructor, address, cellNumber } = validatedFields.data;
+    const { firstName, surname, email, password, role, identityNumber, payrollNumber, isInstructor, address, cellNumber, idPhotoDataUri } = validatedFields.data;
     const name = `${firstName} ${surname}`;
 
     if (role === 'student') {
@@ -75,6 +76,10 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
             const updateData: { [key: string]: any } = {
                 roles: [...userRoles, role],
             };
+            
+            if (idPhotoDataUri) {
+                updateData.idPhotoDataUri = idPhotoDataUri;
+            }
             
             let newNumber;
             if (role === 'student') {
@@ -139,6 +144,7 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
                 identityNumber,
                 address,
                 cellNumber,
+                idPhotoDataUri: idPhotoDataUri || '',
             };
 
             let newNumber;
@@ -209,6 +215,7 @@ export type UserData = {
   isInstructor?: boolean;
   address?: string;
   cellNumber?: string;
+  idPhotoDataUri?: string;
 };
 
 export async function getUsers(): Promise<UserData[]> {
@@ -232,6 +239,7 @@ export async function getUsers(): Promise<UserData[]> {
                 isInstructor: data.isInstructor,
                 address: data.address,
                 cellNumber: data.cellNumber,
+                idPhotoDataUri: data.idPhotoDataUri,
             };
         });
         return usersList as UserData[];
@@ -273,6 +281,7 @@ export async function getAdminUser(): Promise<UserData | null> {
             isInstructor: data.isInstructor,
             address: data.address,
             cellNumber: data.cellNumber,
+            idPhotoDataUri: data.idPhotoDataUri,
         } as UserData;
 
     } catch (e) {
