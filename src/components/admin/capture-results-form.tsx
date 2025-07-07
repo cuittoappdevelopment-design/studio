@@ -71,6 +71,21 @@ const calculateStudentAverage = (moduleMarks: Record<string, { finalMark: string
     return totalAverage.toFixed(2);
 };
 
+const calculateMarkTypeAverage = (moduleMarks: Record<string, { finalMark: string | number; practicalMark: string | number }>, markType: 'finalMark' | 'practicalMark'): string => {
+    const marksList = Object.values(moduleMarks)
+        .map(marks => {
+            const markValue = parseFloat(String(marks[markType]));
+            return !isNaN(markValue) && markValue >= 0 && markValue <= 100 ? markValue : null;
+        })
+        .filter(mark => mark !== null) as number[];
+
+    if (marksList.length === 0) return 'N/A';
+
+    const sum = marksList.reduce((acc, mark) => acc + mark, 0);
+    const average = sum / marksList.length;
+    return average.toFixed(2);
+};
+
 
 export default function CaptureResultsForm({ classData, course, savedResults }: FormProps) {
     const saveAction = saveResults.bind(null, classData.id, course.modules || []);
@@ -147,6 +162,8 @@ export default function CaptureResultsForm({ classData, course, savedResults }: 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {classData.enrolledStudents.map(student => {
                     const studentMarks = marks[student.studentId] || {};
+                    const finalMarksAverage = calculateMarkTypeAverage(studentMarks, 'finalMark');
+                    const practicalMarksAverage = calculateMarkTypeAverage(studentMarks, 'practicalMark');
                     const studentAverage = calculateStudentAverage(studentMarks);
 
                     return (
@@ -203,11 +220,25 @@ export default function CaptureResultsForm({ classData, course, savedResults }: 
                                     </TableBody>
                                 </Table>
                                 
-                                <div className="flex justify-end items-center gap-4 pt-4 border-t">
-                                    <span className="font-bold">Student Average:</span>
-                                    <span className={cn('text-xl font-bold font-mono', parseFloat(studentAverage) < 50 && 'text-destructive', parseFloat(studentAverage) >= 50 && 'text-green-600')}>
-                                        {studentAverage}
-                                    </span>
+                                <div className="pt-4 border-t space-y-2">
+                                     <div className="flex justify-end items-center gap-4">
+                                        <span className="font-semibold">Final Marks Average:</span>
+                                        <span className={cn('text-lg font-semibold font-mono', parseFloat(finalMarksAverage) < 50 && 'text-destructive', parseFloat(finalMarksAverage) >= 50 && 'text-green-600')}>
+                                            {finalMarksAverage}
+                                        </span>
+                                    </div>
+                                    <div className="flex justify-end items-center gap-4">
+                                        <span className="font-semibold">Practical Marks Average:</span>
+                                        <span className={cn('text-lg font-semibold font-mono', parseFloat(practicalMarksAverage) < 50 && 'text-destructive', parseFloat(practicalMarksAverage) >= 50 && 'text-green-600')}>
+                                            {practicalMarksAverage}
+                                        </span>
+                                    </div>
+                                    <div className="flex justify-end items-center gap-4 pt-2 border-t">
+                                        <span className="font-bold">Overall Student Average:</span>
+                                        <span className={cn('text-xl font-bold font-mono', parseFloat(studentAverage) < 50 && 'text-destructive', parseFloat(studentAverage) >= 50 && 'text-green-600')}>
+                                            {studentAverage}
+                                        </span>
+                                    </div>
                                 </div>
                             </CardContent>
                         </Card>
