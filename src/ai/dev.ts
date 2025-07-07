@@ -3,3 +3,4 @@ config();
 
 import '@/ai/flows/skill-gap-analysis.ts';
 import '@/ai/flows/learning-path-generation.ts';
+import '@/ai/flows/id-scanner.ts';
