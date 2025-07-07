@@ -168,6 +168,12 @@ export default function CaptureResultsPage() {
     
     const selectedStudent = classData.enrolledStudents.find(s => s.studentId === selectedStudentId);
 
+    const totalStudents = classData.enrolledStudents.length;
+    const totalCaptured = classData.enrolledStudents.filter(student => {
+        const studentResults = savedResults[student.studentId];
+        return studentResults && Object.keys(studentResults.modules || {}).length > 0;
+    }).length;
+
     return (
         <div className="p-4 md:p-8">
             <div className="max-w-7xl mx-auto space-y-8">
@@ -192,7 +198,12 @@ export default function CaptureResultsPage() {
 
                 <div className="space-y-6">
                     <div className="space-y-2 max-w-sm">
-                        <Label htmlFor="student-select">Select Student</Label>
+                        <div className="flex justify-between items-center">
+                            <Label htmlFor="student-select">Select Student</Label>
+                            <span className="text-sm text-muted-foreground font-medium">
+                                {totalCaptured} / {totalStudents} Captured
+                            </span>
+                        </div>
                         <Select value={selectedStudentId} onValueChange={setSelectedStudentId}>
                             <SelectTrigger id="student-select">
                                 <SelectValue placeholder="Select a student to capture marks..." />
