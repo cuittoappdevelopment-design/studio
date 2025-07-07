@@ -1,6 +1,8 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useParams } from 'next/navigation';
 import { getClassById } from '../../actions';
 import { getCourseById } from '../../../courses/actions';
 import { getResultsForClass } from './actions';
@@ -42,7 +44,9 @@ function PageSkeleton() {
     )
 }
 
-export default function CaptureResultsPage({ params }: { params: { id: string }}) {
+export default function CaptureResultsPage() {
+    const params = useParams();
+    const id = typeof params.id === 'string' ? params.id : '';
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [classData, setClassData] = useState<ClassData | null>(null);
@@ -52,8 +56,14 @@ export default function CaptureResultsPage({ params }: { params: { id: string }}
 
     useEffect(() => {
         async function fetchData() {
+            if (!id) {
+                setError('Class ID is missing.');
+                setLoading(false);
+                return;
+            }
+
             try {
-                const fetchedClassData = await getClassById(params.id);
+                const fetchedClassData = await getClassById(id);
                 if (!fetchedClassData) {
                     setError('Class not found.');
                     setLoading(false);
@@ -77,7 +87,7 @@ export default function CaptureResultsPage({ params }: { params: { id: string }}
                 }
                 setCourse(fetchedCourse);
                 
-                const fetchedSavedResults = await getResultsForClass(params.id);
+                const fetchedSavedResults = await getResultsForClass(id);
                 setSavedResults(fetchedSavedResults);
                 
             } catch (e) {
@@ -89,7 +99,7 @@ export default function CaptureResultsPage({ params }: { params: { id: string }}
         }
 
         fetchData();
-    }, [params.id]);
+    }, [id]);
 
 
     if (loading) {
@@ -109,7 +119,7 @@ export default function CaptureResultsPage({ params }: { params: { id: string }}
                     <AlertDescription>{error}</AlertDescription>
                 </Alert>
                 <Button asChild variant="outline" className="mt-4">
-                    <Link href={`/admin/dashboard/classes/${params.id}`}>
+                    <Link href={`/admin/dashboard/classes/${id}`}>
                         <ArrowLeft className="mr-2 h-4 w-4" />
                         Back to Class Management
                     </Link>
