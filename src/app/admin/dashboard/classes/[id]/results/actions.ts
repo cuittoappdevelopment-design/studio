@@ -59,6 +59,7 @@ export async function saveResults(classId: string, courseModules: Module[], prev
     
     try {
         const batch = writeBatch(firestore);
+        let hasDataToSave = false; // Flag to check if there is anything to commit
         
         for (const [studentId, studentResults] of Object.entries(resultsData)) {
             const resultsDocRef = doc(firestore, 'classResults', `${classId}_${studentId}`);
@@ -78,14 +79,22 @@ export async function saveResults(classId: string, courseModules: Module[], prev
                 }
             }
 
-            const dataToSet: any = {
-                classId,
-                studentId,
-                modules: modulesForFirestore,
-                updatedAt: new Date().toISOString(),
-            };
-            
-            batch.set(resultsDocRef, dataToSet, { merge: true });
+            // If we have some marks for this student, set the flag and prepare the batch write
+            if (Object.keys(modulesForFirestore).length > 0) {
+                 hasDataToSave = true;
+                 const dataToSet: any = {
+                    classId,
+                    studentId,
+                    modules: modulesForFirestore,
+                    updatedAt: new Date().toISOString(),
+                };
+                batch.set(resultsDocRef, dataToSet, { merge: true });
+            }
+        }
+        
+        // Only commit and show success if there was actually data to save.
+        if (!hasDataToSave) {
+            return { error: 'No marks were entered. Please enter at least one valid mark to save.' };
         }
 
         await batch.commit();

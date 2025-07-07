@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useParams } from 'next/navigation';
 import { getClassById } from '../../actions';
 import { getCourseById } from '../../../courses/actions';
@@ -55,7 +55,7 @@ export default function CaptureResultsPage() {
     const [selectedStudentId, setSelectedStudentId] = useState<string>('');
 
     // Function to fetch just the results, can be called to refresh
-    const fetchResults = async () => {
+    const fetchResults = useCallback(async () => {
         if (!id) return;
         try {
             const fetchedSavedResults = await getResultsForClass(id);
@@ -64,7 +64,7 @@ export default function CaptureResultsPage() {
             console.error('Error refreshing results:', e);
             setError('Failed to refresh results.');
         }
-    };
+    }, [id]);
     
     useEffect(() => {
         async function fetchData() {
@@ -111,7 +111,7 @@ export default function CaptureResultsPage() {
         }
 
         fetchData();
-    }, [id]);
+    }, [id, fetchResults]);
 
 
     if (loading) {
