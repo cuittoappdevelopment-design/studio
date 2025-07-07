@@ -146,3 +146,37 @@ export async function getResultsForClass(classId: string): Promise<Record<string
         return {};
     }
 }
+
+export type AllClassResults = Record<string, Record<string, SavedResult>>; // { [classId]: { [studentId]: SavedResult } }
+
+export async function getAllClassResults(): Promise<AllClassResults> {
+    try {
+        const resultsRef = collection(firestore, 'classResults');
+        const querySnapshot = await getDocs(resultsRef);
+
+        if (querySnapshot.empty) {
+            return {};
+        }
+
+        const allResults: AllClassResults = {};
+        querySnapshot.forEach(doc => {
+            const data = doc.data();
+            const classId = data.classId;
+            const studentId = data.studentId;
+
+            if (!allResults[classId]) {
+                allResults[classId] = {};
+            }
+
+            allResults[classId][studentId] = {
+                modules: data.modules || {},
+                updatedAt: data.updatedAt,
+            };
+        });
+
+        return allResults;
+    } catch (e) {
+        console.error('Error fetching all class results:', e);
+        return {};
+    }
+}

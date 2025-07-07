@@ -13,6 +13,7 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import DeleteClassButton from '@/components/admin/delete-class-button';
+import { getAllClassResults, type AllClassResults } from '../classes/[id]/results/actions';
 
 function formatDuration(cls: ClassData): string {
     const parts = [];
@@ -42,7 +43,7 @@ function getStatus(startDate: string, endDate: string): { text: 'Upcoming' | 'Ac
     return { text: 'Active', icon: <Clock className="mr-2 h-4 w-4" />, className: 'bg-blue-100 text-blue-800' };
 }
 
-function ClassList({ classes }: { classes: Array<ClassData & { enrolledCount: number }> }) {
+function ClassList({ classes, allResults }: { classes: Array<ClassData & { enrolledCount: number }>, allResults: AllClassResults }) {
     if (classes.length === 0) {
         return (
              <Card>
@@ -60,7 +61,7 @@ function ClassList({ classes }: { classes: Array<ClassData & { enrolledCount: nu
         );
     }
     
-    const sortedClasses = [...classes].sort((a, b) => parseISO(a.startDate).getTime() - parseISO(b.startDate).getTime());
+    const sortedClasses = [...classes].sort((a, b) => parseISO(b.startDate).getTime() - parseISO(a.startDate).getTime());
 
     return (
         <Card>
@@ -79,12 +80,37 @@ function ClassList({ classes }: { classes: Array<ClassData & { enrolledCount: nu
                             <TableHead>Dates</TableHead>
                             <TableHead>Status</TableHead>
                             <TableHead className="text-center">Enrolled</TableHead>
+                            <TableHead>Results</TableHead>
                             <TableHead className="text-right">Actions</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
                          {sortedClasses.map((cls) => {
                             const status = getStatus(cls.startDate, cls.endDate);
+                            
+                            const classResults = allResults[cls.id] || {};
+                            const enrolledStudentIds = new Set(cls.enrolledStudents.map(s => s.studentId));
+
+                            const capturedStudentIds = Object.keys(classResults).filter(studentId => {
+                                const studentResult = classResults[studentId];
+                                return enrolledStudentIds.has(studentId) && studentResult && Object.keys(studentResult.modules || {}).length > 0;
+                            });
+
+                            const totalCaptured = capturedStudentIds.length;
+                            const areAllCaptured = cls.enrolledCount > 0 && totalCaptured === cls.enrolledCount;
+
+                            let lastCaptureDate: string | null = null;
+                            if (areAllCaptured) {
+                                const captureDates = capturedStudentIds
+                                    .map(id => classResults[id].updatedAt ? parseISO(classResults[id].updatedAt!) : null)
+                                    .filter((d): d is Date => d !== null);
+                                
+                                if (captureDates.length > 0) {
+                                    const latestDate = new Date(Math.max(...captureDates.map(d => d.getTime())));
+                                    lastCaptureDate = format(latestDate, 'dd/MM/yy');
+                                }
+                            }
+                            
                             return (
                                 <TableRow key={cls.id}>
                                     <TableCell>
@@ -104,6 +130,18 @@ function ClassList({ classes }: { classes: Array<ClassData & { enrolledCount: nu
                                     </TableCell>
                                     <TableCell className="text-center">
                                         {cls.enrolledCount} / {cls.classCapacity}
+                                    </TableCell>
+                                    <TableCell>
+                                        {areAllCaptured ? (
+                                            <Badge className="bg-green-100 text-green-800 hover:bg-green-100/80">
+                                                <CheckCircle className="mr-1.5 h-3 w-3" />
+                                                Captured {lastCaptureDate && `(${lastCaptureDate})`}
+                                            </Badge>
+                                        ) : (
+                                            <Badge variant="outline">
+                                                {cls.enrolledCount > 0 ? `${totalCaptured}/${cls.enrolledCount}` : 'N/A'}
+                                            </Badge>
+                                        )}
                                     </TableCell>
                                     <TableCell className="text-right">
                                         <div className="flex items-center justify-end gap-2">
@@ -130,6 +168,7 @@ export default async function ClassManagementPage() {
     const allUsers = await getUsers();
     const instructors = allUsers.filter(user => user.roles.includes('employee') && user.isInstructor);
     const classes = await getClasses();
+    const allResults = await getAllClassResults();
 
     return (
         <div className="p-4 md:p-8">
@@ -143,7 +182,7 @@ export default async function ClassManagementPage() {
                 
                 <AddClassForm courses={courses} instructors={instructors} />
 
-                <ClassList classes={classes} />
+                <ClassList classes={classes} allResults={allResults} />
             </div>
         </div>
     );
