@@ -210,7 +210,7 @@ export default function CaptureResultsForm({ classData, course, savedResults }: 
                                                         />
                                                     </TableCell>
                                                     <TableCell className="text-center font-mono font-semibold">
-                                                        <span className={cn(parseFloat(moduleAverage) < 50 && 'text-destructive', parseFloat(moduleAverage) >= 50 && 'text-green-600')}>
+                                                        <span className={cn(parseFloat(moduleAverage) < 60 && 'text-destructive', parseFloat(moduleAverage) >= 60 && 'text-green-600')}>
                                                             {moduleAverage}
                                                         </span>
                                                     </TableCell>
@@ -222,17 +222,17 @@ export default function CaptureResultsForm({ classData, course, savedResults }: 
                                         <TableRow className="bg-muted/50 hover:bg-muted/50">
                                             <TableHead className="text-right font-semibold">Averages</TableHead>
                                             <TableCell className="text-center font-mono font-semibold">
-                                                <span className={cn(parseFloat(finalMarksAverage) < 50 && 'text-destructive', parseFloat(finalMarksAverage) >= 50 && 'text-green-600')}>
+                                                <span className={cn(parseFloat(finalMarksAverage) < 60 && 'text-destructive', parseFloat(finalMarksAverage) >= 60 && 'text-green-600')}>
                                                     {finalMarksAverage}
                                                 </span>
                                             </TableCell>
                                             <TableCell className="text-center font-mono font-semibold">
-                                                <span className={cn(parseFloat(practicalMarksAverage) < 50 && 'text-destructive', parseFloat(practicalMarksAverage) >= 50 && 'text-green-600')}>
+                                                <span className={cn(parseFloat(practicalMarksAverage) < 60 && 'text-destructive', parseFloat(practicalMarksAverage) >= 60 && 'text-green-600')}>
                                                     {practicalMarksAverage}
                                                 </span>
                                             </TableCell>
                                             <TableCell className="text-center font-mono font-bold text-lg">
-                                                 <span className={cn(parseFloat(studentAverage) < 50 && 'text-destructive', parseFloat(studentAverage) >= 50 && 'text-green-600')}>
+                                                 <span className={cn(parseFloat(studentAverage) < 60 && 'text-destructive', parseFloat(studentAverage) >= 60 && 'text-green-600')}>
                                                     {studentAverage}
                                                 </span>
                                             </TableCell>
