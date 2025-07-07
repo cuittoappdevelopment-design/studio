@@ -71,7 +71,7 @@ export default async function CaptureResultsPage({ params }: { params: { id: str
 
     return (
         <div className="p-4 md:p-8">
-            <div className="max-w-6xl mx-auto space-y-8">
+            <div className="max-w-7xl mx-auto space-y-8">
                 <div className="mb-4">
                     <Button asChild variant="outline">
                         <Link href={`/admin/dashboard/classes/${classData.id}`}>
