@@ -3,7 +3,7 @@
 import { useActionState, useState } from 'react';
 import { useFormStatus } from 'react-dom';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Loader2, Save, AlertCircle, CheckCircle } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -11,7 +11,8 @@ import { cn } from '@/lib/utils';
 import { saveResults, type ResultsSaveState, type SavedResult } from '@/app/admin/dashboard/classes/[id]/results/actions';
 import type { ClassData } from '@/app/admin/dashboard/classes/actions';
 import type { Course } from '@/app/admin/dashboard/courses/actions';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '../ui/table';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../ui/table';
+import { Label } from '../ui/label';
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -126,77 +127,69 @@ export default function CaptureResultsForm({ classData, course, savedResults }: 
                                 <CardTitle>{student.studentName}</CardTitle>
                                 <CardDescription>{student.studentNumber}</CardDescription>
                             </CardHeader>
-                            <CardContent>
-                                <Table>
-                                    <TableHeader>
-                                        <TableRow>
-                                            <TableHead>Module / Assessment</TableHead>
-                                            <TableHead className="text-right w-[120px]">Mark (%)</TableHead>
-                                        </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {(course.modules || []).map(module => (
-                                            <TableRow key={module.id}>
-                                                <TableCell className="font-medium">{module.name}</TableCell>
-                                                <TableCell className="text-right">
-                                                    <Input
-                                                        type="number"
-                                                        name={`results[${student.studentId}][${module.id}]`}
-                                                        value={studentMarks[module.id] ?? ''}
-                                                        onChange={(e) => handleMarkChange(student.studentId, module.id, e.target.value)}
-                                                        className="w-24 text-right ml-auto"
-                                                        min="0"
-                                                        max="100"
-                                                        step="0.01"
-                                                        placeholder="-"
-                                                    />
-                                                </TableCell>
+                            <CardContent className="space-y-4">
+                                {(course.modules && course.modules.length > 0) && (
+                                    <Table>
+                                        <TableHeader>
+                                            <TableRow>
+                                                <TableHead>Module</TableHead>
+                                                <TableHead className="text-right w-[120px]">Mark (%)</TableHead>
                                             </TableRow>
-                                        ))}
-                                        <TableRow>
-                                            <TableCell className="font-semibold">Final Assessment</TableCell>
-                                             <TableCell className="text-right">
-                                                <Input
-                                                    type="number"
-                                                    name={`results[${student.studentId}][finalAssessment]`}
-                                                    value={studentMarks['finalAssessment'] ?? ''}
-                                                    onChange={(e) => handleMarkChange(student.studentId, 'finalAssessment', e.target.value)}
-                                                    className="w-24 text-right ml-auto"
-                                                    min="0"
-                                                    max="100"
-                                                    step="0.01"
-                                                    placeholder="-"
-                                                />
-                                            </TableCell>
-                                        </TableRow>
-                                        <TableRow>
-                                            <TableCell className="font-semibold">Practical Assessment</TableCell>
-                                             <TableCell className="text-right">
-                                                <Input
-                                                    type="number"
-                                                    name={`results[${student.studentId}][practicalAssessment]`}
-                                                     value={studentMarks['practicalAssessment'] ?? ''}
-                                                    onChange={(e) => handleMarkChange(student.studentId, 'practicalAssessment', e.target.value)}
-                                                    className="w-24 text-right ml-auto"
-                                                    min="0"
-                                                    max="100"
-                                                    step="0.01"
-                                                    placeholder="-"
-                                                />
-                                            </TableCell>
-                                        </TableRow>
-                                    </TableBody>
-                                    <TableFooter>
-                                        <TableRow className="bg-muted hover:bg-muted">
-                                            <TableHead className="font-bold">Average</TableHead>
-                                            <TableHead className="text-right">
-                                                <span className={cn('text-lg font-bold font-mono', parseFloat(average) < 50 && 'text-destructive', parseFloat(average) >= 50 && 'text-green-600')}>
-                                                    {average}
-                                                </span>
-                                            </TableHead>
-                                        </TableRow>
-                                    </TableFooter>
-                                </Table>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {course.modules.map(module => (
+                                                <TableRow key={module.id}>
+                                                    <TableCell className="font-medium text-sm">{module.name}</TableCell>
+                                                    <TableCell className="text-right">
+                                                        <Input
+                                                            type="number"
+                                                            name={`results[${student.studentId}][${module.id}]`}
+                                                            value={studentMarks[module.id] ?? ''}
+                                                            onChange={(e) => handleMarkChange(student.studentId, module.id, e.target.value)}
+                                                            className="w-24 text-right ml-auto"
+                                                            min="0" max="100" step="0.01" placeholder="-"
+                                                        />
+                                                    </TableCell>
+                                                </TableRow>
+                                            ))}
+                                        </TableBody>
+                                    </Table>
+                                )}
+                                
+                                <div className="grid grid-cols-3 gap-4 pt-4">
+                                     <div className="space-y-1.5 text-center">
+                                        <Label htmlFor={`final-${student.studentId}`} className="font-semibold">Final Mark</Label>
+                                        <Input
+                                            id={`final-${student.studentId}`}
+                                            type="number"
+                                            name={`results[${student.studentId}][finalAssessment]`}
+                                            value={studentMarks['finalAssessment'] ?? ''}
+                                            onChange={(e) => handleMarkChange(student.studentId, 'finalAssessment', e.target.value)}
+                                            className="w-24 text-center mx-auto"
+                                            min="0" max="100" step="0.01" placeholder="-"
+                                        />
+                                    </div>
+                                    <div className="space-y-1.5 text-center">
+                                        <Label htmlFor={`practical-${student.studentId}`} className="font-semibold">Practical Mark</Label>
+                                        <Input
+                                            id={`practical-${student.studentId}`}
+                                            type="number"
+                                            name={`results[${student.studentId}][practicalAssessment]`}
+                                            value={studentMarks['practicalAssessment'] ?? ''}
+                                            onChange={(e) => handleMarkChange(student.studentId, 'practicalAssessment', e.target.value)}
+                                            className="w-24 text-center mx-auto"
+                                            min="0" max="100" step="0.01" placeholder="-"
+                                        />
+                                    </div>
+                                    <div className="space-y-1.5 text-center">
+                                        <Label className="font-semibold">Average</Label>
+                                        <div className="flex items-center justify-center h-10">
+                                            <span className={cn('text-xl font-bold font-mono', parseFloat(average) < 50 && 'text-destructive', parseFloat(average) >= 50 && 'text-green-600')}>
+                                                {average}
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
                             </CardContent>
                         </Card>
                     );
