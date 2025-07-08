@@ -5,7 +5,7 @@ import { useFormStatus } from 'react-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Loader2, Save, AlertCircle, CheckCircle, Camera, Upload, Printer } from 'lucide-react';
+import { Loader2, Save, AlertCircle, CheckCircle, Camera, Upload, Printer, Eye } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { cn } from '@/lib/utils';
 import { saveResults, type ResultsSaveState, type SavedResult } from '@/app/admin/dashboard/classes/[id]/results/actions';
@@ -21,6 +21,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import { Slider } from '@/components/ui/slider';
+
 
 const initialState: ResultsSaveState = {
   message: null,
@@ -121,6 +124,10 @@ export default function CaptureResultsForm({ classData, course, savedResults, st
     const [isScanVisible, setIsScanVisible] = useState(false);
     const [scannedData, setScannedData] = useState<ScanResultSheetOutput | null>(null);
     const [isScanning, setIsScanning] = useState(false);
+    const [isUploading, setIsUploading] = useState(false);
+    const [isIdViewVisible, setIsIdViewVisible] = useState(false);
+    const [capturedImageUri, setCapturedImageUri] = useState<string | null>(null);
+    const [zoomLevel, setZoomLevel] = useState([1]);
     const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
     const videoRef = useRef<HTMLVideoElement>(null);
     const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -168,6 +175,7 @@ export default function CaptureResultsForm({ classData, course, savedResults, st
 
     const processScan = async (dataUri: string) => {
         setIsScanning(true);
+        setCapturedImageUri(dataUri);
         try {
             const modulesForAI = (course.modules || []).map(m => ({ id: m.id, name: m.name }));
             const result = await scanResultSheet({
@@ -213,9 +221,11 @@ export default function CaptureResultsForm({ classData, course, savedResults, st
     const handleFileScan = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (!file) return;
+        setIsUploading(true);
         const reader = new FileReader();
         reader.onload = async (readEvent) => {
             await processScan(readEvent.target?.result as string);
+            setIsUploading(false);
         };
         reader.readAsDataURL(file);
     };
@@ -266,14 +276,20 @@ export default function CaptureResultsForm({ classData, course, savedResults, st
                     <AlertDescription>
                         <div className="flex flex-col sm:flex-row justify-between items-start gap-2">
                             <div className="space-y-1">
-                                <p>Extracted the following marks. Click to populate the form.</p>
+                                <p>Extracted marks for {scannedData.extractedStudentName}. Review the data and populate the form.</p>
                                 <ul className="list-disc pl-5 mt-2 text-xs">
                                     {scannedData.results.map(r => (
                                         <li key={r.moduleId}>{r.moduleName}: Final ({r.finalMark ?? 'N/A'}), Practical ({r.practicalMark ?? 'N/A'})</li>
                                     ))}
                                 </ul>
                             </div>
-                            <Button type="button" onClick={handlePopulateForm} className="mt-2 sm:mt-0">Populate Form</Button>
+                            <div className="flex flex-col sm:flex-row gap-2 mt-2 sm:mt-0">
+                                <Button type="button" variant="outline" size="sm" onClick={() => setIsIdViewVisible(true)}>
+                                    <Eye className="mr-2 h-4 w-4" />
+                                    View Sheet
+                                </Button>
+                                <Button type="button" size="sm" onClick={handlePopulateForm}>Populate Form</Button>
+                            </div>
                         </div>
                     </AlertDescription>
                 </Alert>
@@ -288,14 +304,15 @@ export default function CaptureResultsForm({ classData, course, savedResults, st
                         </div>
                          <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                                <Button type="button" variant="outline" disabled={isScanning}>
-                                    {isScanning ? ( <Loader2 className="mr-2 h-4 w-4 animate-spin" /> ) : ( <Camera className="mr-2 h-4 w-4" /> )}
-                                    <span>{isScanning ? 'Scanning...' : 'Scan Sheet'}</span>
+                                <Button type="button" variant="outline" disabled={isScanning || isUploading}>
+                                    {isScanning || isUploading ? ( <Loader2 className="mr-2 h-4 w-4 animate-spin" /> ) : ( <Camera className="mr-2 h-4 w-4" /> )}
+                                    <span>{isScanning ? 'Scanning...' : isUploading ? 'Uploading...' : 'Scan Sheet'}</span>
                                 </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent>
                                 <DropdownMenuItem onSelect={() => setIsScanVisible(true)}><Camera className="mr-2 h-4 w-4" /><span>Use Camera</span></DropdownMenuItem>
-                                <DropdownMenuItem onSelect={() => fileInputRef.current?.click()}><Upload className="mr-2 h-4 w-4" /><span>Upload File</span></DropdownMenuItem>
+                                <DropdownMenuItem onSelect={() => fileInputRef.current?.click()}><Upload className="mr-2 h-4 w-4" /><span>Upload from Computer</span></DropdownMenuItem>
+                                <DropdownMenuItem onSelect={() => fileInputRef.current?.click()}><Printer className="mr-2 h-4 w-4" /><span>Upload from Scanner/Printer</span></DropdownMenuItem>
                             </DropdownMenuContent>
                         </DropdownMenu>
                     </div>
@@ -358,6 +375,39 @@ export default function CaptureResultsForm({ classData, course, savedResults, st
                     <Button onClick={handleCaptureAndScan} disabled={!hasCameraPermission || isScanning}>
                         {isScanning ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Scanning...</> : <><Camera className="mr-2 h-4 w-4" />Capture & Scan</>}
                     </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+        
+        <Dialog open={isIdViewVisible} onOpenChange={setIsIdViewVisible}>
+            <DialogContent className="sm:max-w-2xl">
+                <DialogHeader>
+                    <DialogTitle>Scanned Result Sheet</DialogTitle>
+                    <DialogDescription>
+                        Review the scanned sheet. Use the slider to zoom in and out.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="p-4 border rounded-md w-full h-96 overflow-auto bg-muted">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                        src={capturedImageUri || ''}
+                        alt="Scanned Sheet"
+                        className="transition-transform duration-200 origin-top-left"
+                        style={{ transform: `scale(${zoomLevel[0]})` }}
+                    />
+                </div>
+                <DialogFooter className="sm:justify-start">
+                    <div className="flex items-center gap-4 w-full">
+                        <Label>Zoom</Label>
+                        <Slider
+                            defaultValue={[1]}
+                            value={zoomLevel}
+                            onValueChange={setZoomLevel}
+                            min={0.5}
+                            max={3}
+                            step={0.1}
+                        />
+                    </div>
                 </DialogFooter>
             </DialogContent>
         </Dialog>
