@@ -14,6 +14,7 @@ import {
   SidebarInset,
   SidebarFooter,
   SidebarSeparator,
+  SidebarTrigger,
 } from '@/components/ui/sidebar';
 import { User, Building, LogOut, Users, Settings, Briefcase, BookCopy, Presentation, Landmark, LayoutDashboard, UserPlus } from 'lucide-react';
 import { Logo } from '@/components/logo';
@@ -112,7 +113,13 @@ export default function AdminDashboardClientLayout({
             </SidebarMenu>
         </SidebarFooter>
       </Sidebar>
-      <SidebarInset>{children}</SidebarInset>
+      <SidebarInset>
+        <div className="flex h-12 items-center gap-2 border-b bg-background px-2 md:hidden">
+          <SidebarTrigger />
+          <h1 className="text-lg font-semibold">{companyDetails?.appName || 'Dashboard'}</h1>
+        </div>
+        {children}
+      </SidebarInset>
     </SidebarProvider>
   );
 }
