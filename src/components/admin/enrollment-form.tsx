@@ -145,7 +145,7 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
             const allStudentCourseCodes = new Set(allStudentCourses.map(c => c.courseCode?.toUpperCase()).filter(Boolean));
             const newCourseCode = newClass.courseCode?.toUpperCase();
 
-            if (newCourseCode) {
+            if (newCourseCode && gradeSequence.includes(newCourseCode)) {
                 // Check for duplicate enrollment in the same grade.
                 if (allStudentCourseCodes.has(newCourseCode)) {
                     toast({
@@ -157,7 +157,24 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
                 }
 
                 const targetIndex = gradeSequence.indexOf(newCourseCode);
+
+                // NEW RULE: Check if enrolling in a lower grade
+                const studentGradeIndexes = Array.from(allStudentCourseCodes)
+                    .map(code => gradeSequence.indexOf(code))
+                    .filter(index => index !== -1);
                 
+                if (studentGradeIndexes.length > 0) {
+                    const highestGradeIndex = Math.max(...studentGradeIndexes);
+                    if (targetIndex < highestGradeIndex) {
+                        toast({
+                            variant: 'destructive',
+                            title: 'Invalid Progression',
+                            description: `Student has already completed a higher grade and cannot enroll in Grade ${newCourseCode}.`,
+                        });
+                        return;
+                    }
+                }
+
                 // If the target course is part of the sequence and is not the first one (Grade E)
                 if (targetIndex > 0) { 
                     const requiredPrerequisite = gradeSequence[targetIndex - 1];
