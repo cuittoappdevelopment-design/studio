@@ -34,6 +34,7 @@ export type Payment = {
   createdAt: string;
   allocated: boolean;
   allocatedAt?: string;
+  paymentSlipDataUri?: string;
 };
 
 // --- Schemas ---
@@ -47,6 +48,7 @@ const RecordPaymentSchema = z.object({
   notes: z.string().optional(),
   bankReference: z.string().min(1, 'Bank reference is required.'),
   companyReference: z.string().min(1, 'Company reference is required.'),
+  paymentSlipDataUri: z.string().optional(),
 });
 
 const UpdatePaymentSchema = z.object({
@@ -56,6 +58,7 @@ const UpdatePaymentSchema = z.object({
   notes: z.string().optional(),
   bankReference: z.string().min(1, 'Bank reference is required.'),
   companyReference: z.string().min(1, 'Company reference is required.'),
+  paymentSlipDataUri: z.string().optional(),
 });
 
 
@@ -92,7 +95,7 @@ export async function addPayment(prevState: PaymentActionState, formData: FormDa
     };
   }
   
-  const { studentId, amount, paymentDate, paymentMethod, notes, bankReference, companyReference } = validatedFields.data;
+  const { studentId, amount, paymentDate, paymentMethod, notes, bankReference, companyReference, paymentSlipDataUri } = validatedFields.data;
 
   try {
     const studentRef = doc(firestore, 'users', studentId);
@@ -131,6 +134,7 @@ export async function addPayment(prevState: PaymentActionState, formData: FormDa
       allocated: false,
       courses: [],
       paymentNumber,
+      paymentSlipDataUri: paymentSlipDataUri || '',
     };
 
     await addDoc(collection(firestore, 'payments'), paymentData);
@@ -270,7 +274,7 @@ export async function updatePayment(paymentId: string, prevState: PaymentActionS
     };
   }
 
-  const { amount: newAmount, ...otherData } = validatedFields.data;
+  const { amount: newAmount, paymentSlipDataUri, ...otherData } = validatedFields.data;
 
   try {
     const paymentRef = doc(firestore, 'payments', paymentId);
@@ -285,6 +289,11 @@ export async function updatePayment(paymentId: string, prevState: PaymentActionS
         ...otherData,
         amount: newAmount,
     };
+    
+    // Only update the slip if a new one was provided
+    if (paymentSlipDataUri) {
+        updateData.paymentSlipDataUri = paymentSlipDataUri;
+    }
 
     // If payment is allocated and amount has changed, re-calculate allocations
     if (paymentData.allocated && paymentData.amount !== newAmount) {

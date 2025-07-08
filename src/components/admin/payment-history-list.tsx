@@ -1,6 +1,7 @@
 
-'use server';
+'use client';
 
+import { useState } from 'react';
 import type { Payment } from '@/app/admin/dashboard/finance/actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -9,6 +10,9 @@ import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
 import { Button } from '../ui/button';
 import { ArrowRight, Eye, Pencil } from 'lucide-react';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import { Slider } from '@/components/ui/slider';
 
 function getMethodBadgeVariant(method: string) {
     switch (method) {
@@ -31,12 +35,22 @@ interface PaymentHistoryListProps {
     payments: Payment[];
 }
 
-export default async function PaymentHistoryList({ 
+export default function PaymentHistoryList({ 
     title, 
     description,
     icon,
     payments
 }: PaymentHistoryListProps) {
+    const [isSheetViewVisible, setIsSheetViewVisible] = useState(false);
+    const [viewingSheetUri, setViewingSheetUri] = useState<string | null>(null);
+    const [zoomLevel, setZoomLevel] = useState([1]);
+
+    const handleViewSheetClick = (imageUri: string) => {
+        setViewingSheetUri(imageUri);
+        setZoomLevel([1]);
+        setIsSheetViewVisible(true);
+    };
+
     if (payments.length === 0) {
         return (
              <Card>
@@ -54,6 +68,7 @@ export default async function PaymentHistoryList({
     }
 
     return (
+        <>
         <Card>
             <CardHeader>
                 <CardTitle className="flex items-center gap-2">{icon}{title}</CardTitle>
@@ -106,7 +121,12 @@ export default async function PaymentHistoryList({
                                 </TableCell>
                                 <TableCell className="text-right">
                                     <div className="flex items-center justify-end gap-2">
-                                        
+                                        {payment.paymentSlipDataUri && (
+                                            <Button variant="outline" size="icon" onClick={() => handleViewSheetClick(payment.paymentSlipDataUri!)}>
+                                                <Eye className="h-4 w-4" />
+                                                <span className="sr-only">View Payment Slip</span>
+                                            </Button>
+                                        )}
                                         <Button asChild variant="outline" size="sm">
                                             {payment.allocated ? (
                                                 <Link href={`/admin/dashboard/finance/allocate/${payment.id}/view`}>
@@ -124,7 +144,6 @@ export default async function PaymentHistoryList({
                                                 <Pencil className="mr-1 h-4 w-4" /> Edit
                                             </Link>
                                         </Button>
-                                        
                                     </div>
                                 </TableCell>
                             </TableRow>
@@ -133,5 +152,26 @@ export default async function PaymentHistoryList({
                 </Table>
             </CardContent>
         </Card>
+
+        <Dialog open={isSheetViewVisible} onOpenChange={setIsSheetViewVisible}>
+            <DialogContent className="sm:max-w-2xl">
+                <DialogHeader>
+                    <DialogTitle>Payment Slip</DialogTitle>
+                    <DialogDescription>
+                        Review the payment slip. Use the slider to zoom.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="p-4 border rounded-md w-full h-96 overflow-auto bg-muted">
+                    <img src={viewingSheetUri || ''} alt="Payment Slip" className="transition-transform duration-200 origin-top-left" style={{ transform: `scale(${zoomLevel[0]})` }} />
+                </div>
+                <DialogFooter className="sm:justify-start">
+                    <div className="flex items-center gap-4 w-full">
+                        <Label>Zoom</Label>
+                        <Slider defaultValue={[1]} value={zoomLevel} onValueChange={setZoomLevel} min={0.5} max={3} step={0.1} />
+                    </div>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+        </>
     );
 }
