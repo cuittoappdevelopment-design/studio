@@ -52,6 +52,7 @@ export type EnrolledStudent = {
   studentId: string;
   studentName: string;
   studentNumber?: string;
+  identityNumber?: string;
   enrolledAt: string;
 };
 
@@ -308,6 +309,7 @@ export async function enrollStudent(classId: string, prevState: ClassActionState
             studentId,
             studentName: studentData.name,
             studentNumber: studentData.studentNumber,
+            identityNumber: studentData.identityNumber,
             enrolledAt: new Date().toISOString(),
         };
 
@@ -414,6 +416,7 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
                 studentId,
                 studentName: studentData.name,
                 studentNumber: studentData.studentNumber,
+                identityNumber: studentData.identityNumber,
                 enrolledAt: new Date().toISOString(),
             };
 

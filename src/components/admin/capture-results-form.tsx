@@ -183,14 +183,16 @@ export default function CaptureResultsForm({ classData, course, savedResults, st
                 imageDataUri: dataUri,
                 expectedStudentName: student.studentName,
                 expectedStudentNumber: student.studentNumber,
+                expectedIdentityNumber: student.identityNumber,
                 courseModules: modulesForAI,
             });
 
             if (!result.isMatch) {
+                const extractedId = result.extractedIdentityNumber || result.extractedStudentNumber;
                 toast({
                     variant: 'destructive',
                     title: 'Student Mismatch',
-                    description: `The scanned sheet appears to be for ${result.extractedStudentName} (${result.extractedStudentNumber}), not the selected student.`,
+                    description: `The scanned sheet appears to be for ${result.extractedStudentName} (${extractedId || 'no ID found'}), not the selected student.`,
                 });
                 return;
             }
