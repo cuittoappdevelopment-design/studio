@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useActionState, useEffect, useRef, useState } from 'react';
@@ -217,7 +218,6 @@ export default function AddPaymentForm({ students }: AddPaymentFormProps) {
                                 <div className="flex flex-col sm:flex-row justify-between items-start gap-2">
                                 <p>Review the extracted data and populate the form.</p>
                                 <div className="flex gap-2">
-                                    <Button type="button" variant="outline" size="sm" onClick={() => setIsSheetViewVisible(true)}><Eye className="mr-2 h-4 w-4" />View Sheet</Button>
                                     <Button type="button" size="sm" onClick={handlePopulateForm}>Populate Form</Button>
                                 </div>
                                 </div>
@@ -285,6 +285,17 @@ export default function AddPaymentForm({ students }: AddPaymentFormProps) {
                            {state.errors?.companyReference && <p className="text-sm font-medium text-destructive">{state.errors.companyReference[0]}</p>}
                        </div>
                     </div>
+                    {capturedImageUri && (
+                        <div className="space-y-2">
+                            <Label>Payment Slip</Label>
+                            <div>
+                                <Button type="button" variant="secondary" onClick={() => setIsSheetViewVisible(true)}>
+                                    <Eye className="mr-2 h-4 w-4" />
+                                    View Scanned Slip
+                                </Button>
+                            </div>
+                        </div>
+                    )}
                 </CardContent>
                 <CardFooter><SubmitButton /></CardFooter>
             </form>
