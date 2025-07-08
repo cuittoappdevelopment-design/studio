@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useActionState, useEffect, useState, useMemo, startTransition, useRef } from 'react';
@@ -101,7 +102,6 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
         if (!selectedStudentId) return [];
         
         const selectedClassIds = new Set(classesToEnroll.map(c => c.id));
-        const selectedCourseCodes = new Set(classesToEnroll.map(c => c.courseCode).filter(Boolean));
 
         const sorted = [...allAvailableClasses].sort((a,b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime());
         
@@ -109,8 +109,7 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
             cls.price !== undefined && 
              cls.price > 0 &&
             !enrolledCourseIds.has(cls.courseId) && 
-            !selectedClassIds.has(cls.id) &&
-            (!cls.courseCode || !selectedCourseCodes.has(cls.courseCode))
+            !selectedClassIds.has(cls.id)
         );
     }, [selectedStudentId, allAvailableClasses, enrolledCourseIds, classesToEnroll]);
 
@@ -119,13 +118,11 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
         const newClass = allAvailableClasses.find(c => c.id === classToAdd);
         if (!newClass) return;
 
-        // The full proposed sequence of classes, including the new one, sorted by date
         const proposedSequence = [...classesToEnroll, newClass].sort((a, b) => 
             parseISO(a.startDate).getTime() - parseISO(b.startDate).getTime()
         );
         
         // Rule 1: Date Overlap Check
-        // Ensure each class starts after the previous one ends
         for (let i = 0; i < proposedSequence.length - 1; i++) {
             const currentClass = proposedSequence[i];
             const nextClass = proposedSequence[i + 1];
@@ -140,47 +137,50 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
         }
 
         // Rule 2: Grade Progression Check
-        const gradeSequence = ['E', 'D', 'C'];
-        const advancedGrades = new Set(['A', 'B', 'AR']);
+        const allStudentCourses = [...enrolledClasses, ...classesToEnroll];
         
-        // Start with grades the student is already enrolled in
-        const completedGrades = new Set(enrolledClasses.map(c => c.courseCode?.toUpperCase()).filter(Boolean));
-        
-        // Now, validate the new sequence on top of the existing one
-        for (const cls of proposedSequence) {
-            const currentCode = cls.courseCode?.toUpperCase();
-            if (!currentCode) continue; // Skip if no course code
+        if (allStudentCourses.length > 0) {
+            const gradeSequence = ['E', 'D', 'C', 'B', 'A'];
+            const allStudentCourseCodes = new Set(allStudentCourses.map(c => c.courseCode?.toUpperCase()).filter(Boolean));
+            const newCourseCode = newClass.courseCode?.toUpperCase();
 
-            if (gradeSequence.includes(currentCode)) {
-                const requiredIndex = gradeSequence.indexOf(currentCode);
-                // Check if all previous required grades are completed
-                for (let i = 0; i < requiredIndex; i++) {
-                    if (!completedGrades.has(gradeSequence[i])) {
-                         toast({
+            if (newCourseCode) {
+                if (allStudentCourseCodes.has(newCourseCode)) {
+                    toast({
+                        variant: 'destructive',
+                        title: 'Already Enrolled',
+                        description: `Student is already enrolled in a Grade ${newCourseCode} course.`,
+                    });
+                    return;
+                }
+
+                const targetIndex = gradeSequence.indexOf(newCourseCode);
+
+                if (targetIndex !== -1) {
+                    const prerequisites = gradeSequence.slice(0, targetIndex);
+                    const missingPrerequisites = prerequisites.filter(p => !allStudentCourseCodes.has(p));
+
+                    if (missingPrerequisites.length > 0) {
+                        toast({
                             variant: 'destructive',
-                            title: 'Invalid Grade Progression',
-                            description: `Grade ${gradeSequence[i]} must be completed before enrolling in Grade ${currentCode}.`,
+                            title: 'Prerequisite Not Met',
+                            description: `Student must complete Grade(s) ${missingPrerequisites.join(', ')} before enrolling in Grade ${newCourseCode}.`,
                         });
                         return;
                     }
                 }
-            } else if (advancedGrades.has(currentCode)) {
-                // To take any advanced grade (A, B, AR), 'C' must be completed.
-                if (!completedGrades.has('C')) {
+
+                if (newCourseCode === 'AR' && !allStudentCourseCodes.has('C')) {
                     toast({
                         variant: 'destructive',
-                        title: 'Invalid Grade Progression',
-                        description: `Grade C must be completed before enrolling in an advanced course like Grade ${currentCode}.`,
+                        title: 'Prerequisite Not Met',
+                        description: `Grade C must be completed before enrolling in Armed Reaction (AR).`,
                     });
                     return;
                 }
             }
-            
-            // Add current grade to completed set for the next iteration
-            completedGrades.add(currentCode);
         }
         
-        // If all checks pass, add the class to the state
         setClassesToEnroll(prev => [...prev, newClass]);
         setClassToAdd('');
     };
