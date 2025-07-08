@@ -139,12 +139,14 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
         // Rule 2: Grade Progression Check
         const allStudentCourses = [...enrolledClasses, ...classesToEnroll];
         
+        // Progression is only enforced if the student already has at least one grade.
         if (allStudentCourses.length > 0) {
             const gradeSequence = ['E', 'D', 'C', 'B', 'A'];
             const allStudentCourseCodes = new Set(allStudentCourses.map(c => c.courseCode?.toUpperCase()).filter(Boolean));
             const newCourseCode = newClass.courseCode?.toUpperCase();
 
             if (newCourseCode) {
+                // Check for duplicate enrollment in the same grade.
                 if (allStudentCourseCodes.has(newCourseCode)) {
                     toast({
                         variant: 'destructive',
@@ -155,28 +157,18 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
                 }
 
                 const targetIndex = gradeSequence.indexOf(newCourseCode);
-
-                if (targetIndex !== -1) {
-                    const prerequisites = gradeSequence.slice(0, targetIndex);
-                    const missingPrerequisites = prerequisites.filter(p => !allStudentCourseCodes.has(p));
-
-                    if (missingPrerequisites.length > 0) {
+                
+                // If the target course is part of the sequence and is not the first one (Grade E)
+                if (targetIndex > 0) { 
+                    const requiredPrerequisite = gradeSequence[targetIndex - 1];
+                    if (!allStudentCourseCodes.has(requiredPrerequisite)) {
                         toast({
                             variant: 'destructive',
                             title: 'Prerequisite Not Met',
-                            description: `Student must complete Grade(s) ${missingPrerequisites.join(', ')} before enrolling in Grade ${newCourseCode}.`,
+                            description: `Student must complete Grade ${requiredPrerequisite} before enrolling in Grade ${newCourseCode}.`,
                         });
                         return;
                     }
-                }
-
-                if (newCourseCode === 'AR' && !allStudentCourseCodes.has('C')) {
-                    toast({
-                        variant: 'destructive',
-                        title: 'Prerequisite Not Met',
-                        description: `Grade C must be completed before enrolling in Armed Reaction (AR).`,
-                    });
-                    return;
                 }
             }
         }
