@@ -1,17 +1,26 @@
 'use client';
 
-import { useActionState, useState, useEffect } from 'react';
+import { useActionState, useState, useEffect, useRef } from 'react';
 import { useFormStatus } from 'react-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Loader2, Save, AlertCircle, CheckCircle } from 'lucide-react';
+import { Loader2, Save, AlertCircle, CheckCircle, Camera, Upload, Printer } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { cn } from '@/lib/utils';
 import { saveResults, type ResultsSaveState, type SavedResult } from '@/app/admin/dashboard/classes/[id]/results/actions';
+import { scanResultSheet, type ScanResultSheetOutput } from '@/ai/flows/result-sheet-scanner';
 import type { ClassData, EnrolledStudent } from '@/app/admin/dashboard/classes/actions';
 import type { Course } from '@/app/admin/dashboard/courses/actions';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '../ui/table';
+import { useToast } from '@/hooks/use-toast';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 const initialState: ResultsSaveState = {
   message: null,
@@ -89,9 +98,11 @@ function SubmitButton({ studentName }: { studentName: string }) {
 }
 
 export default function CaptureResultsForm({ classData, course, savedResults, student, onSaveSuccess }: FormProps) {
+    const { toast } = useToast();
     const saveAction = saveResults.bind(null, classData.id, course.modules || []);
     const [state, formAction] = useActionState(saveAction, initialState);
 
+    // Form state
     const [marks, setMarks] = useState<Record<string, Record<string, { finalMark: string | number, practicalMark: string | number }>>>(() => {
         const initialMarks: Record<string, Record<string, { finalMark: string | number, practicalMark: string | number }>> = {};
         initialMarks[student.studentId] = {};
@@ -105,6 +116,15 @@ export default function CaptureResultsForm({ classData, course, savedResults, st
         });
         return initialMarks;
     });
+
+    // Scanner state
+    const [isScanVisible, setIsScanVisible] = useState(false);
+    const [scannedData, setScannedData] = useState<ScanResultSheetOutput | null>(null);
+    const [isScanning, setIsScanning] = useState(false);
+    const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
+    const videoRef = useRef<HTMLVideoElement>(null);
+    const canvasRef = useRef<HTMLCanvasElement>(null);
+    const fileInputRef = useRef<HTMLInputElement>(null);
 
     useEffect(() => {
         if (state.message) {
@@ -125,15 +145,103 @@ export default function CaptureResultsForm({ classData, course, savedResults, st
         }));
     };
     
+    useEffect(() => {
+        const getCameraPermission = async () => {
+          if (!isScanVisible) return;
+          try {
+            const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+            setHasCameraPermission(true);
+            if (videoRef.current) videoRef.current.srcObject = stream;
+          } catch (error) {
+            setHasCameraPermission(false);
+            toast({ variant: 'destructive', title: 'Camera Access Denied' });
+            setIsScanVisible(false);
+          }
+        };
+        getCameraPermission();
+        return () => {
+            if (videoRef.current?.srcObject) {
+                (videoRef.current.srcObject as MediaStream).getTracks().forEach(track => track.stop());
+            }
+        }
+    }, [isScanVisible, toast]);
+
+    const processScan = async (dataUri: string) => {
+        setIsScanning(true);
+        try {
+            const modulesForAI = (course.modules || []).map(m => ({ id: m.id, name: m.name }));
+            const result = await scanResultSheet({
+                imageDataUri: dataUri,
+                expectedStudentName: student.studentName,
+                expectedStudentNumber: student.studentNumber,
+                courseModules: modulesForAI,
+            });
+
+            if (!result.isMatch) {
+                toast({
+                    variant: 'destructive',
+                    title: 'Student Mismatch',
+                    description: `The scanned sheet appears to be for ${result.extractedStudentName} (${result.extractedStudentNumber}), not the selected student.`,
+                });
+                return;
+            }
+
+            setScannedData(result);
+            toast({
+                title: 'Scan Successful',
+                description: 'Review the extracted data and populate the form.',
+            });
+        } catch (e) {
+            toast({ variant: 'destructive', title: 'Scan Failed', description: 'Could not extract information. Please try again or enter manually.' });
+        } finally {
+            setIsScanning(false);
+            setIsScanVisible(false);
+        }
+    };
+
+    const handleCaptureAndScan = async () => {
+        if (!videoRef.current || !canvasRef.current) return;
+        const video = videoRef.current;
+        const canvas = canvasRef.current;
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        canvas.getContext('2d')?.drawImage(video, 0, 0, video.videoWidth, video.videoHeight);
+        const dataUri = canvas.toDataURL('image/png');
+        await processScan(dataUri);
+    };
+
+    const handleFileScan = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = async (readEvent) => {
+            await processScan(readEvent.target?.result as string);
+        };
+        reader.readAsDataURL(file);
+    };
+    
+    const handlePopulateForm = () => {
+        if (!scannedData) return;
+        let populatedCount = 0;
+        scannedData.results.forEach(result => {
+            const targetModule = (course.modules || []).find(m => m.id === result.moduleId);
+            if (targetModule) {
+                if (result.finalMark !== undefined && result.finalMark !== null) {
+                    handleMarkChange(result.moduleId, 'finalMark', String(result.finalMark));
+                    populatedCount++;
+                }
+                 if (result.practicalMark !== undefined && result.practicalMark !== null) {
+                    handleMarkChange(result.moduleId, 'practicalMark', String(result.practicalMark));
+                    populatedCount++;
+                }
+            }
+        });
+        toast({ title: 'Form Populated', description: `Successfully populated ${populatedCount} marks.` });
+        setScannedData(null);
+    };
+
     if (!course.modules || course.modules.length === 0) {
-        return (
-            <Card>
-                <CardHeader>
-                    <CardTitle>No Modules</CardTitle>
-                    <CardDescription>This course has no modules. Please add modules to the course to capture results.</CardDescription>
-                </CardHeader>
-            </Card>
-        );
+        return <Card><CardHeader><CardTitle>No Modules</CardTitle><CardDescription>This course has no modules to capture results for.</CardDescription></CardHeader></Card>;
     }
     
     const studentMarks = marks[student.studentId] || {};
@@ -142,37 +250,59 @@ export default function CaptureResultsForm({ classData, course, savedResults, st
     const studentAverage = calculateStudentAverage(studentMarks);
 
     return (
+        <>
         <form action={formAction} className="space-y-6">
              {state?.error && (
-                <Alert variant="destructive">
-                <AlertCircle className="h-4 w-4" />
-                <AlertTitle>Error</AlertTitle>
-                <AlertDescription>{state.error}</AlertDescription>
-                </Alert>
+                <Alert variant="destructive"><AlertCircle className="h-4 w-4" /><AlertTitle>Error</AlertTitle><AlertDescription>{state.error}</AlertDescription></Alert>
             )}
             {state?.message && (
-                <Alert variant="default" className="bg-green-50 border-green-200 text-green-800 dark:bg-green-950 dark:border-green-800 dark:text-green-200 [&>svg]:text-green-600">
-                <CheckCircle className="h-4 w-4" />
-                <AlertTitle>Success</AlertTitle>
-                <AlertDescription>{state.message}</AlertDescription>
-                </Alert>
+                <Alert variant="default" className="bg-green-50 border-green-200 text-green-800"><CheckCircle className="h-4 w-4" /><AlertTitle>Success</AlertTitle><AlertDescription>{state.message}</AlertDescription></Alert>
             )}
             
+            {scannedData && (
+                <Alert variant="default" className="bg-blue-50 border-blue-200 text-blue-800">
+                    <AlertCircle className="h-4 w-4" />
+                    <AlertTitle>Scan Results Ready</AlertTitle>
+                    <AlertDescription>
+                        <div className="flex flex-col sm:flex-row justify-between items-start gap-2">
+                            <div className="space-y-1">
+                                <p>Extracted the following marks. Click to populate the form.</p>
+                                <ul className="list-disc pl-5 mt-2 text-xs">
+                                    {scannedData.results.map(r => (
+                                        <li key={r.moduleId}>{r.moduleName}: Final ({r.finalMark ?? 'N/A'}), Practical ({r.practicalMark ?? 'N/A'})</li>
+                                    ))}
+                                </ul>
+                            </div>
+                            <Button type="button" onClick={handlePopulateForm} className="mt-2 sm:mt-0">Populate Form</Button>
+                        </div>
+                    </AlertDescription>
+                </Alert>
+            )}
+
             <Card>
                 <CardHeader>
-                    <CardTitle>{student.studentName}</CardTitle>
-                    <CardDescription>{student.studentNumber}</CardDescription>
+                    <div className="flex justify-between items-start">
+                        <div>
+                            <CardTitle>{student.studentName}</CardTitle>
+                            <CardDescription>{student.studentNumber}</CardDescription>
+                        </div>
+                         <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button type="button" variant="outline" disabled={isScanning}>
+                                    {isScanning ? ( <Loader2 className="mr-2 h-4 w-4 animate-spin" /> ) : ( <Camera className="mr-2 h-4 w-4" /> )}
+                                    <span>{isScanning ? 'Scanning...' : 'Scan Sheet'}</span>
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent>
+                                <DropdownMenuItem onSelect={() => setIsScanVisible(true)}><Camera className="mr-2 h-4 w-4" /><span>Use Camera</span></DropdownMenuItem>
+                                <DropdownMenuItem onSelect={() => fileInputRef.current?.click()}><Upload className="mr-2 h-4 w-4" /><span>Upload File</span></DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </div>
                 </CardHeader>
                 <CardContent>
                     <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Module</TableHead>
-                                <TableHead className="text-center w-[100px]">Final Mark</TableHead>
-                                <TableHead className="text-center w-[100px]">Practical Mark</TableHead>
-                                <TableHead className="text-center w-[80px]">Average</TableHead>
-                            </TableRow>
-                        </TableHeader>
+                        <TableHeader><TableRow><TableHead>Module</TableHead><TableHead className="text-center w-[100px]">Final Mark</TableHead><TableHead className="text-center w-[100px]">Practical Mark</TableHead><TableHead className="text-center w-[80px]">Average</TableHead></TableRow></TableHeader>
                         <TableBody>
                             {course.modules?.map(module => {
                                 const moduleMarks = studentMarks[module.id] || { finalMark: '', practicalMark: '' };
@@ -181,29 +311,13 @@ export default function CaptureResultsForm({ classData, course, savedResults, st
                                     <TableRow key={module.id}>
                                         <TableCell className="font-medium text-sm">{module.name}</TableCell>
                                         <TableCell className="text-right">
-                                            <Input
-                                                type="number"
-                                                name={`results[${student.studentId}][${module.id}][finalMark]`}
-                                                value={marks[student.studentId]?.[module.id]?.finalMark ?? ''}
-                                                onChange={(e) => handleMarkChange(module.id, 'finalMark', e.target.value)}
-                                                className="w-20 text-center mx-auto"
-                                                min="60" max="100" step="0.01" placeholder="-"
-                                            />
+                                            <Input type="number" name={`results[${student.studentId}][${module.id}][finalMark]`} value={marks[student.studentId]?.[module.id]?.finalMark ?? ''} onChange={(e) => handleMarkChange(module.id, 'finalMark', e.target.value)} className="w-20 text-center mx-auto" min="60" max="100" step="0.01" placeholder="-" />
                                         </TableCell>
                                         <TableCell className="text-right">
-                                            <Input
-                                                type="number"
-                                                name={`results[${student.studentId}][${module.id}][practicalMark]`}
-                                                value={marks[student.studentId]?.[module.id]?.practicalMark ?? ''}
-                                                onChange={(e) => handleMarkChange(module.id, 'practicalMark', e.target.value)}
-                                                className="w-20 text-center mx-auto"
-                                                min="60" max="100" step="0.01" placeholder="-"
-                                            />
+                                            <Input type="number" name={`results[${student.studentId}][${module.id}][practicalMark]`} value={marks[student.studentId]?.[module.id]?.practicalMark ?? ''} onChange={(e) => handleMarkChange(module.id, 'practicalMark', e.target.value)} className="w-20 text-center mx-auto" min="60" max="100" step="0.01" placeholder="-" />
                                         </TableCell>
                                         <TableCell className="text-center font-mono font-semibold">
-                                            <span className={cn(parseFloat(moduleAverage) < 60 && 'text-destructive', parseFloat(moduleAverage) >= 60 && 'text-green-600')}>
-                                                {moduleAverage}
-                                            </span>
+                                            <span className={cn(parseFloat(moduleAverage) < 60 && 'text-destructive', parseFloat(moduleAverage) >= 60 && 'text-green-600')}>{moduleAverage}</span>
                                         </TableCell>
                                     </TableRow>
                                 )
@@ -212,21 +326,9 @@ export default function CaptureResultsForm({ classData, course, savedResults, st
                         <TableFooter>
                             <TableRow className="bg-muted/50 hover:bg-muted/50">
                                 <TableHead className="text-right font-semibold">Averages</TableHead>
-                                <TableCell className="text-center font-mono font-semibold">
-                                    <span className={cn(parseFloat(finalMarksAverage) < 60 && 'text-destructive', parseFloat(finalMarksAverage) >= 60 && 'text-green-600')}>
-                                        {finalMarksAverage}
-                                    </span>
-                                </TableCell>
-                                <TableCell className="text-center font-mono font-semibold">
-                                    <span className={cn(parseFloat(practicalMarksAverage) < 60 && 'text-destructive', parseFloat(practicalMarksAverage) >= 60 && 'text-green-600')}>
-                                        {practicalMarksAverage}
-                                    </span>
-                                </TableCell>
-                                <TableCell className="text-center font-mono font-bold text-lg">
-                                     <span className={cn(parseFloat(studentAverage) < 60 && 'text-destructive', parseFloat(studentAverage) >= 60 && 'text-green-600')}>
-                                        {studentAverage}
-                                    </span>
-                                </TableCell>
+                                <TableCell className="text-center font-mono font-semibold"><span className={cn(parseFloat(finalMarksAverage) < 60 && 'text-destructive', parseFloat(finalMarksAverage) >= 60 && 'text-green-600')}>{finalMarksAverage}</span></TableCell>
+                                <TableCell className="text-center font-mono font-semibold"><span className={cn(parseFloat(practicalMarksAverage) < 60 && 'text-destructive', parseFloat(practicalMarksAverage) >= 60 && 'text-green-600')}>{practicalMarksAverage}</span></TableCell>
+                                <TableCell className="text-center font-mono font-bold text-lg"><span className={cn(parseFloat(studentAverage) < 60 && 'text-destructive', parseFloat(studentAverage) >= 60 && 'text-green-600')}>{studentAverage}</span></TableCell>
                             </TableRow>
                         </TableFooter>
                     </Table>
@@ -237,5 +339,28 @@ export default function CaptureResultsForm({ classData, course, savedResults, st
                 <SubmitButton studentName={student.studentName} />
             </div>
         </form>
+
+        <input type="file" ref={fileInputRef} onChange={handleFileScan} className="hidden" accept="image/*" />
+
+        <Dialog open={isScanVisible} onOpenChange={setIsScanVisible}>
+            <DialogContent className="sm:max-w-xl">
+                <DialogHeader>
+                    <DialogTitle>Scan Result Sheet</DialogTitle>
+                    <DialogDescription>Position the sheet within the frame and capture.</DialogDescription>
+                </DialogHeader>
+                <div className="relative">
+                    <video ref={videoRef} className="w-full aspect-video rounded-md bg-muted" autoPlay muted playsInline />
+                    <canvas ref={canvasRef} className="hidden" />
+                    {hasCameraPermission === false && <div className="absolute inset-0 flex items-center justify-center bg-black/50 rounded-md"><p className="text-white">Camera access denied.</p></div>}
+                </div>
+                <DialogFooter>
+                    <Button variant="secondary" onClick={() => setIsScanVisible(false)} disabled={isScanning}>Cancel</Button>
+                    <Button onClick={handleCaptureAndScan} disabled={!hasCameraPermission || isScanning}>
+                        {isScanning ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Scanning...</> : <><Camera className="mr-2 h-4 w-4" />Capture & Scan</>}
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+        </>
     );
 }
