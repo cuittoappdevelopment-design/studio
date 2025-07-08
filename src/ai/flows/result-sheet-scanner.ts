@@ -70,7 +70,7 @@ Analyze the provided image and perform the following tasks:
         - {{this.name}} (ID: {{this.id}})
         {{/each}}
     -   Match the module on the sheet to the closest name in the list above. Use fuzzy matching if necessary.
-    -   Extract the "Final Mark" and/or "Practical Mark" for that module. If a mark is not present, omit the field. Marks must be between 0 and 100.
+    -   Extract the "Final Mark" and/or "Practical Mark" for that module. A "Final Mark" might be under a column labeled "T" (for Theory). A "Practical Mark" might be under a column labeled "P". If a mark is not present, omit the field. Marks must be between 0 and 100.
     -   In the output, use the ID of the module from the provided list.
 
 Return the extracted information in the required JSON format.
