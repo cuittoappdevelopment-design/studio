@@ -1,10 +1,11 @@
+
 'use client';
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import type { UserData } from '@/app/admin/dashboard/actions';
-import { User, Building, Shield, Clock, CheckCircle, Wallet, School, History, DollarSign } from 'lucide-react';
+import { User, Building, Shield, Clock, CheckCircle, Wallet, School, History, DollarSign, Eye } from 'lucide-react';
 import { Separator } from '../ui/separator';
 import type { Payment, AllocatedCourse } from '@/app/admin/dashboard/finance/actions';
 import type { ClassData } from '@/app/admin/dashboard/classes/actions';
@@ -13,6 +14,10 @@ import { format, parseISO, isBefore, isAfter, endOfDay } from 'date-fns';
 import type { AllClassResults } from '@/app/admin/dashboard/classes/[id]/results/actions';
 import type { CourseWithPrice } from '@/app/admin/dashboard/prices/actions';
 import { cn } from '@/lib/utils';
+import { useState } from 'react';
+import { Button } from '../ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
+import { Slider } from '../ui/slider';
 
 
 type ViewStudentDetailsProps = {
@@ -76,6 +81,16 @@ function getClassStatus(startDate: string, endDate: string): { text: 'Upcoming' 
 
 export default function ViewStudentDetails({ student, paymentHistory, classHistory, allResults, coursesWithPrices }: ViewStudentDetailsProps) {
     
+    const [isSheetViewVisible, setIsSheetViewVisible] = useState(false);
+    const [viewingSheetUri, setViewingSheetUri] = useState<string | null>(null);
+    const [zoomLevel, setZoomLevel] = useState([1]);
+
+    const handleViewSheetClick = (imageUri: string) => {
+        setViewingSheetUri(imageUri);
+        setZoomLevel([1]);
+        setIsSheetViewVisible(true);
+    };
+
     const isStudent = student.roles.includes('student');
     const isEmployee = student.roles.includes('employee');
     const isUserOnly = student.roles.includes('user') && !isStudent && !isEmployee;
@@ -238,19 +253,19 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
                                     <TableRow>
                                         <TableHead>Class ID</TableHead>
                                         <TableHead>Course</TableHead>
-                                        <TableHead>Class Code</TableHead>
                                         <TableHead>Dates</TableHead>
                                         <TableHead>Status</TableHead>
                                         <TableHead>Results</TableHead>
+                                        <TableHead>Result Sheet</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
                                     {classHistory.length > 0 ? (
                                         classHistory.map((cls) => {
                                             const status = getClassStatus(cls.startDate, cls.endDate);
-                                            const classResults = allResults[cls.id] || {};
-                                            const studentResult = classResults[student.id];
+                                            const studentResult = allResults[cls.id]?.[student.id];
                                             const hasResults = studentResult && Object.keys(studentResult.modules || {}).length > 0;
+                                            const resultSheetImageUri = studentResult?.resultSheetImageUri;
 
                                             return (
                                                 <TableRow key={cls.id}>
@@ -261,7 +276,6 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
                                                         <div className="font-medium">{cls.courseName}</div>
                                                         <div className="text-sm text-muted-foreground">{cls.instructorName}</div>
                                                     </TableCell>
-                                                    <TableCell>{cls.classCode}</TableCell>
                                                     <TableCell>
                                                         {format(parseISO(cls.startDate), 'dd MMM yyyy')} - {format(parseISO(cls.endDate), 'dd MMM yyyy')}
                                                     </TableCell>
@@ -276,6 +290,16 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
                                                             </Badge>
                                                         ) : (
                                                             <Badge variant="outline">Pending</Badge>
+                                                        )}
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        {resultSheetImageUri ? (
+                                                             <Button variant="outline" size="icon" onClick={() => handleViewSheetClick(resultSheetImageUri)}>
+                                                                <Eye className="h-4 w-4" />
+                                                                <span className="sr-only">View Result Sheet</span>
+                                                            </Button>
+                                                        ) : (
+                                                            <span>-</span>
                                                         )}
                                                     </TableCell>
                                                 </TableRow>
@@ -378,6 +402,39 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
                     </Card>
                  </>
             )}
+
+            <Dialog open={isSheetViewVisible} onOpenChange={setIsSheetViewVisible}>
+                <DialogContent className="sm:max-w-2xl">
+                    <DialogHeader>
+                        <DialogTitle>Scanned Result Sheet</DialogTitle>
+                        <DialogDescription>
+                            Review the scanned sheet. Use the slider to zoom in and out.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="p-4 border rounded-md w-full h-96 overflow-auto bg-muted">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                            src={viewingSheetUri || ''}
+                            alt="Scanned Sheet"
+                            className="transition-transform duration-200 origin-top-left"
+                            style={{ transform: `scale(${zoomLevel[0]})` }}
+                        />
+                    </div>
+                    <DialogFooter className="sm:justify-start">
+                        <div className="flex items-center gap-4 w-full">
+                            <Label>Zoom</Label>
+                            <Slider
+                                defaultValue={[1]}
+                                value={zoomLevel}
+                                onValueChange={setZoomLevel}
+                                min={0.5}
+                                max={3}
+                                step={0.1}
+                            />
+                        </div>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }

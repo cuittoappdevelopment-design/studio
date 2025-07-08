@@ -1,3 +1,4 @@
+
 'use server';
 
 import { z } from 'zod';
@@ -25,10 +26,12 @@ export type ResultsSaveState = {
 
 export async function saveResults(classId: string, courseModules: Module[], prevState: ResultsSaveState, formData: FormData): Promise<ResultsSaveState> {
     const rawData = Object.fromEntries(formData.entries());
+    const resultSheetImageUri = rawData.resultSheetImageUri as string | undefined;
 
     // Reconstruct nested object from form data
     const structuredData: Record<string, Record<string, Record<string, any>>> = {};
     for (const [key, value] of Object.entries(rawData)) {
+        if (key === 'resultSheetImageUri') continue;
         const match = key.match(/^results\[(.*?)\]\[(.*?)\]\[(.*?)\]$/);
         if (match) {
             const [, studentId, moduleId, markType] = match;
@@ -88,6 +91,11 @@ export async function saveResults(classId: string, courseModules: Module[], prev
                     modules: modulesForFirestore,
                     updatedAt: new Date().toISOString(),
                 };
+                
+                if (resultSheetImageUri) {
+                    dataToSet.resultSheetImageUri = resultSheetImageUri;
+                }
+
                 batch.set(resultsDocRef, dataToSet, { merge: true });
             }
         }
@@ -112,6 +120,7 @@ export async function saveResults(classId: string, courseModules: Module[], prev
 
 export type SavedResult = {
     updatedAt?: string;
+    resultSheetImageUri?: string;
     modules: {
         [moduleId: string]: {
             finalMark?: number;
@@ -137,6 +146,7 @@ export async function getResultsForClass(classId: string): Promise<Record<string
             resultsMap[data.studentId] = {
                 modules: data.modules || {},
                 updatedAt: data.updatedAt,
+                resultSheetImageUri: data.resultSheetImageUri,
             };
         });
 
@@ -171,6 +181,7 @@ export async function getAllClassResults(): Promise<AllClassResults> {
             allResults[classId][studentId] = {
                 modules: data.modules || {},
                 updatedAt: data.updatedAt,
+                resultSheetImageUri: data.resultSheetImageUri,
             };
         });
 

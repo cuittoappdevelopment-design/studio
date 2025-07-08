@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useActionState, useState, useEffect, useRef } from 'react';
@@ -262,6 +263,7 @@ export default function CaptureResultsForm({ classData, course, savedResults, st
     return (
         <>
         <form action={formAction} className="space-y-6">
+             <input type="hidden" name="resultSheetImageUri" value={capturedImageUri || ''} />
              {state?.error && (
                 <Alert variant="destructive"><AlertCircle className="h-4 w-4" /><AlertTitle>Error</AlertTitle><AlertDescription>{state.error}</AlertDescription></Alert>
             )}
