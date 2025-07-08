@@ -53,6 +53,7 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
 
     const [selectedStudentId, setSelectedStudentId] = useState<string>('');
     const [enrolledCourseIds, setEnrolledCourseIds] = useState<Set<string>>(new Set());
+    const [enrolledClasses, setEnrolledClasses] = useState<ClassData[]>([]);
     const [isLoadingClasses, setIsLoadingClasses] = useState(false);
     
     const [classesToEnroll, setClassesToEnroll] = useState<(ClassData & { price?: number; courseCode?: string | null })[]>([]);
@@ -65,16 +66,19 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
             // Clear selections on successful/failed submission
             setClassesToEnroll([]);
         }
-    }, [state, selectedStudentId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [state]);
 
     const fetchEnrolledCourses = async (studentId: string) => {
         if (!studentId) {
             setEnrolledCourseIds(new Set());
+            setEnrolledClasses([]);
             return;
         }
         setIsLoadingClasses(true);
-        const enrolledClasses = await getClassesForStudent(studentId);
-        const courseIds = new Set(enrolledClasses.map(c => c.courseId));
+        const fetchedEnrolledClasses = await getClassesForStudent(studentId);
+        setEnrolledClasses(fetchedEnrolledClasses);
+        const courseIds = new Set(fetchedEnrolledClasses.map(c => c.courseId));
         setEnrolledCourseIds(courseIds);
         setIsLoadingClasses(false);
     };
@@ -214,70 +218,85 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
 
                     {selectedStudentId && (
                         <>
+                             {isLoadingClasses ? (
+                                <div className="space-y-2">
+                                    <Label>Enrollment History</Label>
+                                    <Skeleton className="h-24 w-full" />
+                                </div>
+                            ) : (
+                                enrolledClasses.length > 0 && (
+                                    <div className="space-y-2">
+                                        <Label>Enrollment History</Label>
+                                        <div className="border rounded-md p-4 space-y-3 max-h-48 overflow-y-auto">
+                                            {enrolledClasses.map(cls => (
+                                                <div key={cls.id} className="text-sm">
+                                                    <p className="font-medium">{cls.courseName} <span className="text-muted-foreground">({cls.classCode})</span></p>
+                                                    <p className="text-muted-foreground">
+                                                        {format(parseISO(cls.startDate), 'dd MMM yyyy')} - {format(parseISO(cls.endDate), 'dd MMM yyyy')}
+                                                    </p>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )
+                            )}
                             <Separator />
                             <div className="space-y-4">
-                                {isLoadingClasses ? (
+                                <>
                                     <div className="space-y-2">
-                                        <Skeleton className="h-10 w-full" />
-                                        <Skeleton className="h-10 w-full" />
+                                        <Label>Select Classes to Add</Label>
+                                        <div className="flex items-start sm:items-center gap-2 flex-col sm:flex-row">
+                                            <Select value={classToAdd} onValueChange={setClassToAdd}>
+                                                <SelectTrigger>
+                                                    <SelectValue placeholder="Select a class to add..." />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {availableClassesForDropdown.length > 0 ? availableClassesForDropdown.map(cls => (
+                                                        <SelectItem key={cls.id} value={cls.id}>
+                                                            #{cls.classIdNumber} - {cls.courseName} ({cls.courseCode}) - {format(parseISO(cls.startDate), 'dd MMM yy')} - {(cls.price || 0).toFixed(2)}
+                                                        </SelectItem>
+                                                    )) : <div className="p-4 text-sm text-muted-foreground">No available classes with a valid price.</div>}
+                                                </SelectContent>
+                                            </Select>
+                                            <Button type="button" onClick={handleAddClass} disabled={!classToAdd} className="w-full sm:w-auto">
+                                                <PlusCircle className="mr-2 h-4 w-4" /> Add Class
+                                            </Button>
+                                        </div>
                                     </div>
-                                ) : (
-                                    <>
-                                        <div className="space-y-2">
-                                            <Label>Select Classes to Add</Label>
-                                            <div className="flex items-start sm:items-center gap-2 flex-col sm:flex-row">
-                                                <Select value={classToAdd} onValueChange={setClassToAdd}>
-                                                    <SelectTrigger>
-                                                        <SelectValue placeholder="Select a class to add..." />
-                                                    </SelectTrigger>
-                                                    <SelectContent>
-                                                        {availableClassesForDropdown.length > 0 ? availableClassesForDropdown.map(cls => (
-                                                            <SelectItem key={cls.id} value={cls.id}>
-                                                                #{cls.classIdNumber} - {cls.courseName} ({cls.courseCode}) - {format(parseISO(cls.startDate), 'dd MMM yy')} - {(cls.price || 0).toFixed(2)}
-                                                            </SelectItem>
-                                                        )) : <div className="p-4 text-sm text-muted-foreground">No available classes with a valid price.</div>}
-                                                    </SelectContent>
-                                                </Select>
-                                                <Button type="button" onClick={handleAddClass} disabled={!classToAdd} className="w-full sm:w-auto">
-                                                    <PlusCircle className="mr-2 h-4 w-4" /> Add Class
-                                                </Button>
-                                            </div>
-                                        </div>
 
-                                        <div className="space-y-2">
-                                            <Label>Classes to Enroll</Label>
-                                            {sortedClassesToEnroll.length > 0 ? (
-                                                <div className="border rounded-md divide-y divide-border">
-                                                    {sortedClassesToEnroll.map(cls => (
-                                                        <div key={cls.id} className="flex items-center justify-between p-3">
-                                                            <input type="hidden" name="classIds" value={cls.id} />
-                                                            <div className="flex items-center gap-x-4 gap-y-1 flex-wrap flex-grow">
-                                                                <p className="font-medium whitespace-nowrap">#{cls.classIdNumber} - {cls.courseName}</p>
-                                                                <p className="text-sm text-muted-foreground whitespace-nowrap">{cls.classCode}</p>
-                                                                <p className="text-sm text-muted-foreground whitespace-nowrap">Price: <span className="font-mono">{(cls.price || 0).toFixed(2)}</span></p>
-                                                            </div>
-                                                            <Button type="button" variant="ghost" size="icon" className="h-8 w-8 flex-shrink-0" onClick={() => handleRemoveClass(cls.id)}>
-                                                                <Trash2 className="h-4 w-4 text-destructive" />
-                                                                <span className="sr-only">Remove {cls.courseName}</span>
-                                                            </Button>
+                                    <div className="space-y-2">
+                                        <Label>Classes to Enroll</Label>
+                                        {sortedClassesToEnroll.length > 0 ? (
+                                            <div className="border rounded-md divide-y divide-border">
+                                                {sortedClassesToEnroll.map(cls => (
+                                                    <div key={cls.id} className="flex items-center justify-between p-3">
+                                                        <input type="hidden" name="classIds" value={cls.id} />
+                                                        <div className="flex items-center gap-x-4 gap-y-1 flex-wrap flex-grow">
+                                                            <p className="font-medium whitespace-nowrap">#{cls.classIdNumber} - {cls.courseName}</p>
+                                                            <p className="text-sm text-muted-foreground whitespace-nowrap">{cls.classCode}</p>
+                                                            <p className="text-sm text-muted-foreground whitespace-nowrap">Price: <span className="font-mono">{(cls.price || 0).toFixed(2)}</span></p>
                                                         </div>
-                                                    ))}
-                                                </div>
-                                            ) : (
-                                                <div className="text-center py-4 border rounded-md text-sm text-muted-foreground">
-                                                    No classes selected for enrollment.
-                                                </div>
-                                            )}
-                                        </div>
-                                        
-                                        {sortedClassesToEnroll.length > 0 && (
-                                            <div className="flex justify-end items-center gap-4 border-t pt-4 mt-4">
-                                                <span className="font-semibold">Total Amount:</span>
-                                                <span className="text-xl font-bold font-mono">{(totalAmount).toFixed(2)}</span>
+                                                        <Button type="button" variant="ghost" size="icon" className="h-8 w-8 flex-shrink-0" onClick={() => handleRemoveClass(cls.id)}>
+                                                            <Trash2 className="h-4 w-4 text-destructive" />
+                                                            <span className="sr-only">Remove {cls.courseName}</span>
+                                                        </Button>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        ) : (
+                                            <div className="text-center py-4 border rounded-md text-sm text-muted-foreground">
+                                                No classes selected for enrollment.
                                             </div>
                                         )}
-                                    </>
-                                )}
+                                    </div>
+                                    
+                                    {sortedClassesToEnroll.length > 0 && (
+                                        <div className="flex justify-end items-center gap-4 border-t pt-4 mt-4">
+                                            <span className="font-semibold">Total Amount:</span>
+                                            <span className="text-xl font-bold font-mono">{(totalAmount).toFixed(2)}</span>
+                                        </div>
+                                    )}
+                                </>
                             </div>
                         </>
                     )}
