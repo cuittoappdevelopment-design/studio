@@ -81,7 +81,8 @@ export default function PaymentHistoryList({
                             <TableHead>Student Number</TableHead>
                             <TableHead>Payment Code</TableHead>
                             <TableHead>References</TableHead>
-                            <TableHead>Date</TableHead>
+                            <TableHead>Payment Date</TableHead>
+                            <TableHead>Recorded Date</TableHead>
                             <TableHead>Method</TableHead>
                             <TableHead className="text-right">Amount</TableHead>
                             <TableHead>Status</TableHead>
@@ -103,6 +104,9 @@ export default function PaymentHistoryList({
                                 </TableCell>
                                 <TableCell>
                                     {format(parseISO(payment.paymentDate), 'dd MMM yyyy')}
+                                </TableCell>
+                                <TableCell>
+                                    {payment.createdAt ? format(parseISO(payment.createdAt), 'dd MMM yyyy') : 'N/A'}
                                 </TableCell>
                                  <TableCell>
                                     <Badge variant={getMethodBadgeVariant(payment.paymentMethod)}>{payment.paymentMethod}</Badge>
