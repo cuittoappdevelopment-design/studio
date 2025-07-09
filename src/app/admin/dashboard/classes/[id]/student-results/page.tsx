@@ -1,0 +1,123 @@
+
+'use server';
+
+import { getClassById } from '../../actions';
+import { getCourseById } from '../../../courses/actions';
+import { getResultsForClass } from '../results/actions';
+import StudentResultStatement, { calculateAllModuleAverages } from '@/components/admin/student-result-statement';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import Link from 'next/link';
+import { ArrowLeft, AlertCircle, Printer, UserCheck } from 'lucide-react';
+import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
+import { isAfter, parseISO, endOfDay, format } from 'date-fns';
+import { getCompanyDetails } from '@/app/admin/dashboard/company/actions';
+import PrintAllButton from '@/components/admin/print-all-button';
+
+export default async function StudentResultsPage({ params }: { params: { id: string }}) {
+    if (!params.id) {
+        return <div>Invalid class ID.</div>;
+    }
+    
+    const classData = await getClassById(params.id);
+    
+    if (!classData) {
+        return (
+            <div className="p-4 md:p-8 max-w-7xl mx-auto">
+                 <div className="mb-4">
+                    <Button asChild variant="outline">
+                        <Link href={`/admin/dashboard/classes`}>
+                            <ArrowLeft className="mr-2 h-4 w-4" />
+                            Back to Class Management
+                        </Link>
+                    </Button>
+                </div>
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Class Not Found</CardTitle>
+                    </CardHeader>
+                </Card>
+            </div>
+        );
+    }
+    
+    const isCompleted = isAfter(new Date(), endOfDay(parseISO(classData.endDate)));
+    if (!isCompleted) {
+         return (
+            <div className="p-4 md:p-8 max-w-4xl mx-auto">
+                <Alert variant="destructive">
+                    <AlertCircle className="h-4 w-4" />
+                    <AlertTitle>Not Available</AlertTitle>
+                    <AlertDescription>Statements of results are only available for classes that have been completed.</AlertDescription>
+                </Alert>
+                <Button asChild variant="outline" className="mt-4">
+                    <Link href={`/admin/dashboard/classes/${classData.id}`}>
+                        <ArrowLeft className="mr-2 h-4 w-4" />
+                        Back to Class Management
+                    </Link>
+                </Button>
+            </div>
+        );
+    }
+
+    const course = await getCourseById(classData.courseId);
+    if (!course) {
+        return <div className="p-4 md:p-8 max-w-4xl mx-auto"><Alert variant="destructive"><AlertTitle>Course not found for this class.</AlertTitle></Alert></div>
+    }
+    const savedResults = await getResultsForClass(classData.id);
+    const companyDetails = await getCompanyDetails();
+    
+    const classModuleAverages = calculateAllModuleAverages(classData.enrolledStudents, course.modules || [], savedResults);
+
+    return (
+        <div className="p-4 md:p-8 bg-muted/20 min-h-screen">
+            <div className="max-w-4xl mx-auto space-y-8">
+                <div className="flex flex-col sm:flex-row justify-between items-start gap-4 print:hidden">
+                    <div className="space-y-2">
+                        <Button asChild variant="outline" size="sm">
+                            <Link href={`/admin/dashboard/classes/${classData.id}`}>
+                                <ArrowLeft className="mr-2 h-4 w-4" />
+                                Back to Class Management
+                            </Link>
+                        </Button>
+                        <h1 className="text-3xl font-bold font-headline flex items-center gap-2">
+                            <UserCheck className="h-8 w-8" />
+                            Statements of Results
+                        </h1>
+                        <p className="text-muted-foreground">
+                            For class #{classData.classIdNumber} - {classData.courseName}
+                        </p>
+                    </div>
+                    <PrintAllButton />
+                </div>
+                
+                {classData.enrolledStudents.length === 0 ? (
+                    <Card>
+                        <CardContent className="p-8 text-center text-muted-foreground">
+                            No students were enrolled in this class to generate statements for.
+                        </CardContent>
+                    </Card>
+                ) : (
+                    <div className="space-y-8">
+                        {classData.enrolledStudents.map(student => {
+                            const studentResults = savedResults[student.studentId];
+                            if (!studentResults) return null;
+
+                            return (
+                                <StudentResultStatement
+                                    key={student.studentId}
+                                    student={student}
+                                    classData={classData}
+                                    course={course}
+                                    companyDetails={companyDetails}
+                                    studentResults={studentResults}
+                                    classModuleAverages={classModuleAverages}
+                                />
+                            );
+                        })}
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+}

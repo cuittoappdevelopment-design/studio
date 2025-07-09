@@ -86,5 +86,27 @@
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
+    .print\:hidden {
+      display: none !important;
+    }
+    .print\:block {
+      display: block !important;
+    }
+    .print\:border-none {
+      border: none !important;
+    }
+    .print\:shadow-none {
+      box-shadow: none !important;
+    }
+    @page {
+      size: A4;
+      margin: 1.5cm;
+    }
+    .break-inside-avoid {
+      break-inside: avoid;
+    }
+    .print-only-this-statement .print-statement:not(.print-this) {
+      display: none !important;
+    }
   }
 }
