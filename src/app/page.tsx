@@ -1,8 +1,9 @@
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { ArrowRight, Target } from 'lucide-react';
+import { ArrowRight, Target, Menu } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { getCompanyDetails } from '@/app/admin/dashboard/company/actions';
+import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 
 export default async function Home() {
   const companyDetails = await getCompanyDetails();
@@ -12,21 +13,19 @@ export default async function Home() {
     <div className="flex flex-col min-h-screen">
       <header className="container mx-auto px-4 sm:px-6 lg:px-8 py-4">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Link href="/" className="flex items-center gap-2">
-                {companyDetails?.logoUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={companyDetails.logoUrl}
-                    alt={`${appName} Logo`}
-                    className="h-8 w-8 shrink-0 object-contain"
-                  />
-                ) : (
-                  <Target className="h-8 w-8 text-primary" />
-                )}
-                <span className="text-xl font-bold font-headline">{appName}</span>
-            </Link>
-          </div>
+          <Link href="/" className="flex items-center gap-2">
+              {companyDetails?.logoUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={companyDetails.logoUrl}
+                  alt={`${appName} Logo`}
+                  className="h-8 w-8 shrink-0 object-contain"
+                />
+              ) : (
+                <Target className="h-8 w-8 text-primary" />
+              )}
+              <span className="text-xl font-bold font-headline">{appName}</span>
+          </Link>
           <nav className="hidden md:flex items-center gap-2">
             <Button asChild variant="ghost">
                 <Link href="/courses">Courses</Link>
@@ -35,7 +34,7 @@ export default async function Home() {
                 <Link href="/contact">Contact</Link>
             </Button>
           </nav>
-          <div className="flex items-center gap-2">
+          <div className="hidden md:flex items-center gap-2">
             <Button asChild variant="ghost">
               <Link href="/login">
                 Sign In
@@ -46,6 +45,40 @@ export default async function Home() {
                     Sign Up
                 </Link>
             </Button>
+          </div>
+          <div className="md:hidden">
+              <Sheet>
+                  <SheetTrigger asChild>
+                      <Button variant="ghost" size="icon">
+                          <Menu className="h-6 w-6" />
+                          <span className="sr-only">Toggle navigation menu</span>
+                      </Button>
+                  </SheetTrigger>
+                  <SheetContent side="right">
+                      <div className="grid gap-4 p-4">
+                           <Link href="/" className="flex items-center gap-2">
+                              <Target className="h-6 w-6 text-primary" />
+                              <span className="text-lg font-bold font-headline">{appName}</span>
+                          </Link>
+                          <nav className="grid gap-2">
+                              <Button asChild variant="ghost" className="justify-start">
+                                  <Link href="/courses">Courses</Link>
+                              </Button>
+                              <Button asChild variant="ghost" className="justify-start">
+                                  <Link href="/contact">Contact</Link>
+                              </Button>
+                          </nav>
+                          <div className="grid gap-2">
+                              <Button asChild>
+                                <Link href="/login">Sign In</Link>
+                              </Button>
+                              <Button asChild variant="outline">
+                                <Link href="/signup">Sign Up</Link>
+                              </Button>
+                          </div>
+                      </div>
+                  </SheetContent>
+              </Sheet>
           </div>
         </div>
       </header>
