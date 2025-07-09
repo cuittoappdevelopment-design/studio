@@ -65,11 +65,26 @@ export default function StudentResultStatement({
 
     const handlePrint = () => {
         if (!cardRef.current) return;
-        document.body.classList.add('print-only-this-statement');
-        cardRef.current.classList.add('print-this');
+        
+        const cardElement = cardRef.current;
+        const bodyElement = document.body;
+
+        const onAfterPrint = () => {
+            // Clean up the classes after the print dialog is closed
+            bodyElement.classList.remove('print-only-this-statement');
+            cardElement.classList.remove('print-this');
+            window.removeEventListener('afterprint', onAfterPrint);
+        };
+        
+        // Add an event listener to clean up styles after printing
+        window.addEventListener('afterprint', onAfterPrint);
+        
+        // Add classes to isolate this specific statement for printing
+        bodyElement.classList.add('print-only-this-statement');
+        cardElement.classList.add('print-this');
+        
+        // Trigger the print dialog
         window.print();
-        cardRef.current.classList.remove('print-this');
-        document.body.classList.remove('print-only-this-statement');
     };
 
     return (
