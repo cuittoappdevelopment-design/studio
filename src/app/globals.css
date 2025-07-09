@@ -106,15 +106,16 @@
       break-inside: avoid;
     }
 
-    body.printing * {
+    body.print-active > * {
       visibility: hidden;
     }
   
-    .printable, .printable * {
+    .print-visible,
+    .print-visible * {
       visibility: visible;
     }
   
-    .printable {
+    .print-visible {
       position: absolute;
       left: 0;
       top: 0;

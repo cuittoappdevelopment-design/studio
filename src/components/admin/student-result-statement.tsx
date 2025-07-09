@@ -69,14 +69,19 @@ export default function StudentResultStatement({
         const cardElement = cardRef.current;
         const body = document.body;
 
-        body.classList.add('printing');
-        cardElement.classList.add('printable');
+        const cleanup = () => {
+            body.classList.remove('print-active');
+            cardElement.classList.remove('print-visible');
+        };
 
+        window.addEventListener('afterprint', cleanup, { once: true });
+
+        body.classList.add('print-active');
+        cardElement.classList.add('print-visible');
+        
         window.print();
-
-        body.classList.remove('printing');
-        cardElement.classList.remove('printable');
     };
+
 
     return (
         <Card ref={cardRef} className="print-statement p-4 sm:p-8 print:border-none print:shadow-none bg-background">
