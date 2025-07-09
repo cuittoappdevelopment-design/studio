@@ -1,18 +1,54 @@
 
 'use server';
 
-import { getClassById } from '../../actions';
-import { getCourseById } from '../../../courses/actions';
-import { getResultsForClass } from '../results/actions';
-import StudentResultStatement, { calculateAllModuleAverages } from '@/components/admin/student-result-statement';
+import { getClassById, type ClassData, type EnrolledStudent } from '../../actions';
+import { getCourseById, type Course } from '../../../courses/actions';
+import { getResultsForClass, type SavedResult } from '../results/actions';
+import StudentResultStatement from '@/components/admin/student-result-statement';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { ArrowLeft, AlertCircle, Printer, UserCheck } from 'lucide-react';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
-import { isAfter, parseISO, endOfDay, format } from 'date-fns';
+import { isAfter, parseISO, endOfDay } from 'date-fns';
 import { getCompanyDetails } from '@/app/admin/dashboard/company/actions';
 import PrintAllButton from '@/components/admin/print-all-button';
+
+// Helper functions moved from the client component to be used on the server.
+const calculateModuleAverage = (finalMark?: number, practicalMark?: number): number | null => {
+    const marks = [];
+    if (finalMark !== undefined && finalMark !== null) marks.push(finalMark);
+    if (practicalMark !== undefined && practicalMark !== null) marks.push(practicalMark);
+    if (marks.length === 0) return null;
+    const sum = marks.reduce((acc, mark) => acc + mark, 0);
+    return sum / marks.length;
+};
+
+const calculateAllModuleAverages = (
+    enrolledStudents: EnrolledStudent[],
+    courseModules: Course['modules'],
+    savedResults: Record<string, SavedResult>
+): Record<string, number | null> => {
+    const averages: Record<string, number | null> = {};
+    (courseModules || []).forEach(module => {
+        const moduleMarks = enrolledStudents
+            .map(student => {
+                const studentModuleResult = savedResults[student.studentId]?.modules?.[module.id];
+                if (!studentModuleResult) return null;
+                return calculateModuleAverage(studentModuleResult.finalMark, studentModuleResult.practicalMark);
+            })
+            .filter((avg): avg is number => avg !== null);
+
+        if (moduleMarks.length === 0) {
+            averages[module.id] = null;
+        } else {
+            const sum = moduleMarks.reduce((acc, mark) => acc + mark, 0);
+            averages[module.id] = sum / moduleMarks.length;
+        }
+    });
+    return averages;
+};
+
 
 export default async function StudentResultsPage({ params }: { params: { id: string }}) {
     if (!params.id) {

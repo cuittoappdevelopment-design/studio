@@ -34,31 +34,6 @@ const calculateModuleAverage = (finalMark?: number, practicalMark?: number): num
     return sum / marks.length;
 };
 
-export const calculateAllModuleAverages = (
-    enrolledStudents: EnrolledStudent[],
-    courseModules: Course['modules'],
-    savedResults: Record<string, SavedResult>
-): Record<string, number | null> => {
-    const averages: Record<string, number | null> = {};
-    (courseModules || []).forEach(module => {
-        const moduleMarks = enrolledStudents
-            .map(student => {
-                const studentModuleResult = savedResults[student.studentId]?.modules?.[module.id];
-                if (!studentModuleResult) return null;
-                return calculateModuleAverage(studentModuleResult.finalMark, studentModuleResult.practicalMark);
-            })
-            .filter((avg): avg is number => avg !== null);
-
-        if (moduleMarks.length === 0) {
-            averages[module.id] = null;
-        } else {
-            const sum = moduleMarks.reduce((acc, mark) => acc + mark, 0);
-            averages[module.id] = sum / moduleMarks.length;
-        }
-    });
-    return averages;
-};
-
 const calculateStudentAverage = (courseModules: Course['modules'], studentResults: SavedResult): number | null => {
     if (!courseModules || courseModules.length === 0) return null;
     const moduleAverages = courseModules.map(module => {
@@ -197,4 +172,3 @@ export default function StudentResultStatement({
         </Card>
     );
 }
-
