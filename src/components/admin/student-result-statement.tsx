@@ -67,28 +67,19 @@ export default function StudentResultStatement({
         if (!cardRef.current) return;
         
         const cardElement = cardRef.current;
-        const bodyElement = document.body;
+        const body = document.body;
 
-        const onAfterPrint = () => {
-            // Clean up the classes after the print dialog is closed
-            bodyElement.classList.remove('print-only-this-statement');
-            cardElement.classList.remove('print-this');
-            window.removeEventListener('afterprint', onAfterPrint);
-        };
-        
-        // Add an event listener to clean up styles after printing
-        window.addEventListener('afterprint', onAfterPrint);
-        
-        // Add classes to isolate this specific statement for printing
-        bodyElement.classList.add('print-only-this-statement');
-        cardElement.classList.add('print-this');
-        
-        // Trigger the print dialog
+        body.classList.add('printing');
+        cardElement.classList.add('printable');
+
         window.print();
+
+        body.classList.remove('printing');
+        cardElement.classList.remove('printable');
     };
 
     return (
-        <Card ref={cardRef} className="print-statement p-4 sm:p-8 print:border-none print:shadow-none bg-background break-inside-avoid">
+        <Card ref={cardRef} className="print-statement p-4 sm:p-8 print:border-none print:shadow-none bg-background">
             <header className="flex justify-between items-start mb-8">
                 <div>
                     <h1 className="text-2xl font-bold font-headline">{companyDetails?.appName || 'Statement of Results'}</h1>
