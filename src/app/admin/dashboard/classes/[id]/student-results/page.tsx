@@ -129,8 +129,8 @@ export default async function StudentResultsPage({ params }: { params: { id: str
     // Calculate student ranks
     const studentAverages = classData.enrolledStudents
         .map(student => ({
-            studentId: student.id,
-            average: calculateStudentAverage(student.id, course.modules || [], savedResults),
+            studentId: student.studentId,
+            average: calculateStudentAverage(student.studentId, course.modules || [], savedResults),
         }))
         .filter(item => item.average !== null) as { studentId: string; average: number }[];
 
@@ -194,7 +194,7 @@ export default async function StudentResultsPage({ params }: { params: { id: str
                                     companyDetails={companyDetails}
                                     studentResults={studentResults}
                                     classModuleAverages={classModuleAverages}
-                                    studentRank={studentRanks.get(student.id)}
+                                    studentRank={studentRanks.get(student.studentId)}
                                     totalRankedStudents={totalRankedStudents}
                                 />
                             );
