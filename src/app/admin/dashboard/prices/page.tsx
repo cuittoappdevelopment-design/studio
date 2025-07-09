@@ -4,7 +4,7 @@ import { getCourses, type Course } from '../courses/actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, ArrowRight, DollarSign, BookCopy } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Tag, BookCopy } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 
 export default async function CoursePricesPage() {
@@ -44,7 +44,7 @@ export default async function CoursePricesPage() {
                                 {courses.map(course => (
                                    <div key={course.id} className="flex items-center justify-between p-4 border rounded-lg gap-4">
                                         <div className="flex items-center gap-4 flex-grow">
-                                            <DollarSign className="h-6 w-6 text-primary" />
+                                            <Tag className="h-6 w-6 text-primary" />
                                             <div>
                                                 <div className="flex items-center gap-2">
                                                     <p className="font-semibold">{course.name}</p>

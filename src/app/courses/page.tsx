@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
-import { Target, BookCopy, DollarSign } from 'lucide-react';
+import { Target, BookCopy, Tag } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { getCompanyDetails } from '@/app/admin/dashboard/company/actions';
@@ -90,7 +90,7 @@ export default async function CoursesPage() {
                             <span className="text-muted-foreground">{(course.modules || []).length} Modules</span>
                         </div>
                          <div className="flex items-center gap-2 text-sm">
-                            <DollarSign className="h-4 w-4 text-muted-foreground"/>
+                            <Tag className="h-4 w-4 text-muted-foreground"/>
                             <span className="text-muted-foreground font-semibold">
                                 {course.price !== undefined ? `R ${course.price.toFixed(2)}` : 'Contact for price'}
                             </span>

@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import type { UserData } from '@/app/admin/dashboard/actions';
-import { User, Building, Shield, Clock, CheckCircle, Wallet, School, History, DollarSign, Eye } from 'lucide-react';
+import { User, Building, Shield, Clock, CheckCircle, Wallet, School, History, Tag, Eye } from 'lucide-react';
 import { Separator } from '../ui/separator';
 import type { Payment, AllocatedCourse } from '@/app/admin/dashboard/finance/actions';
 import type { ClassData } from '@/app/admin/dashboard/classes/actions';
@@ -217,7 +217,7 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
                  <>
                     <Card>
                         <CardHeader>
-                            <CardTitle className="flex items-center gap-2"><DollarSign className="h-6 w-6" /> Financial Summary</CardTitle>
+                            <CardTitle className="flex items-center gap-2"><Tag className="h-6 w-6" /> Financial Summary</CardTitle>
                         </CardHeader>
                         <CardContent className="grid gap-4 sm:grid-cols-3">
                             <div className="space-y-1 rounded-md border p-3 bg-muted/25">
