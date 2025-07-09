@@ -1,49 +1,16 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
-import { Target } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Target, BookCopy, DollarSign } from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { getCompanyDetails } from '@/app/admin/dashboard/company/actions';
-
-const courses = [
-  {
-    title: 'Introduction to Web Development',
-    description: 'Learn the fundamentals of HTML, CSS, and JavaScript to build your first website from scratch.',
-    category: 'Beginner',
-    duration: '6 Weeks',
-    imageUrl: 'https://placehold.co/600x400.png',
-    imageHint: 'web development code'
-  },
-  {
-    title: 'Advanced React Patterns',
-    description: 'Dive deep into advanced React concepts like hooks, context, and performance optimization.',
-    category: 'Advanced',
-    duration: '8 Weeks',
-    imageUrl: 'https://placehold.co/600x400.png',
-    imageHint: 'react logo'
-  },
-  {
-    title: 'Data Science with Python',
-    description: 'Explore data analysis, visualization, and machine learning using Python libraries like Pandas and Scikit-learn.',
-    category: 'Intermediate',
-    duration: '12 Weeks',
-    imageUrl: 'https://placehold.co/600x400.png',
-    imageHint: 'data science chart'
-  },
-  {
-    title: 'UI/UX Design Fundamentals',
-    description: 'Master the principles of user-centric design, wireframing, and prototyping with Figma.',
-    category: 'Beginner',
-    duration: '4 Weeks',
-    imageUrl: 'https://placehold.co/600x400.png',
-    imageHint: 'ui design wireframe'
-  },
-];
+import { getCoursesWithCurrentPrices } from '@/app/admin/dashboard/prices/actions';
 
 export default async function CoursesPage() {
   const companyDetails = await getCompanyDetails();
   const appName = companyDetails?.appName || 'CuittoTraining';
+  const courses = await getCoursesWithCurrentPrices();
 
   return (
     <div className="flex flex-col min-h-screen">
@@ -96,32 +63,47 @@ export default async function CoursesPage() {
               Explore our catalog of courses designed to help you achieve your career goals.
             </p>
           </div>
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {courses.map((course) => (
-              <Card key={course.title} className="flex flex-col overflow-hidden transition-all hover:shadow-lg hover:-translate-y-1">
-                <div className="relative h-48 w-full">
-                    <Image
-                        src={course.imageUrl}
-                        alt={course.title}
-                        fill
-                        className="object-cover"
-                        data-ai-hint={course.imageHint}
-                    />
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+             {courses.length > 0 ? (
+                courses.map((course) => (
+                  <Card key={course.id} className="flex flex-col overflow-hidden transition-all hover:shadow-lg hover:-translate-y-1">
+                    <div className="relative h-48 w-full">
+                        <Image
+                            src="https://placehold.co/600x400.png"
+                            alt={course.name}
+                            fill
+                            className="object-cover"
+                            data-ai-hint="education training"
+                        />
+                    </div>
+                    <CardHeader>
+                      <div className="flex items-start justify-between gap-2">
+                        <CardTitle className="text-lg">{course.name}</CardTitle>
+                        {course.courseCode && <Badge variant="secondary" className="whitespace-nowrap">{course.courseCode}</Badge>}
+                      </div>
+                    </CardHeader>
+                    <CardContent className="flex-1 flex flex-col justify-between">
+                      <p className="text-sm text-muted-foreground mb-4">{course.description || 'No description available.'}</p>
+                       <div className="space-y-3 border-t pt-3">
+                        <div className="flex items-center gap-2 text-sm">
+                            <BookCopy className="h-4 w-4 text-muted-foreground"/>
+                            <span className="text-muted-foreground">{(course.modules || []).length} Modules</span>
+                        </div>
+                         <div className="flex items-center gap-2 text-sm">
+                            <DollarSign className="h-4 w-4 text-muted-foreground"/>
+                            <span className="text-muted-foreground font-semibold">
+                                {course.price !== undefined ? `R ${course.price.toFixed(2)}` : 'Contact for price'}
+                            </span>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))
+            ) : (
+                <div className="col-span-full text-center py-12 text-muted-foreground">
+                    <p>No courses have been created yet. Please check back later.</p>
                 </div>
-                <CardHeader>
-                  <div className="flex items-start justify-between gap-2">
-                    <CardTitle className="text-lg">{course.title}</CardTitle>
-                    <Badge variant="secondary" className="whitespace-nowrap">{course.category}</Badge>
-                  </div>
-                  <CardDescription>
-                    Duration: {course.duration}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="flex-1">
-                  <p className="text-sm text-muted-foreground">{course.description}</p>
-                </CardContent>
-              </Card>
-            ))}
+            )}
           </div>
         </section>
       </main>
