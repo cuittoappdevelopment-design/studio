@@ -23,6 +23,8 @@ interface StudentResultStatementProps {
     companyDetails: CompanyDetails | null;
     studentResults: SavedResult;
     classModuleAverages: Record<string, number | null>;
+    studentRank?: number;
+    totalRankedStudents?: number;
 }
 
 const calculateModuleAverage = (finalMark?: number, practicalMark?: number): number | null => {
@@ -53,7 +55,9 @@ export default function StudentResultStatement({
     course, 
     companyDetails, 
     studentResults, 
-    classModuleAverages 
+    classModuleAverages,
+    studentRank,
+    totalRankedStudents,
 }: StudentResultStatementProps) {
     const cardRef = useRef<HTMLDivElement>(null);
     const courseModules = course.modules || [];
@@ -144,6 +148,14 @@ export default function StudentResultStatement({
                                     {studentOverallAverage !== null ? `${studentOverallAverage.toFixed(2)}%` : 'Incomplete'}
                                 </TableCell>
                             </TableRow>
+                             {studentRank && totalRankedStudents && totalRankedStudents > 0 ? (
+                                <TableRow className="bg-muted/50">
+                                    <TableCell colSpan={3} className="text-right font-semibold">Class Position:</TableCell>
+                                    <TableCell colSpan={2} className="text-left font-mono font-semibold">
+                                        {studentRank} / {totalRankedStudents}
+                                    </TableCell>
+                                </TableRow>
+                            ) : null}
                         </TableFooter>
                     </Table>
                 </div>

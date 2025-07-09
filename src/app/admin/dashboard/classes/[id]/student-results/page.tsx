@@ -14,7 +14,7 @@ import { isAfter, parseISO, endOfDay } from 'date-fns';
 import { getCompanyDetails } from '@/app/admin/dashboard/company/actions';
 import PrintAllButton from '@/components/admin/print-all-button';
 
-// Helper functions moved from the client component to be used on the server.
+// Helper functions
 const calculateModuleAverage = (finalMark?: number, practicalMark?: number): number | null => {
     const marks = [];
     if (finalMark !== undefined && finalMark !== null) marks.push(finalMark);
@@ -23,6 +23,27 @@ const calculateModuleAverage = (finalMark?: number, practicalMark?: number): num
     const sum = marks.reduce((acc, mark) => acc + mark, 0);
     return sum / marks.length;
 };
+
+const calculateStudentAverage = (
+    studentId: string,
+    courseModules: Course['modules'],
+    savedResults: Record<string, SavedResult>
+): number | null => {
+    const studentSavedResults = savedResults[studentId];
+    if (!studentSavedResults || !courseModules || courseModules.length === 0) return null;
+
+    const moduleAverages = courseModules.map(module => {
+        const moduleResult = studentSavedResults.modules?.[module.id];
+        if (!moduleResult) return null;
+        return calculateModuleAverage(moduleResult.finalMark, moduleResult.practicalMark);
+    }).filter((avg): avg is number => avg !== null);
+
+    if (moduleAverages.length === 0) return null;
+
+    const sum = moduleAverages.reduce((acc, avg) => acc + avg, 0);
+    return sum / moduleAverages.length;
+};
+
 
 const calculateAllModuleAverages = (
     enrolledStudents: EnrolledStudent[],
@@ -105,6 +126,31 @@ export default async function StudentResultsPage({ params }: { params: { id: str
     
     const classModuleAverages = calculateAllModuleAverages(classData.enrolledStudents, course.modules || [], savedResults);
 
+    // Calculate student ranks
+    const studentAverages = classData.enrolledStudents
+        .map(student => ({
+            studentId: student.id,
+            average: calculateStudentAverage(student.id, course.modules || [], savedResults),
+        }))
+        .filter(item => item.average !== null) as { studentId: string; average: number }[];
+
+    studentAverages.sort((a, b) => b.average - a.average);
+
+    const studentRanks = new Map<string, number>();
+    if (studentAverages.length > 0) {
+        let rank = 1;
+        studentRanks.set(studentAverages[0].studentId, rank);
+        for (let i = 1; i < studentAverages.length; i++) {
+            // If the current student's average is lower than the previous one, the rank increases.
+            // Otherwise, they get the same rank (handling ties).
+            if (studentAverages[i].average < studentAverages[i - 1].average) {
+                rank = i + 1;
+            }
+            studentRanks.set(studentAverages[i].studentId, rank);
+        }
+    }
+    const totalRankedStudents = studentAverages.length;
+
     return (
         <div className="p-4 md:p-8 bg-muted/20 min-h-screen">
             <div className="max-w-4xl mx-auto space-y-8">
@@ -148,6 +194,8 @@ export default async function StudentResultsPage({ params }: { params: { id: str
                                     companyDetails={companyDetails}
                                     studentResults={studentResults}
                                     classModuleAverages={classModuleAverages}
+                                    studentRank={studentRanks.get(student.id)}
+                                    totalRankedStudents={totalRankedStudents}
                                 />
                             );
                         })}
