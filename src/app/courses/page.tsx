@@ -1,7 +1,8 @@
+
 import Link from 'next/link';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
-import { Target, BookCopy, Tag, Menu } from 'lucide-react';
+import { Target, BookCopy, Tag, Menu, ListOrdered } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { getCompanyDetails } from '@/app/admin/dashboard/company/actions';
@@ -99,7 +100,8 @@ export default async function CoursesPage() {
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
              {courses.length > 0 ? (
                 courses.map((course) => (
-                  <Card key={course.id} className="flex flex-col overflow-hidden transition-all hover:shadow-lg hover:-translate-y-1">
+                 <Link key={course.id} href={`/courses/${course.id}`} className="flex flex-col">
+                  <Card className="flex-1 flex flex-col overflow-hidden transition-all hover:shadow-lg hover:-translate-y-1">
                     <div className="relative h-48 w-full">
                         <Image
                             src="https://placehold.co/600x400.png"
@@ -116,10 +118,10 @@ export default async function CoursesPage() {
                       </div>
                     </CardHeader>
                     <CardContent className="flex-1 flex flex-col justify-between">
-                      <p className="text-sm text-muted-foreground mb-4">{course.description || 'No description available.'}</p>
-                       <div className="space-y-3 border-t pt-3">
+                      <p className="text-sm text-muted-foreground mb-4 line-clamp-3">{course.description || 'No description available.'}</p>
+                       <div className="space-y-3 border-t pt-3 mt-auto">
                         <div className="flex items-center gap-2 text-sm">
-                            <BookCopy className="h-4 w-4 text-muted-foreground"/>
+                            <ListOrdered className="h-4 w-4 text-muted-foreground"/>
                             <span className="text-muted-foreground">{(course.modules || []).length} Modules</span>
                         </div>
                          <div className="flex items-center gap-2 text-sm">
@@ -131,6 +133,7 @@ export default async function CoursesPage() {
                       </div>
                     </CardContent>
                   </Card>
+                 </Link>
                 ))
             ) : (
                 <div className="col-span-full text-center py-12 text-muted-foreground">
