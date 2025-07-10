@@ -1,12 +1,14 @@
 
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { Target, Menu, ArrowLeft } from 'lucide-react';
+import { Target, Menu, ArrowLeft, BookOpen, Goal, Lightbulb } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { getCompanyDetails } from '@/app/admin/dashboard/company/actions';
 import { getModuleById } from '@/app/admin/dashboard/modules/actions';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
+import { enhanceModule } from '@/ai/flows/module-enhancer';
+import { Separator } from '@/components/ui/separator';
 
 export default async function ModuleDetailPage({ params }: { params: { id: string } }) {
   const companyDetails = await getCompanyDetails();
@@ -41,6 +43,8 @@ export default async function ModuleDetailPage({ params }: { params: { id: strin
         </div>
     )
   }
+
+  const enhancedData = await enhanceModule({ moduleDescription: module.description });
 
   return (
     <div className="flex flex-col min-h-screen">
@@ -134,11 +138,43 @@ export default async function ModuleDetailPage({ params }: { params: { id: strin
                         <Badge variant="secondary" className="text-lg whitespace-nowrap">{module.courseCode}</Badge>
                     </div>
                 </CardHeader>
-                <CardContent>
-                    <CardDescription>
-                        This page provides more detail on this specific module. For information on the full course, please refer to the main course page.
-                    </CardDescription>
-                    {/* You can add more details about the module here if they exist in your data model in the future */}
+                <CardContent className="space-y-6">
+                    <div>
+                        <h3 className="font-semibold text-lg flex items-center mb-2">
+                            <BookOpen className="h-5 w-5 mr-2" />
+                            Module Overview
+                        </h3>
+                        <p className="text-muted-foreground">{enhancedData.enhancedDescription}</p>
+                    </div>
+
+                    <Separator />
+
+                     <div>
+                        <h3 className="font-semibold text-lg flex items-center mb-3">
+                            <Goal className="h-5 w-5 mr-2" />
+                            Learning Objectives
+                        </h3>
+                        <ul className="space-y-2 list-disc pl-5 text-muted-foreground">
+                            {enhancedData.learningObjectives.map((objective, index) => (
+                                <li key={index}>{objective}</li>
+                            ))}
+                        </ul>
+                    </div>
+
+                    <Separator />
+
+                    <div>
+                        <h3 className="font-semibold text-lg flex items-center mb-3">
+                            <Lightbulb className="h-5 w-5 mr-2" />
+                            Real-World Applications
+                        </h3>
+                        <ul className="space-y-2 list-disc pl-5 text-muted-foreground">
+                            {enhancedData.realWorldApplications.map((app, index) => (
+                                <li key={index}>{app}</li>
+                            ))}
+                        </ul>
+                    </div>
+
                 </CardContent>
             </Card>
             
@@ -156,4 +192,5 @@ export default async function ModuleDetailPage({ params }: { params: { id: strin
     </div>
   );
 }
+
 
