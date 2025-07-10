@@ -13,6 +13,7 @@ import {
   SidebarInset,
   SidebarFooter,
   SidebarSeparator,
+  SidebarTrigger,
 } from '@/components/ui/sidebar';
 import { BotMessageSquare, User, Settings, LogOut } from 'lucide-react';
 import { Logo } from '@/components/logo';
@@ -76,7 +77,13 @@ export default function DashboardLayout({
             </SidebarMenu>
         </SidebarFooter>
       </Sidebar>
-      <SidebarInset>{children}</SidebarInset>
+      <SidebarInset>
+        <div className="flex h-12 items-center gap-2 border-b bg-background px-2 md:hidden">
+          <SidebarTrigger />
+          <h1 className="text-lg font-semibold">Dashboard</h1>
+        </div>
+        {children}
+      </SidebarInset>
     </SidebarProvider>
   );
 }
