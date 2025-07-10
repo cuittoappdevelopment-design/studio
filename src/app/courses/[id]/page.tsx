@@ -183,11 +183,13 @@ export default async function CourseDetailPage({ params }: { params: { id: strin
                             {(course.modules && course.modules.length > 0) ? (
                                 <ul className="space-y-3">
                                     {course.modules.map(module => (
-                                        <li key={module.id} className="flex items-center gap-3">
-                                            <div className="bg-secondary p-2 rounded-md">
-                                                <ListOrdered className="h-4 w-4 text-secondary-foreground" />
-                                            </div>
-                                            <span>{module.name}</span>
+                                        <li key={module.id}>
+                                            <Link href={`/modules/${module.masterModuleId}`} className="flex items-center gap-3 group hover:bg-muted/50 p-2 rounded-md transition-colors">
+                                                <div className="bg-secondary p-2 rounded-md group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
+                                                    <ListOrdered className="h-4 w-4 text-secondary-foreground group-hover:text-primary-foreground transition-colors" />
+                                                </div>
+                                                <span className="group-hover:text-primary transition-colors">{module.name}</span>
+                                            </Link>
                                         </li>
                                     ))}
                                 </ul>
