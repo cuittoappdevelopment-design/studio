@@ -9,7 +9,7 @@ import Image from 'next/image';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 
-import type { ClassData, EnrolledStudent } from '@/app/admin/dashboard/classes/actions';
+import type { ClassData } from '@/app/admin/dashboard/classes/actions';
 import type { Course } from '@/app/admin/dashboard/courses/actions';
 import type { CompanyDetails } from '@/app/admin/dashboard/company/actions';
 import { UserData } from '@/app/admin/dashboard/actions';
@@ -19,15 +19,13 @@ interface CertificateDisplayProps {
     classData: ClassData;
     course: Course;
     companyDetails: CompanyDetails | null;
-    studentOverallAverage: number | null;
 }
 
 export default function CertificateDisplay({ 
     student, 
     classData, 
     course, 
-    companyDetails, 
-    studentOverallAverage
+    companyDetails,
 }: CertificateDisplayProps) {
     const certificateRef = useRef<HTMLDivElement>(null);
     const [isProcessing, setIsProcessing] = useState(false);
@@ -49,7 +47,7 @@ export default function CertificateDisplay({
             catch (e) { return ''; }
         }).join('\n');
         
-        const pageStyle = `@page { size: A4 landscape; margin: 0; } @media print { .print-hidden-in-child { display: none !important; } .certificate-container { transform: scale(0.95); margin-top: -2rem; } }`;
+        const pageStyle = `@page { size: A4 landscape; margin: 0; } @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .print-hidden-in-child { display: none !important; } .certificate-container { transform: scale(0.95); margin-top: -2rem; } }`;
         
         printWindow.document.write(`<html><head><title>Print Certificate</title><style>${styles}${pageStyle}</style></head><body>`);
         printWindow.document.write(`<div class="certificate-container">${printContentElement.innerHTML}</div>`);
@@ -127,7 +125,7 @@ export default function CertificateDisplay({
                     </div>
                 </div>
             </div>
-             <div className="mt-4 flex items-center justify-end gap-2 print:hidden">
+             <div className="mt-4 flex items-center justify-end gap-2 print-hidden-in-child">
                 <Button onClick={handleDownload} variant="outline" size="sm" disabled={isProcessing}>
                     {isProcessing ? (
                         <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Processing...</>

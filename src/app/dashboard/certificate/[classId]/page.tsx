@@ -117,10 +117,8 @@ export default async function CertificatePage({ params }: { params: { classId: s
                 classData={classData}
                 course={course}
                 companyDetails={companyDetails}
-                studentOverallAverage={hasPassed ? 100 : 0} // Placeholder, can be improved
             />
         </div>
     </div>
   );
 }
-
