@@ -67,8 +67,8 @@ export default function StudentResultStatement({
     const studentOverallAverage = calculateStudentAverage(courseModules, studentResults);
 
     const handlePrint = () => {
-        const printContent = cardRef.current?.innerHTML;
-        if (!printContent) return;
+        const printContentElement = cardRef.current;
+        if (!printContentElement) return;
 
         const printWindow = window.open('', '_blank', 'height=800,width=1200');
         if (!printWindow) {
@@ -94,7 +94,7 @@ export default function StudentResultStatement({
         printWindow.document.write('<html><head><title>Print Statement</title>');
         printWindow.document.write(`<style>${styles}${pageStyle}</style>`);
         printWindow.document.write('</head><body>');
-        printWindow.document.write(printContent);
+        printWindow.document.write(printContentElement.innerHTML);
         printWindow.document.write('</body></html>');
         printWindow.document.close();
         
@@ -110,9 +110,18 @@ export default function StudentResultStatement({
 
         setIsDownloading(true);
 
+        const buttonsToHide = elementToCapture.querySelector('.print-hidden-in-child') as HTMLElement | null;
+        if (buttonsToHide) {
+            buttonsToHide.style.display = 'none';
+        }
+
         const canvas = await html2canvas(elementToCapture, {
             scale: 2, // Higher scale for better quality
         });
+        
+        if (buttonsToHide) {
+            buttonsToHide.style.display = ''; // Re-show the buttons
+        }
         
         const imgData = canvas.toDataURL('image/png');
         

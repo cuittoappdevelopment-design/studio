@@ -105,7 +105,14 @@ export default function StudentResultsList({
 
         for (let i = 0; i < statementsToDownload.length; i++) {
             const elementToCapture = statementsToDownload[i] as HTMLElement;
+            
+            const buttonsToHide = elementToCapture.querySelector('.print-hidden-in-child') as HTMLElement | null;
+            if (buttonsToHide) buttonsToHide.style.display = 'none';
+
             const canvas = await html2canvas(elementToCapture, { scale: 2 });
+
+            if (buttonsToHide) buttonsToHide.style.display = '';
+
             const imgData = canvas.toDataURL('image/png');
             const ratio = canvas.width / canvas.height;
             
@@ -140,7 +147,14 @@ export default function StudentResultsList({
         for (const elementToCapture of Array.from(statementsToDownload)) {
             const studentName = elementToCapture.querySelector('[data-student-name]')?.textContent || 'student';
             const pdf = new jsPDF('p', 'mm', 'a4');
+
+            const buttonsToHide = elementToCapture.querySelector('.print-hidden-in-child') as HTMLElement | null;
+            if (buttonsToHide) buttonsToHide.style.display = 'none';
+
             const canvas = await html2canvas(elementToCapture as HTMLElement, { scale: 2 });
+            
+            if (buttonsToHide) buttonsToHide.style.display = '';
+
             const imgData = canvas.toDataURL('image/png');
             const ratio = canvas.width / canvas.height;
             let imgWidth = pdfWidth;
