@@ -86,7 +86,7 @@ export default function StudentResultStatement({
             })
             .join('');
 
-        const pageStyle = `@page { size: A4 portrait; margin: 1.5cm; } @media print { .print-hidden-in-child { display: none !important; } }`;
+        const pageStyle = `@page { size: A4 portrait; margin: 1.5cm; } @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .print-hidden-in-child { display: none !important; } }`;
 
         printWindow.document.write('<html><head><title>Print Statement</title>');
         printWindow.document.write(`<style>${styles}${pageStyle}</style>`);
@@ -103,32 +103,32 @@ export default function StudentResultStatement({
 
 
     return (
-        <Card ref={cardRef} className="p-4 sm:p-8 bg-background">
-            <header className="flex justify-between items-start mb-8">
+        <Card ref={cardRef} className="p-4 sm:p-8 bg-background print:p-0 print:shadow-none print:border-none">
+            <header className="flex justify-between items-start mb-6 print:mb-4">
                 <div>
-                    <h1 className="text-2xl font-bold font-headline">{companyDetails?.appName || 'Statement of Results'}</h1>
-                    <p className="text-muted-foreground">{companyDetails?.name}</p>
+                    <h1 className="text-2xl font-bold font-headline print:text-xl">{companyDetails?.appName || 'Statement of Results'}</h1>
+                    <p className="text-muted-foreground print:text-sm">{companyDetails?.name}</p>
                     <p className="text-xs text-muted-foreground">{companyDetails?.address}</p>
                 </div>
                 {companyDetails?.logoUrl && (
-                    <Image src={companyDetails.logoUrl} alt="Company Logo" width={80} height={80} className="object-contain" />
+                    <Image src={companyDetails.logoUrl} alt="Company Logo" width={80} height={80} className="object-contain print:w-16 print:h-16" />
                 )}
             </header>
 
             <main>
-                <h2 className="text-center text-xl font-semibold mb-6">STATEMENT OF RESULTS</h2>
+                <h2 className="text-center text-xl font-semibold mb-4 print:mb-3 print:text-lg">STATEMENT OF RESULTS</h2>
                 
-                <div className="grid grid-cols-2 gap-x-8 gap-y-4 mb-8 text-sm">
+                <div className="grid grid-cols-2 gap-x-6 gap-y-2 mb-6 print:mb-4 text-sm print:text-xs">
                     <div><span className="font-semibold">Student Name:</span> {student.studentName}</div>
                     <div><span className="font-semibold">Student Number:</span> {student.studentNumber}</div>
                     <div><span className="font-semibold">Identity Number:</span> {student.identityNumber}</div>
                     <div><span className="font-semibold">Date Issued:</span> {format(new Date(), 'PPP')}</div>
                 </div>
 
-                <div className="border rounded-lg p-4">
-                    <h3 className="font-semibold">Course Details</h3>
-                    <Separator className="my-2" />
-                    <div className="grid grid-cols-2 gap-x-8 gap-y-2 text-sm">
+                <div className="border rounded-lg p-3 print:p-2">
+                    <h3 className="font-semibold print:text-sm">Course Details</h3>
+                    <Separator className="my-1.5" />
+                    <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm print:text-xs">
                         <div><span className="font-semibold">Course:</span> {course.name}</div>
                         <div><span className="font-semibold">Instructor:</span> {classData.instructorName}</div>
                         <div><span className="font-semibold">Class Code:</span> {classData.classCode}</div>
@@ -136,15 +136,15 @@ export default function StudentResultStatement({
                     </div>
                 </div>
 
-                <div className="mt-8">
+                <div className="mt-6 print:mt-4">
                     <Table>
                         <TableHeader>
                             <TableRow>
-                                <TableHead>Module</TableHead>
-                                <TableHead className="text-center">Final Mark</TableHead>
-                                <TableHead className="text-center">Practical Mark</TableHead>
-                                <TableHead className="text-center font-bold">Your Average</TableHead>
-                                <TableHead className="text-center">Class Average</TableHead>
+                                <TableHead className="p-2 print:text-xs">Module</TableHead>
+                                <TableHead className="text-center p-2 print:text-xs">Final Mark</TableHead>
+                                <TableHead className="text-center p-2 print:text-xs">Practical Mark</TableHead>
+                                <TableHead className="text-center font-bold p-2 print:text-xs">Your Average</TableHead>
+                                <TableHead className="text-center p-2 print:text-xs">Class Average</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -155,13 +155,13 @@ export default function StudentResultStatement({
                                 
                                 return (
                                     <TableRow key={module.id}>
-                                        <TableCell className="font-medium">{module.name}</TableCell>
-                                        <TableCell className="text-center font-mono">{moduleResult?.finalMark ?? '-'}</TableCell>
-                                        <TableCell className="text-center font-mono">{moduleResult?.practicalMark ?? '-'}</TableCell>
-                                        <TableCell className={cn("text-center font-mono font-bold", studentModuleAverage !== null && studentModuleAverage < 60 && "text-destructive")}>
+                                        <TableCell className="font-medium p-2 print:text-xs">{module.name}</TableCell>
+                                        <TableCell className="text-center font-mono p-2 print:text-xs">{moduleResult?.finalMark ?? '-'}</TableCell>
+                                        <TableCell className="text-center font-mono p-2 print:text-xs">{moduleResult?.practicalMark ?? '-'}</TableCell>
+                                        <TableCell className={cn("text-center font-mono font-bold p-2 print:text-xs", studentModuleAverage !== null && studentModuleAverage < 60 && "text-destructive")}>
                                             {studentModuleAverage !== null ? `${studentModuleAverage.toFixed(2)}%` : '-'}
                                         </TableCell>
-                                        <TableCell className="text-center font-mono text-muted-foreground">
+                                        <TableCell className="text-center font-mono text-muted-foreground p-2 print:text-xs">
                                              {classModuleAverage !== null ? `${classModuleAverage.toFixed(2)}%` : '-'}
                                         </TableCell>
                                     </TableRow>
@@ -170,9 +170,9 @@ export default function StudentResultStatement({
                         </TableBody>
                         <TableFooter>
                             <TableRow className="bg-muted/50">
-                                <TableCell colSpan={3} className="text-right font-bold text-lg">Final Course Result:</TableCell>
+                                <TableCell colSpan={3} className="text-right font-bold text-base p-2 print:text-sm">Final Course Result:</TableCell>
                                 <TableCell colSpan={2} className={cn(
-                                    "text-left font-mono font-bold text-lg",
+                                    "text-left font-mono font-bold text-base p-2 print:text-sm",
                                     studentOverallAverage !== null && studentOverallAverage < 60 && "text-destructive"
                                 )}>
                                     {studentOverallAverage !== null ? `${studentOverallAverage.toFixed(2)}%` : 'Incomplete'}
@@ -180,8 +180,8 @@ export default function StudentResultStatement({
                             </TableRow>
                              {studentRank && totalRankedStudents && totalRankedStudents > 0 ? (
                                 <TableRow className="bg-muted/50">
-                                    <TableCell colSpan={3} className="text-right font-semibold">Class Position:</TableCell>
-                                    <TableCell colSpan={2} className="text-left font-mono font-semibold">
+                                    <TableCell colSpan={3} className="text-right font-semibold p-2 print:text-sm">Class Position:</TableCell>
+                                    <TableCell colSpan={2} className="text-left font-mono font-semibold p-2 print:text-sm">
                                         {studentRank} / {totalRankedStudents}
                                     </TableCell>
                                 </TableRow>
@@ -190,15 +190,15 @@ export default function StudentResultStatement({
                     </Table>
                 </div>
                 
-                <div className="mt-16 text-sm text-muted-foreground space-y-8">
-                     <div className="flex justify-around gap-8">
+                <div className="mt-8 print:mt-4 text-sm text-muted-foreground space-y-4 print:space-y-2">
+                     <div className="flex justify-around gap-8 pt-4">
                         <div className="flex-1 text-center">
                             <div className="border-b border-muted-foreground w-full"></div>
-                            <p className="mt-2">Student Signature</p>
+                            <p className="mt-1 print:text-xs">Student Signature</p>
                         </div>
                         <div className="flex-1 text-center">
                             <div className="border-b border-muted-foreground w-full"></div>
-                            <p className="mt-2">Administrator Signature</p>
+                            <p className="mt-1 print:text-xs">Administrator Signature</p>
                         </div>
                     </div>
                     <p className="text-xs text-center">This is a computer-generated document and is valid without a signature if verified by the administration.</p>
