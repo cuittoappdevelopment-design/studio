@@ -7,10 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFoo
 import { format, parseISO } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { Printer } from 'lucide-react';
-import { useRef, useState } from 'react';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { Label } from '@/components/ui/label';
-
+import { useRef } from 'react';
 
 import type { ClassData } from '@/app/admin/dashboard/classes/actions';
 import type { Course } from '@/app/admin/dashboard/courses/actions';
@@ -70,7 +67,6 @@ const getOverallModuleAverage = (moduleId: string, enrolledStudents: ClassData['
 
 export default function ClassResultsSummary({ classData, course, savedResults }: ClassResultsSummaryProps) {
     const printRef = useRef<HTMLDivElement>(null);
-    const [orientation, setOrientation] = useState<'landscape' | 'portrait'>('landscape');
 
     if (!course) {
         return (
@@ -106,7 +102,7 @@ export default function ClassResultsSummary({ classData, course, savedResults }:
             })
             .join('');
 
-        const pageStyle = `@page { size: ${orientation}; margin: 1cm; } @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .print\\:hidden { display: none !important; } .print\\:bg-white { background-color: white !important; } .print\\:bg-gray-100 { background-color: #f3f4f6 !important; } .print\\:border-none { border: none !important; } .print\\:shadow-none { box-shadow: none !important; } }`;
+        const pageStyle = `@page { size: landscape; margin: 1cm; } @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .print\\:hidden { display: none !important; } .print\\:bg-white { background-color: white !important; } .print\\:bg-gray-100 { background-color: #f3f4f6 !important; } .print\\:border-none { border: none !important; } .print\\:shadow-none { box-shadow: none !important; } }`;
 
         printWindow.document.write(`<html><head><title>Print Report</title><style>${styles}${pageStyle}</style></head><body>`);
         printWindow.document.write(printContent.innerHTML);
@@ -123,24 +119,7 @@ export default function ClassResultsSummary({ classData, course, savedResults }:
 
     return (
         <div className="w-full">
-            <div className="flex justify-between items-center mb-4 print:hidden">
-                 <div className="flex items-center gap-4">
-                    <Label className="font-semibold">Orientation:</Label>
-                    <RadioGroup 
-                        value={orientation} 
-                        onValueChange={(value) => setOrientation(value as 'landscape' | 'portrait')} 
-                        className="flex items-center gap-4"
-                    >
-                        <div className="flex items-center space-x-2">
-                            <RadioGroupItem value="portrait" id="r-portrait" />
-                            <Label htmlFor="r-portrait" className="cursor-pointer">Portrait</Label>
-                        </div>
-                        <div className="flex items-center space-x-2">
-                            <RadioGroupItem value="landscape" id="r-landscape" />
-                            <Label htmlFor="r-landscape" className="cursor-pointer">Landscape</Label>
-                        </div>
-                    </RadioGroup>
-                </div>
+            <div className="flex justify-end items-center mb-4 print:hidden">
                 <Button onClick={handlePrint} variant="outline">
                     <Printer className="mr-2 h-4 w-4" />
                     Print Report
