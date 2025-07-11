@@ -57,7 +57,7 @@ const SidebarProvider = React.forwardRef<
 >(
   (
     {
-      defaultOpen = true,
+      defaultOpen,
       open: openProp,
       onOpenChange: setOpenProp,
       className,
@@ -72,7 +72,7 @@ const SidebarProvider = React.forwardRef<
 
     // This is the internal state of the sidebar.
     // We use openProp and setOpenProp for control from outside the component.
-    const [_open, _setOpen] = React.useState(defaultOpen)
+    const [_open, _setOpen] = React.useState(defaultOpen ?? true)
     const open = openProp ?? _open
     const setOpen = React.useCallback(
       (value: boolean | ((value: boolean) => boolean)) => {
@@ -88,6 +88,23 @@ const SidebarProvider = React.forwardRef<
       },
       [setOpenProp, open]
     )
+    
+    // Automatically collapse sidebar on smaller screens
+    React.useEffect(() => {
+        const handleResize = () => {
+            if (window.innerWidth < 1024) {
+                setOpen(false);
+            } else {
+                 setOpen(true);
+            }
+        };
+        
+        window.addEventListener('resize', handleResize);
+        handleResize(); // Set initial state
+
+        return () => window.removeEventListener('resize', handleResize);
+    }, [setOpen]);
+
 
     // Helper to toggle the sidebar.
     const toggleSidebar = React.useCallback(() => {
