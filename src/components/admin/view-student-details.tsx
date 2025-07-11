@@ -254,9 +254,9 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
                             <Table>
                                 <TableHeader>
                                     <TableRow>
-                                        {viewMode === 'admin' && <TableHead>Class ID</TableHead>}
+                                        <TableHead>Class ID</TableHead>
                                         <TableHead>Course</TableHead>
-                                        {viewMode === 'admin' && <TableHead>Instructor</TableHead>}
+                                        <TableHead>Instructor</TableHead>
                                         <TableHead>Dates</TableHead>
                                         <TableHead>Status</TableHead>
                                         <TableHead className="text-right">Price</TableHead>
@@ -275,16 +275,14 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
 
                                             return (
                                                 <TableRow key={cls.id}>
-                                                    {viewMode === 'admin' && (
-                                                        <TableCell>
-                                                            <div className="font-medium font-mono">#{cls.classIdNumber}</div>
-                                                        </TableCell>
-                                                    )}
+                                                    <TableCell>
+                                                        <div className="font-medium font-mono">#{cls.classIdNumber}</div>
+                                                    </TableCell>
                                                     <TableCell>
                                                         <div className="font-medium">{cls.courseName}</div>
-                                                        {viewMode === 'admin' && <div className="text-sm text-muted-foreground">{cls.instructorName}</div>}
+                                                        <div className="text-sm text-muted-foreground">{cls.instructorName}</div>
                                                     </TableCell>
-                                                    {viewMode === 'admin' && <TableCell>{cls.instructorName}</TableCell>}
+                                                    <TableCell>{cls.instructorName}</TableCell>
                                                     <TableCell>
                                                         {format(parseISO(cls.startDate), 'dd MMM yyyy')} - {format(parseISO(cls.endDate), 'dd MMM yyyy')}
                                                     </TableCell>
@@ -319,7 +317,7 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
                                         })
                                     ) : (
                                         <TableRow>
-                                            <TableCell colSpan={viewMode === 'admin' ? 8 : 6} className="h-24 text-center">
+                                            <TableCell colSpan={8} className="h-24 text-center">
                                                 No class history found for this student.
                                             </TableCell>
                                         </TableRow>
@@ -337,39 +335,35 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
                             <Table>
                                 <TableHeader>
                                     <TableRow>
-                                        {viewMode === 'admin' && <TableHead>Payment Code</TableHead>}
+                                        <TableHead>Payment Code</TableHead>
                                         <TableHead>Date</TableHead>
-                                        {viewMode === 'admin' && <TableHead>Method</TableHead>}
+                                        <TableHead>Method</TableHead>
                                         <TableHead className="text-right">Amount</TableHead>
-                                        {viewMode === 'admin' && <TableHead>Status</TableHead>}
+                                        <TableHead>Status</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
                                     {paymentHistory.length > 0 ? (
                                         paymentHistory.map((payment) => (
                                             <TableRow key={payment.id}>
-                                                {viewMode === 'admin' && <TableCell className="font-mono">{payment.paymentNumber ?? 'N/A'}</TableCell>}
+                                                <TableCell className="font-mono">{payment.paymentNumber ?? 'N/A'}</TableCell>
                                                 <TableCell>{format(parseISO(payment.paymentDate), 'dd MMM yyyy')}</TableCell>
-                                                {viewMode === 'admin' && (
-                                                    <TableCell>
-                                                        <Badge variant={getMethodBadgeVariant(payment.paymentMethod)}>{payment.paymentMethod}</Badge>
-                                                    </TableCell>
-                                                )}
+                                                <TableCell>
+                                                    <Badge variant={getMethodBadgeVariant(payment.paymentMethod)}>{payment.paymentMethod}</Badge>
+                                                </TableCell>
                                                 <TableCell className="text-right font-mono">{payment.amount.toFixed(2)}</TableCell>
-                                                {viewMode === 'admin' && (
-                                                    <TableCell>
-                                                        {payment.allocated ? (
-                                                            <Badge variant="default" className="bg-green-100 text-green-800">Allocated</Badge>
-                                                        ) : (
-                                                            <Badge variant="secondary">Pending</Badge>
-                                                        )}
-                                                    </TableCell>
-                                                )}
+                                                <TableCell>
+                                                    {payment.allocated ? (
+                                                        <Badge variant="default" className="bg-green-100 text-green-800">Allocated</Badge>
+                                                    ) : (
+                                                        <Badge variant="secondary">Pending</Badge>
+                                                    )}
+                                                </TableCell>
                                             </TableRow>
                                         ))
                                     ) : (
                                         <TableRow>
-                                            <TableCell colSpan={viewMode === 'admin' ? 5 : 2} className="h-24 text-center">
+                                            <TableCell colSpan={5} className="h-24 text-center">
                                                 No payment history found for this student.
                                             </TableCell>
                                         </TableRow>
@@ -379,45 +373,43 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
                         </CardContent>
                     </Card>
 
-                    {viewMode === 'admin' && (
-                        <Card>
-                            <CardHeader>
-                                <CardTitle className="flex items-center gap-2"><History className="h-6 w-6" /> Allocation History</CardTitle>
-                            </CardHeader>
-                            <CardContent className="p-0">
-                                <Table>
-                                    <TableHeader>
-                                        <TableRow>
-                                            <TableHead>Course</TableHead>
-                                            <TableHead className="text-right">Amount Allocated</TableHead>
-                                            <TableHead>Allocation Date</TableHead>
-                                            <TableHead>Payment Code</TableHead>
-                                        </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {allAllocations.length > 0 ? (
-                                            allAllocations.map((allocation, index) => (
-                                                <TableRow key={allocation.allocationId || `${allocation.payment.id}-${allocation.courseId}-${index}`}>
-                                                    <TableCell className="font-medium">{allocation.courseName}</TableCell>
-                                                    <TableCell className="text-right font-mono">{allocation.allocatedAmount.toFixed(2)}</TableCell>
-                                                    <TableCell>
-                                                        {allocation.payment.allocatedAt ? format(parseISO(allocation.payment.allocatedAt), 'dd MMM yyyy') : 'N/A'}
-                                                    </TableCell>
-                                                    <TableCell className="font-mono">{allocation.payment.paymentNumber ?? 'N/A'}</TableCell>
-                                                </TableRow>
-                                            ))
-                                        ) : (
-                                            <TableRow>
-                                                <TableCell colSpan={4} className="h-24 text-center">
-                                                    No allocation history found.
+                    <Card>
+                        <CardHeader>
+                            <CardTitle className="flex items-center gap-2"><History className="h-6 w-6" /> Allocation History</CardTitle>
+                        </CardHeader>
+                        <CardContent className="p-0">
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>Course</TableHead>
+                                        <TableHead className="text-right">Amount Allocated</TableHead>
+                                        <TableHead>Allocation Date</TableHead>
+                                        <TableHead>Payment Code</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {allAllocations.length > 0 ? (
+                                        allAllocations.map((allocation, index) => (
+                                            <TableRow key={allocation.allocationId || `${allocation.payment.id}-${allocation.courseId}-${index}`}>
+                                                <TableCell className="font-medium">{allocation.courseName}</TableCell>
+                                                <TableCell className="text-right font-mono">{allocation.allocatedAmount.toFixed(2)}</TableCell>
+                                                <TableCell>
+                                                    {allocation.payment.allocatedAt ? format(parseISO(allocation.payment.allocatedAt), 'dd MMM yyyy') : 'N/A'}
                                                 </TableCell>
+                                                <TableCell className="font-mono">{allocation.payment.paymentNumber ?? 'N/A'}</TableCell>
                                             </TableRow>
-                                        )}
-                                    </TableBody>
-                                </Table>
-                            </CardContent>
-                        </Card>
-                    )}
+                                        ))
+                                    ) : (
+                                        <TableRow>
+                                            <TableCell colSpan={4} className="h-24 text-center">
+                                                No allocation history found.
+                                            </TableCell>
+                                        </TableRow>
+                                    )}
+                                </TableBody>
+                            </Table>
+                        </CardContent>
+                    </Card>
                  </>
             )}
 

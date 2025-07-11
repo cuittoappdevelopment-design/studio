@@ -10,7 +10,7 @@ import type { AllClassResults } from '@/app/admin/dashboard/classes/[id]/results
 import type { CourseWithPrice } from '@/app/admin/dashboard/prices/actions';
 import Link from 'next/link';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { AlertCircle, History, School, CheckCircle, Clock, Wallet, FileText, Award, Eye } from 'lucide-react';
+import { AlertCircle, History, School, CheckCircle, Clock, Wallet, FileText, Award } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -18,9 +18,6 @@ import { format, parseISO, isBefore, isAfter, endOfDay } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { getCourseById } from '@/app/admin/dashboard/courses/actions';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Label } from '@/components/ui/label';
-import { Slider } from '@/components/ui/slider';
 
 
 function HistorySkeleton() {
@@ -88,9 +85,6 @@ export default function ClassHistoryPage() {
     const [error, setError] = useState<string | null>(null);
     const [courseDetails, setCourseDetails] = useState<Record<string, any>>({});
     
-    const [isSheetViewVisible, setIsSheetViewVisible] = useState(false);
-    const [viewingSheetUri, setViewingSheetUri] = useState<string | null>(null);
-    const [zoomLevel, setZoomLevel] = useState([1]);
 
      useEffect(() => {
         const fetchUserAndDashboardData = async () => {
@@ -136,12 +130,6 @@ export default function ClassHistoryPage() {
     const isStudent = user?.roles.includes('student');
 
     const coursePriceMap = new Map(dashboardData?.coursesWithPrices.map(c => [c.id, c.price]));
-
-    const handleViewSheetClick = (imageUri: string) => {
-        setViewingSheetUri(imageUri);
-        setZoomLevel([1]);
-        setIsSheetViewVisible(true);
-    };
 
     return (
         <div className="p-4 md:p-8">
@@ -192,7 +180,6 @@ export default function ClassHistoryPage() {
                                                     const status = getClassStatus(cls.startDate, cls.endDate);
                                                     const studentResult = dashboardData.allResults[cls.id]?.[user.id];
                                                     const hasResults = studentResult && Object.keys(studentResult.modules || {}).length > 0;
-                                                    const resultSheetImageUri = studentResult?.resultSheetImageUri;
                                                     const price = coursePriceMap.get(cls.courseId);
                                                     const course = courseDetails[cls.courseId];
                                                     const finalMark = course ? calculateStudentAverage(course.modules, studentResult) : null;
@@ -227,12 +214,6 @@ export default function ClassHistoryPage() {
                                                                             <Link href={`/dashboard/certificate/${cls.id}`}>
                                                                                 <Award className="mr-2 h-4 w-4" /> Certificate
                                                                             </Link>
-                                                                        </Button>
-                                                                    )}
-                                                                    {resultSheetImageUri && (
-                                                                        <Button variant="outline" size="icon" onClick={() => handleViewSheetClick(resultSheetImageUri)}>
-                                                                            <Eye className="h-4 w-4" />
-                                                                            <span className="sr-only">View Result Sheet</span>
                                                                         </Button>
                                                                     )}
                                                                 </div>
@@ -282,33 +263,6 @@ export default function ClassHistoryPage() {
                         </>
                     ))
                 )}
-
-                <Dialog open={isSheetViewVisible} onOpenChange={setIsSheetViewVisible}>
-                    <DialogContent className="sm:max-w-2xl">
-                        <DialogHeader>
-                            <DialogTitle>Scanned Result Sheet</DialogTitle>
-                            <DialogDescription>
-                                This is the original document uploaded for your results. Use the slider to zoom.
-                            </DialogDescription>
-                        </DialogHeader>
-                        <div className="p-4 border rounded-md w-full h-96 overflow-auto bg-muted">
-                            <img src={viewingSheetUri || ''} alt="Scanned Result Sheet" className="transition-transform duration-200 origin-top-left" style={{ transform: `scale(${zoomLevel[0]})` }} />
-                        </div>
-                        <DialogFooter className="sm:justify-start">
-                            <div className="flex items-center gap-4 w-full">
-                                <Label>Zoom</Label>
-                                <Slider
-                                    defaultValue={[1]}
-                                    value={zoomLevel}
-                                    onValueChange={setZoomLevel}
-                                    min={0.5}
-                                    max={3}
-                                    step={0.1}
-                                />
-                            </div>
-                        </DialogFooter>
-                    </DialogContent>
-                </Dialog>
             </div>
         </div>
     );
