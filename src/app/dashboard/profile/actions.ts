@@ -3,6 +3,10 @@
 import { firestore } from '@/lib/firebase';
 import { collection, query, where, getDocs, limit } from 'firebase/firestore';
 import type { UserData } from '@/app/admin/dashboard/actions';
+import { getPaymentsForStudent } from '@/app/admin/dashboard/finance/actions';
+import { getClassesForStudent } from '@/app/admin/dashboard/classes/actions';
+import { getAllClassResults } from '@/app/admin/dashboard/classes/[id]/results/actions';
+import { getCoursesWithCurrentPrices } from '@/app/admin/dashboard/prices/actions';
 
 export async function getUserProfileByEmail(email: string): Promise<UserData | null> {
     if (!email) {
@@ -46,4 +50,35 @@ export async function getUserProfileByEmail(email: string): Promise<UserData | n
         }
         return null;
     }
+}
+
+export async function getStudentDashboardData(studentId: string) {
+    if (!studentId) {
+        return {
+            paymentHistory: [],
+            classHistory: [],
+            allResults: {},
+            coursesWithPrices: [],
+        };
+    }
+
+    // Await all promises in parallel for better performance
+    const [
+        paymentHistory,
+        classHistory,
+        allResults,
+        coursesWithPrices
+    ] = await Promise.all([
+        getPaymentsForStudent(studentId),
+        getClassesForStudent(studentId),
+        getAllClassResults(),
+        getCoursesWithCurrentPrices()
+    ]);
+
+    return {
+        paymentHistory,
+        classHistory,
+        allResults,
+        coursesWithPrices,
+    };
 }

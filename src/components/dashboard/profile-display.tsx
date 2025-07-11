@@ -15,6 +15,9 @@ function getRoleBadgeVariant(role: string) {
     switch (role) {
         case 'admin':
             return 'default';
+        case 'supervisor':
+        case 'admin_clerk':
+            return 'secondary';
         case 'employee':
             return 'secondary';
         case 'student':
@@ -32,7 +35,7 @@ export default function ProfileDisplay({ user }: ProfileDisplayProps) {
     const isUserOnly = user.roles.includes('user') && !isStudent && !isEmployee;
 
     return (
-        <Card className="max-w-2xl mx-auto">
+        <Card className="max-w-4xl mx-auto">
             <CardHeader>
                 <div className="flex items-center gap-4">
                     <div className="bg-primary text-primary-foreground rounded-full p-3">
@@ -47,9 +50,11 @@ export default function ProfileDisplay({ user }: ProfileDisplayProps) {
                     {user.roles.map(role => (
                         <Badge key={role} variant={getRoleBadgeVariant(role)} className="capitalize text-sm py-1 px-3">
                             {role === 'admin' && <Shield className="mr-1.5 h-4 w-4" />}
+                            {role === 'supervisor' && <Shield className="mr-1.5 h-4 w-4" />}
+                            {role === 'admin_clerk' && <Shield className="mr-1.5 h-4 w-4" />}
                             {role === 'employee' && <Building className="mr-1.5 h-4 w-4" />}
                             {role === 'student' && <User className="mr-1.5 h-4 w-4" />}
-                            {role}
+                            {role.replace('_', ' ')}
                         </Badge>
                     ))}
                 </div>
