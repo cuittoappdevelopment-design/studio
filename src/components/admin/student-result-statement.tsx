@@ -86,7 +86,7 @@ export default function StudentResultStatement({
 
 
     return (
-        <Card ref={cardRef} className="print-statement p-4 sm:p-8 print:border-none print:shadow-none bg-background">
+        <Card ref={cardRef} className="p-4 sm:p-8 print:border-none print:shadow-none bg-background">
             <header className="flex justify-between items-start mb-8">
                 <div>
                     <h1 className="text-2xl font-bold font-headline">{companyDetails?.appName || 'Statement of Results'}</h1>
