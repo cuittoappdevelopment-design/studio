@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -15,7 +16,7 @@ import {
   SidebarSeparator,
   SidebarTrigger,
 } from '@/components/ui/sidebar';
-import { BotMessageSquare, User, Settings, LogOut } from 'lucide-react';
+import { BotMessageSquare, User, Settings, LogOut, History } from 'lucide-react';
 import { Logo } from '@/components/logo';
 
 export default function DashboardLayout({
@@ -48,10 +49,18 @@ export default function DashboardLayout({
               </SidebarMenuButton>
             </SidebarMenuItem>
             <SidebarMenuItem>
-              <SidebarMenuButton asChild isActive={pathname === '/dashboard/profile'} tooltip="My Profile">
+              <SidebarMenuButton asChild isActive={pathname === '/dashboard/profile'} tooltip="Personal Information">
                  <Link href="/dashboard/profile">
                     <User />
-                    <span>My Profile</span>
+                    <span>Personal Information</span>
+                 </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem>
+              <SidebarMenuButton asChild isActive={pathname === '/dashboard/class-history'} tooltip="Class History">
+                 <Link href="/dashboard/class-history">
+                    <History />
+                    <span>Class History</span>
                  </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
