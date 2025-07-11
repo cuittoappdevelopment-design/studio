@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from 'next/link';
@@ -68,8 +69,11 @@ export default function AdminDashboardClientLayout({
   return (
     <SidebarProvider>
       <Sidebar>
-        <SidebarHeader>
+        <SidebarHeader className="flex items-center justify-between">
           <Logo appName={companyDetails?.appName} logoUrl={companyDetails?.logoUrl} />
+           <div className="hidden md:block">
+            <SidebarTrigger />
+          </div>
         </SidebarHeader>
         <SidebarContent>
           <SidebarMenu>
