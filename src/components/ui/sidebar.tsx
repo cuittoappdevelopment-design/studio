@@ -183,7 +183,7 @@ const Sidebar = React.forwardRef<
     {
       side = "left",
       variant = "sidebar",
-      collapsible = "offcanvas",
+      collapsible = "icon",
       className,
       children,
       ...props
@@ -267,6 +267,7 @@ const Sidebar = React.forwardRef<
           >
             {children}
           </div>
+          <SidebarRail />
         </div>
       </div>
     )
