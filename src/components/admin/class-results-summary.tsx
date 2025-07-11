@@ -226,7 +226,7 @@ export default function ClassResultsSummary({ classData, course, savedResults }:
                         </Card>
                     </div>
 
-                    <div className="mt-8 md:mt-0">
+                    <div className="mt-8 md:mt-0 md:w-40">
                          <Card className="print:border-none print:shadow-none">
                             <CardHeader className="print:p-0">
                                 <CardTitle className="text-base print:text-xs">Module Legend</CardTitle>
