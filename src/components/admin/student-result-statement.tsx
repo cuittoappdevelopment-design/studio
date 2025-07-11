@@ -1,14 +1,16 @@
 
 'use client';
 
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { Card } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from "@/components/ui/table";
 import { format, parseISO } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { Printer } from 'lucide-react';
+import { Printer, Download, Loader2 } from 'lucide-react';
 import Image from 'next/image';
+import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
 
 import type { EnrolledStudent, ClassData } from '@/app/admin/dashboard/classes/actions';
 import type { Course } from '@/app/admin/dashboard/courses/actions';
@@ -60,6 +62,7 @@ export default function StudentResultStatement({
     totalRankedStudents,
 }: StudentResultStatementProps) {
     const cardRef = useRef<HTMLDivElement>(null);
+    const [isDownloading, setIsDownloading] = useState(false);
     const courseModules = course.modules || [];
     const studentOverallAverage = calculateStudentAverage(courseModules, studentResults);
 
@@ -99,6 +102,44 @@ export default function StudentResultStatement({
             printWindow.print();
             printWindow.close();
         }, 250);
+    };
+
+    const handleDownload = async () => {
+        const elementToCapture = cardRef.current;
+        if (!elementToCapture) return;
+
+        setIsDownloading(true);
+
+        const canvas = await html2canvas(elementToCapture, {
+            scale: 2, // Higher scale for better quality
+        });
+        
+        const imgData = canvas.toDataURL('image/png');
+        
+        const pdf = new jsPDF('p', 'mm', 'a4');
+        const pdfWidth = pdf.internal.pageSize.getWidth();
+        const pdfHeight = pdf.internal.pageSize.getHeight();
+
+        const canvasWidth = canvas.width;
+        const canvasHeight = canvas.height;
+        const ratio = canvasWidth / canvasHeight;
+
+        let imgWidth = pdfWidth;
+        let imgHeight = imgWidth / ratio;
+        
+        // If the image is too tall, scale it down to fit the page height
+        if (imgHeight > pdfHeight) {
+            imgHeight = pdfHeight;
+            imgWidth = imgHeight * ratio;
+        }
+        
+        const xOffset = (pdfWidth - imgWidth) / 2;
+        const yOffset = (pdfHeight - imgHeight) / 2;
+
+        pdf.addImage(imgData, 'PNG', xOffset, yOffset, imgWidth, imgHeight);
+        pdf.save(`Statement-of-Results-${student.studentName.replace(/\s/g, '-')}.pdf`);
+        
+        setIsDownloading(false);
     };
 
 
@@ -201,7 +242,20 @@ export default function StudentResultStatement({
                 </div>
             </main>
             
-            <div className="mt-8 text-right print-hidden-in-child">
+            <div className="mt-8 text-right print-hidden-in-child flex items-center justify-end gap-2">
+                <Button onClick={handleDownload} variant="outline" size="sm" disabled={isDownloading}>
+                    {isDownloading ? (
+                        <>
+                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                            Downloading...
+                        </>
+                    ) : (
+                        <>
+                            <Download className="mr-2 h-4 w-4" />
+                            Download
+                        </>
+                    )}
+                </Button>
                 <Button onClick={handlePrint} variant="outline" size="sm">
                     <Printer className="mr-2 h-4 w-4" />
                     Print This Statement
