@@ -151,8 +151,8 @@ export default function ClassResultsSummary({ classData, course, savedResults }:
                 </CardContent>
             </Card>
             <div ref={printRef}>
-                <div className="grid md:grid-cols-12 md:gap-8 print:grid print:grid-cols-12 print:gap-8">
-                    <div className="md:col-span-10 print:col-span-10">
+                <div className="grid grid-cols-1 md:grid-cols-12 md:gap-8 print:grid print:grid-cols-12 print:gap-4">
+                    <div className="md:col-span-9 lg:col-span-10 print:col-span-10">
                         <Card className="print:border-none print:shadow-none">
                             <CardHeader>
                                 <div>
@@ -239,7 +239,7 @@ export default function ClassResultsSummary({ classData, course, savedResults }:
                         </Card>
                     </div>
 
-                    <div className="md:col-span-2 print:col-span-2 mt-8 md:mt-0">
+                    <div className="md:col-span-3 lg:col-span-2 print:col-span-2 mt-8 md:mt-0">
                         <Card className="print:border-none print:shadow-none">
                             <CardHeader className="print:p-0">
                                 <CardTitle className="text-base print:text-xs">Module Legend</CardTitle>
@@ -268,4 +268,5 @@ export default function ClassResultsSummary({ classData, course, savedResults }:
             </div>
         </div>
     );
-}
+
+    
