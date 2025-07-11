@@ -129,8 +129,8 @@ export default function ClassHistoryPage() {
                                             <TableRow>
                                                 <TableHead>Course</TableHead>
                                                 <TableHead>Dates</TableHead>
-                                                <TableHead>Status</TableHead>
                                                 <TableHead className="text-right">Price</TableHead>
+                                                <TableHead>Status</TableHead>
                                                 <TableHead>Results</TableHead>
                                             </TableRow>
                                         </TableHeader>
@@ -146,10 +146,10 @@ export default function ClassHistoryPage() {
                                                         <TableRow key={cls.id}>
                                                             <TableCell><div className="font-medium">{cls.courseName}</div></TableCell>
                                                             <TableCell>{format(parseISO(cls.startDate), 'dd MMM yyyy')} - {format(parseISO(cls.endDate), 'dd MMM yyyy')}</TableCell>
-                                                            <TableCell><Badge variant="outline" className={status.className}>{status.icon}{status.text}</Badge></TableCell>
                                                             <TableCell className="text-right font-mono">
                                                                 {price !== undefined ? price.toFixed(2) : 'N/A'}
                                                             </TableCell>
+                                                            <TableCell><Badge variant="outline" className={status.className}>{status.icon}{status.text}</Badge></TableCell>
                                                             <TableCell>
                                                                 {hasResults ? (
                                                                     <Badge className="bg-green-100 text-green-800 hover:bg-green-100/80"><CheckCircle className="mr-1.5 h-3 w-3" />Captured</Badge>
