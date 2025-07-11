@@ -107,7 +107,7 @@ export default function ClassResultsSummary({ classData, course, savedResults }:
             })
             .join('');
 
-        const pageStyle = `@page { size: ${orientation}; margin: 1cm; } @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .print\\:hidden { display: none !important; } .print\\:block { display: block !important; } .print\\:grid { display: grid !important; } .print\\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; } .print\\:col-span-2 { grid-column: span 2 / span 2 !important; } .print\\:border-none { border: none !important; } .print\\:shadow-none { box-shadow: none !important; } .print\\:p-0 { padding: 0 !important; } .print\\:text-xs { font-size: 0.75rem !important; line-height: 1rem !important; } }`;
+        const pageStyle = `@page { size: ${orientation}; margin: 1cm; } @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .print\\:hidden { display: none !important; } .print\\:block { display: block !important; } .print\\:grid { display: grid !important; } .print\\:grid-cols-12 { grid-template-columns: repeat(12, minmax(0, 1fr)) !important; } .print\\:col-span-10 { grid-column: span 10 / span 10 !important; } .print\\:col-span-2 { grid-column: span 2 / span 2 !important; } .print\\:border-none { border: none !important; } .print\\:shadow-none { box-shadow: none !important; } .print\\:p-0 { padding: 0 !important; } .print\\:text-xs { font-size: 0.75rem !important; line-height: 1rem !important; } }`;
 
         printWindow.document.write(`<html><head><title>Print Report</title><style>${styles}${pageStyle}</style></head><body>`);
         printWindow.document.write(printContent.innerHTML);
@@ -151,120 +151,118 @@ export default function ClassResultsSummary({ classData, course, savedResults }:
                 </CardContent>
             </Card>
             <div ref={printRef}>
-                <div className="flex justify-end">
-                    <div className="inline-grid grid-cols-1 md:grid-cols-3 md:gap-8 print:grid print:grid-cols-3 print:gap-8">
-                        <div className="md:col-span-2 print:col-span-2">
-                            <Card className="print:border-none print:shadow-none">
-                                <CardHeader>
-                                    <div>
-                                        <CardTitle className="text-2xl font-bold font-headline">Results Summary</CardTitle>
-                                        <CardDescription>
-                                            Showing final results for class #{classData.classIdNumber} - {classData.courseName}
-                                            <br />
-                                            Completed on {format(parseISO(classData.endDate), 'PPP')}
-                                        </CardDescription>
-                                    </div>
-                                </CardHeader>
-                                <CardContent>
-                                    {classData.enrolledStudents.length === 0 ? (
-                                        <p className="text-muted-foreground text-center py-8">No students were enrolled in this class.</p>
-                                    ) : (
-                                        <div className="overflow-x-auto">
-                                            <TooltipProvider>
-                                                <Table>
-                                                    <TableHeader>
-                                                        <TableRow>
-                                                            <TableHead className="w-[200px] sticky left-0 bg-background z-10 print:bg-white">Student</TableHead>
-                                                            {courseModules.map((module, index) => (
-                                                                <TableHead key={module.id} className="text-center min-w-[50px] font-mono">
-                                                                    <Tooltip>
-                                                                        <TooltipTrigger asChild>
-                                                                            <span>{index + 1}</span>
-                                                                        </TooltipTrigger>
-                                                                        <TooltipContent>
-                                                                            <p>{module.name}</p>
-                                                                        </TooltipContent>
-                                                                    </Tooltip>
-                                                                </TableHead>
-                                                            ))}
-                                                            <TableHead className="text-center font-bold sticky right-0 bg-background z-10 print:bg-white">Student Average</TableHead>
-                                                        </TableRow>
-                                                    </TableHeader>
-                                                    <TableBody>
-                                                        {classData.enrolledStudents.map(student => {
-                                                            const studentAverage = getStudentAverage(student.studentId, courseModules, savedResults);
+                <div className="grid md:grid-cols-12 md:gap-8 print:grid print:grid-cols-12 print:gap-8">
+                    <div className="md:col-span-10 print:col-span-10">
+                        <Card className="print:border-none print:shadow-none">
+                            <CardHeader>
+                                <div>
+                                    <CardTitle className="text-2xl font-bold font-headline">Results Summary</CardTitle>
+                                    <CardDescription>
+                                        Showing final results for class #{classData.classIdNumber} - {classData.courseName}
+                                        <br />
+                                        Completed on {format(parseISO(classData.endDate), 'PPP')}
+                                    </CardDescription>
+                                </div>
+                            </CardHeader>
+                            <CardContent>
+                                {classData.enrolledStudents.length === 0 ? (
+                                    <p className="text-muted-foreground text-center py-8">No students were enrolled in this class.</p>
+                                ) : (
+                                    <div className="overflow-x-auto">
+                                        <TooltipProvider>
+                                            <Table>
+                                                <TableHeader>
+                                                    <TableRow>
+                                                        <TableHead className="w-[200px] sticky left-0 bg-background z-10 print:bg-white">Student</TableHead>
+                                                        {courseModules.map((module, index) => (
+                                                            <TableHead key={module.id} className="text-center min-w-[50px] font-mono">
+                                                                <Tooltip>
+                                                                    <TooltipTrigger asChild>
+                                                                        <span>{index + 1}</span>
+                                                                    </TooltipTrigger>
+                                                                    <TooltipContent>
+                                                                        <p>{module.name}</p>
+                                                                    </TooltipContent>
+                                                                </Tooltip>
+                                                            </TableHead>
+                                                        ))}
+                                                        <TableHead className="text-center font-bold sticky right-0 bg-background z-10 print:bg-white">Student Average</TableHead>
+                                                    </TableRow>
+                                                </TableHeader>
+                                                <TableBody>
+                                                    {classData.enrolledStudents.map(student => {
+                                                        const studentAverage = getStudentAverage(student.studentId, courseModules, savedResults);
+                                                        return (
+                                                            <TableRow key={student.studentId}>
+                                                                <TableCell className="font-medium sticky left-0 bg-background z-10 print:bg-white">
+                                                                    {student.studentName}
+                                                                    <div className="text-xs text-muted-foreground">{student.studentNumber}</div>
+                                                                </TableCell>
+                                                                {courseModules.map((module, index) => {
+                                                                    const result = getModuleResult(student.studentId, module.id, savedResults);
+                                                                    return (
+                                                                        <TableCell key={module.id} className="text-center font-mono">
+                                                                            {result !== null ? (
+                                                                                <span className={cn(result < 60 && 'text-destructive')}>{result.toFixed(2)}%</span>
+                                                                            ) : '-'}
+                                                                        </TableCell>
+                                                                    );
+                                                                })}
+                                                                <TableCell className="text-center font-mono font-bold sticky right-0 bg-background z-10 print:bg-white">
+                                                                    {studentAverage !== null ? (
+                                                                        <span className={cn(studentAverage < 60 && 'text-destructive font-bold')}>{studentAverage.toFixed(2)}%</span>
+                                                                    ) : '-'}
+                                                                </TableCell>
+                                                            </TableRow>
+                                                        );
+                                                    })}
+                                                </TableBody>
+                                                <TableFooter>
+                                                    <TableRow className="bg-muted/50 hover:bg-muted/50">
+                                                        <TableHead className="sticky left-0 bg-muted/50 z-10 print:bg-gray-100">Module Averages</TableHead>
+                                                        {courseModules.map(module => {
+                                                            const moduleAverage = getOverallModuleAverage(module.id, classData.enrolledStudents, savedResults);
                                                             return (
-                                                                <TableRow key={student.studentId}>
-                                                                    <TableCell className="font-medium sticky left-0 bg-background z-10 print:bg-white">
-                                                                        {student.studentName}
-                                                                        <div className="text-xs text-muted-foreground">{student.studentNumber}</div>
-                                                                    </TableCell>
-                                                                    {courseModules.map((module, index) => {
-                                                                        const result = getModuleResult(student.studentId, module.id, savedResults);
-                                                                        return (
-                                                                            <TableCell key={module.id} className="text-center font-mono">
-                                                                                {result !== null ? (
-                                                                                    <span className={cn(result < 60 && 'text-destructive')}>{result.toFixed(2)}%</span>
-                                                                                ) : '-'}
-                                                                            </TableCell>
-                                                                        );
-                                                                    })}
-                                                                    <TableCell className="text-center font-mono font-bold sticky right-0 bg-background z-10 print:bg-white">
-                                                                        {studentAverage !== null ? (
-                                                                            <span className={cn(studentAverage < 60 && 'text-destructive font-bold')}>{studentAverage.toFixed(2)}%</span>
-                                                                        ) : '-'}
-                                                                    </TableCell>
-                                                                </TableRow>
+                                                                <TableHead key={module.id} className="text-center font-mono font-bold">
+                                                                    {moduleAverage !== null ? `${moduleAverage.toFixed(2)}%` : '-'}
+                                                                </TableHead>
                                                             );
                                                         })}
-                                                    </TableBody>
-                                                    <TableFooter>
-                                                        <TableRow className="bg-muted/50 hover:bg-muted/50">
-                                                            <TableHead className="sticky left-0 bg-muted/50 z-10 print:bg-gray-100">Module Averages</TableHead>
-                                                            {courseModules.map(module => {
-                                                                const moduleAverage = getOverallModuleAverage(module.id, classData.enrolledStudents, savedResults);
-                                                                return (
-                                                                    <TableHead key={module.id} className="text-center font-mono font-bold">
-                                                                        {moduleAverage !== null ? `${moduleAverage.toFixed(2)}%` : '-'}
-                                                                    </TableHead>
-                                                                );
-                                                            })}
-                                                            <TableHead className="sticky right-0 bg-muted/50 z-10 print:bg-gray-100"></TableHead>
-                                                        </TableRow>
-                                                    </TableFooter>
-                                                </Table>
-                                            </TooltipProvider>
-                                        </div>
-                                    )}
-                                </CardContent>
-                            </Card>
-                        </div>
+                                                        <TableHead className="sticky right-0 bg-muted/50 z-10 print:bg-gray-100"></TableHead>
+                                                    </TableRow>
+                                                </TableFooter>
+                                            </Table>
+                                        </TooltipProvider>
+                                    </div>
+                                )}
+                            </CardContent>
+                        </Card>
+                    </div>
 
-                        <div className="mt-8 md:mt-0 md:w-48">
-                            <Card className="print:border-none print:shadow-none">
-                                <CardHeader className="print:p-0">
-                                    <CardTitle className="text-base print:text-xs">Module Legend</CardTitle>
-                                </CardHeader>
-                                <CardContent className="p-0">
-                                    <Table>
-                                        <TableHeader>
-                                            <TableRow className="print:text-xs">
-                                                <TableHead className="w-[30px] h-auto p-1 print:p-0.5">#</TableHead>
-                                                <TableHead className="h-auto p-1 print:p-0.5">Module Name</TableHead>
+                    <div className="md:col-span-2 print:col-span-2 mt-8 md:mt-0">
+                        <Card className="print:border-none print:shadow-none">
+                            <CardHeader className="print:p-0">
+                                <CardTitle className="text-base print:text-xs">Module Legend</CardTitle>
+                            </CardHeader>
+                            <CardContent className="p-0">
+                                <Table>
+                                    <TableHeader>
+                                        <TableRow className="print:text-xs">
+                                            <TableHead className="w-[30px] h-auto p-1 print:p-0.5">#</TableHead>
+                                            <TableHead className="h-auto p-1 print:p-0.5">Module Name</TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {courseModules.map((module, index) => (
+                                            <TableRow key={module.id} className="text-xs print:text-xs">
+                                                <TableCell className="font-mono p-1 print:p-0.5">{index + 1}</TableCell>
+                                                <TableCell className="p-1 print:p-0.5">{module.name}</TableCell>
                                             </TableRow>
-                                        </TableHeader>
-                                        <TableBody>
-                                            {courseModules.map((module, index) => (
-                                                <TableRow key={module.id} className="text-xs print:text-xs">
-                                                    <TableCell className="font-mono p-1 print:p-0.5">{index + 1}</TableCell>
-                                                    <TableCell className="p-1 print:p-0.5">{module.name}</TableCell>
-                                                </TableRow>
-                                            ))}
-                                        </TableBody>
-                                    </Table>
-                                </CardContent>
-                            </Card>
-                        </div>
+                                        ))}
+                                    </TableBody>
+                                </Table>
+                            </CardContent>
+                        </Card>
                     </div>
                 </div>
             </div>
