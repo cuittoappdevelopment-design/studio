@@ -6,6 +6,9 @@
 // For demonstration purposes in Firebase Studio, we'll simulate a logged-in user
 // by checking localStorage on the client-side, but this is NOT secure for production.
 // The server-side functions here will return a mock session.
+import { collection, query, where, getDocs, limit } from "firebase/firestore";
+import { firestore } from "./firebase";
+
 
 type User = {
     name?: string | null;
@@ -27,16 +30,26 @@ export async function auth(): Promise<Session | null> {
     // This is a significant limitation of this mock setup.
     
     // Let's return a mock user for demonstration on pages that need it.
-    // NOTE: This will not reflect the *actual* logged-in user and is for
-    // demonstration purposes only.
+    // NOTE: This will not reflect the *actual* logged-in user but will find the FIRST
+    // student in the database to ensure server-side lookups succeed.
     if (process.env.NODE_ENV === 'development') {
-        // console.warn("Using mock authentication in development.");
-        return {
-            user: {
-                // This email should exist in your Firestore 'users' collection for features to work
-                email: 'jane.doe@example.com' 
-            },
-            expires: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+        try {
+            const usersRef = collection(firestore, 'users');
+            const q = query(usersRef, where('roles', 'array-contains', 'student'), limit(1));
+            const querySnapshot = await getDocs(q);
+
+            if (!querySnapshot.empty) {
+                const studentUser = querySnapshot.docs[0].data();
+                 return {
+                    user: {
+                        email: studentUser.email 
+                    },
+                    expires: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+                }
+            }
+        } catch (e) {
+            console.error("Mock auth error:", e);
+            return null;
         }
     }
 
