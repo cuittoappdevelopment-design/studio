@@ -8,14 +8,16 @@ import type { Payment } from '@/app/admin/dashboard/finance/actions';
 import type { ClassData } from '@/app/admin/dashboard/classes/actions';
 import type { AllClassResults } from '@/app/admin/dashboard/classes/[id]/results/actions';
 import type { CourseWithPrice } from '@/app/admin/dashboard/prices/actions';
-
+import Link from 'next/link';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { AlertCircle, History, School, CheckCircle, Clock, Wallet } from 'lucide-react';
+import { AlertCircle, History, School, CheckCircle, Clock, Wallet, FileText, Award } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { format, parseISO, isBefore, isAfter, endOfDay } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { getCourseById } from '@/app/admin/dashboard/courses/actions';
 
 function HistorySkeleton() {
     return (
@@ -29,6 +31,30 @@ function HistorySkeleton() {
         </Card>
     )
 }
+
+const calculateStudentAverage = (courseModules: any[], studentResults: any): number | null => {
+    if (!courseModules || courseModules.length === 0 || !studentResults) return null;
+    
+    const calculateModuleAverage = (finalMark?: number, practicalMark?: number): number | null => {
+        const marks = [];
+        if (finalMark !== undefined && finalMark !== null) marks.push(finalMark);
+        if (practicalMark !== undefined && practicalMark !== null) marks.push(practicalMark);
+        if (marks.length === 0) return null;
+        const sum = marks.reduce((acc, mark) => acc + mark, 0);
+        return sum / marks.length;
+    };
+
+    const moduleAverages = courseModules.map(module => {
+        const moduleResult = studentResults.modules?.[module.id];
+        if (!moduleResult) return null;
+        return calculateModuleAverage(moduleResult.finalMark, moduleResult.practicalMark);
+    }).filter((avg): avg is number => avg !== null);
+
+    if (moduleAverages.length === 0) return null;
+    const sum = moduleAverages.reduce((acc, avg) => acc + avg, 0);
+    return sum / moduleAverages.length;
+};
+
 
 function getClassStatus(startDate: string, endDate: string): { text: 'Upcoming' | 'Active' | 'Completed'; icon: React.ReactNode; className: string } {
     const now = new Date();
@@ -56,8 +82,9 @@ export default function ClassHistoryPage() {
     const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    const [courseDetails, setCourseDetails] = useState<Record<string, any>>({});
 
-    useEffect(() => {
+     useEffect(() => {
         const fetchUserAndDashboardData = async () => {
             const email = localStorage.getItem('loggedInUserEmail');
             if (!email) {
@@ -73,6 +100,16 @@ export default function ClassHistoryPage() {
                 if (profile?.roles.includes('student')) {
                     const data = await getStudentDashboardData(profile.id);
                     setDashboardData(data);
+                    
+                    const courseDataMap: Record<string, any> = {};
+                    for (const cls of data.classHistory) {
+                        if (!courseDataMap[cls.courseId]) {
+                            const course = await getCourseById(cls.courseId);
+                            courseDataMap[cls.courseId] = course;
+                        }
+                    }
+                    setCourseDetails(courseDataMap);
+
                 } else if (!profile) {
                     setError('Could not find a profile for the logged-in user.');
                 }
@@ -94,7 +131,7 @@ export default function ClassHistoryPage() {
 
     return (
         <div className="p-4 md:p-8">
-             <div className="max-w-4xl mx-auto space-y-8">
+             <div className="max-w-6xl mx-auto space-y-8">
                 <div className="mb-8">
                     <h1 className="text-3xl font-bold font-headline">Class & Payment History</h1>
                     <p className="text-muted-foreground mt-1">
@@ -132,6 +169,7 @@ export default function ClassHistoryPage() {
                                                 <TableHead className="text-right">Price</TableHead>
                                                 <TableHead>Status</TableHead>
                                                 <TableHead>Results</TableHead>
+                                                <TableHead className="text-center">Actions</TableHead>
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
@@ -141,6 +179,9 @@ export default function ClassHistoryPage() {
                                                     const studentResult = dashboardData.allResults[cls.id]?.[user.id];
                                                     const hasResults = studentResult && Object.keys(studentResult.modules || {}).length > 0;
                                                     const price = coursePriceMap.get(cls.courseId);
+                                                    const course = courseDetails[cls.courseId];
+                                                    const finalMark = course ? calculateStudentAverage(course.modules, studentResult) : null;
+                                                    const hasPassed = finalMark !== null && finalMark >= 60;
                                                     
                                                     return (
                                                         <TableRow key={cls.id}>
@@ -157,12 +198,30 @@ export default function ClassHistoryPage() {
                                                                     <Badge variant="outline">Pending</Badge>
                                                                 )}
                                                             </TableCell>
+                                                            <TableCell className="text-center">
+                                                                {hasResults && (
+                                                                    <div className="flex gap-2 justify-center">
+                                                                        <Button asChild variant="outline" size="sm">
+                                                                            <Link href={`/dashboard/results/${cls.id}`}>
+                                                                                <FileText className="mr-2 h-4 w-4" /> View Statement
+                                                                            </Link>
+                                                                        </Button>
+                                                                        {hasPassed && (
+                                                                            <Button asChild variant="outline" size="sm">
+                                                                                <Link href={`/dashboard/certificate/${cls.id}`}>
+                                                                                    <Award className="mr-2 h-4 w-4" /> View Certificate
+                                                                                </Link>
+                                                                            </Button>
+                                                                        )}
+                                                                    </div>
+                                                                )}
+                                                            </TableCell>
                                                         </TableRow>
                                                     );
                                                 })
                                             ) : (
                                                 <TableRow>
-                                                    <TableCell colSpan={5} className="h-24 text-center">No class history found.</TableCell>
+                                                    <TableCell colSpan={6} className="h-24 text-center">No class history found.</TableCell>
                                                 </TableRow>
                                             )}
                                         </TableBody>
