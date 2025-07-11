@@ -64,21 +64,22 @@ export default function StudentResultStatement({
     const studentOverallAverage = calculateStudentAverage(courseModules, studentResults);
 
     const handlePrint = () => {
-        if (!cardRef.current) return;
-        
         const cardElement = cardRef.current;
-        const body = document.body;
+        if (!cardElement) return;
 
-        const cleanup = () => {
-            body.classList.remove('print-active');
-            cardElement.classList.remove('print-visible');
-        };
-
-        window.addEventListener('afterprint', cleanup, { once: true });
-
-        body.classList.add('print-active');
+        // Temporarily add a class to the body to hide all other elements
+        document.body.classList.add('print-active');
+        // And a class to the specific card to make it visible
         cardElement.classList.add('print-visible');
         
+        // After printing is done, remove the classes
+        const cleanup = () => {
+            document.body.classList.remove('print-active');
+            cardElement.classList.remove('print-visible');
+            window.removeEventListener('afterprint', cleanup);
+        };
+        window.addEventListener('afterprint', cleanup);
+
         window.print();
     };
 
@@ -189,7 +190,7 @@ export default function StudentResultStatement({
             <div className="mt-8 text-right print:hidden">
                 <Button onClick={handlePrint} variant="outline" size="sm">
                     <Printer className="mr-2 h-4 w-4" />
-                    Print Statement
+                    Print This Statement
                 </Button>
             </div>
         </Card>

@@ -4,15 +4,14 @@
 import { getClassById, type ClassData, type EnrolledStudent } from '../../actions';
 import { getCourseById, type Course } from '../../../courses/actions';
 import { getResultsForClass, type SavedResult } from '../results/actions';
-import StudentResultStatement from '@/components/admin/student-result-statement';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { ArrowLeft, AlertCircle, Printer, UserCheck } from 'lucide-react';
+import { ArrowLeft, AlertCircle, UserCheck } from 'lucide-react';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 import { isAfter, parseISO, endOfDay } from 'date-fns';
 import { getCompanyDetails } from '@/app/admin/dashboard/company/actions';
-import PrintAllButton from '@/components/admin/print-all-button';
+import StudentResultsList from '@/components/admin/student-results-list';
 
 // Helper functions
 const calculateModuleAverage = (finalMark?: number, practicalMark?: number): number | null => {
@@ -170,7 +169,6 @@ export default async function StudentResultsPage({ params }: { params: { id: str
                             For class #{classData.classIdNumber} - {classData.courseName}
                         </p>
                     </div>
-                    <PrintAllButton />
                 </div>
                 
                 {classData.enrolledStudents.length === 0 ? (
@@ -180,26 +178,15 @@ export default async function StudentResultsPage({ params }: { params: { id: str
                         </CardContent>
                     </Card>
                 ) : (
-                    <div className="space-y-8">
-                        {classData.enrolledStudents.map(student => {
-                            const studentResults = savedResults[student.studentId];
-                            if (!studentResults) return null;
-
-                            return (
-                                <StudentResultStatement
-                                    key={student.studentId}
-                                    student={student}
-                                    classData={classData}
-                                    course={course}
-                                    companyDetails={companyDetails}
-                                    studentResults={studentResults}
-                                    classModuleAverages={classModuleAverages}
-                                    studentRank={studentRanks.get(student.studentId)}
-                                    totalRankedStudents={totalRankedStudents}
-                                />
-                            );
-                        })}
-                    </div>
+                    <StudentResultsList
+                        classData={classData}
+                        course={course}
+                        companyDetails={companyDetails}
+                        savedResults={savedResults}
+                        classModuleAverages={classModuleAverages}
+                        studentRanks={studentRanks}
+                        totalRankedStudents={totalRankedStudents}
+                    />
                 )}
             </div>
         </div>

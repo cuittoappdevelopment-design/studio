@@ -104,4 +104,28 @@
     size: A4;
     margin: 1.5cm;
   }
+  .print-active .print-visible {
+    display: block !important;
+  }
+  .print-active > *:not(.print-visible) {
+    display: none !important;
+  }
+  body:not(.print-all) .statement-container {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .print-selected .statement-container:not(.is-selected) {
+    display: none;
+  }
 }
+
+body.print-active > *:not(.print-visible) {
+    display: none;
+}
+.print-statement {
+    display: none;
+}
+body.print-active .print-statement {
+    display: block !important;
+}
+
