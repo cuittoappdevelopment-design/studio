@@ -10,7 +10,7 @@ import type { AllClassResults } from '@/app/admin/dashboard/classes/[id]/results
 import type { CourseWithPrice } from '@/app/admin/dashboard/prices/actions';
 import Link from 'next/link';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { AlertCircle, History, School, CheckCircle, Clock, Wallet, FileText, Award } from 'lucide-react';
+import { AlertCircle, History, School, CheckCircle, Clock, Wallet, FileText, Award, ChevronDown } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -18,6 +18,12 @@ import { format, parseISO, isBefore, isAfter, endOfDay } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { getCourseById } from '@/app/admin/dashboard/courses/actions';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 
 
 function HistorySkeleton() {
@@ -201,22 +207,32 @@ export default function ClassHistoryPage() {
                                                                 )}
                                                             </TableCell>
                                                             <TableCell className="text-center">
-                                                                <div className="flex gap-2 justify-center">
-                                                                    {hasResults && (
-                                                                        <Button asChild variant="outline" size="sm">
-                                                                            <Link href={`/dashboard/results/${cls.id}`}>
-                                                                                <FileText className="mr-2 h-4 w-4" /> Results
-                                                                            </Link>
-                                                                        </Button>
-                                                                    )}
-                                                                    {hasPassed && (
-                                                                        <Button asChild variant="outline" size="sm">
-                                                                            <Link href={`/dashboard/certificate/${cls.id}`}>
-                                                                                <Award className="mr-2 h-4 w-4" /> Certificate
-                                                                            </Link>
-                                                                        </Button>
-                                                                    )}
-                                                                </div>
+                                                                {hasResults && (
+                                                                    <DropdownMenu>
+                                                                        <DropdownMenuTrigger asChild>
+                                                                            <Button variant="outline" size="sm">
+                                                                                View
+                                                                                <ChevronDown className="ml-2 h-4 w-4" />
+                                                                            </Button>
+                                                                        </DropdownMenuTrigger>
+                                                                        <DropdownMenuContent align="end">
+                                                                            <DropdownMenuItem asChild>
+                                                                                <Link href={`/dashboard/results/${cls.id}`}>
+                                                                                    <FileText className="mr-2 h-4 w-4" />
+                                                                                    Statement of Results
+                                                                                </Link>
+                                                                            </DropdownMenuItem>
+                                                                            {hasPassed && (
+                                                                                <DropdownMenuItem asChild>
+                                                                                    <Link href={`/dashboard/certificate/${cls.id}`}>
+                                                                                        <Award className="mr-2 h-4 w-4" />
+                                                                                        Certificate of Achievement
+                                                                                    </Link>
+                                                                                </DropdownMenuItem>
+                                                                            )}
+                                                                        </DropdownMenuContent>
+                                                                    </DropdownMenu>
+                                                                )}
                                                             </TableCell>
                                                         </TableRow>
                                                     );
