@@ -108,10 +108,14 @@ export default function StudentResultsList({
             
             const buttonsToHide = elementToCapture.querySelector('.print-hidden-in-child') as HTMLElement | null;
             if (buttonsToHide) buttonsToHide.style.display = 'none';
+            const originalBgColor = elementToCapture.style.backgroundColor;
+            elementToCapture.style.backgroundColor = 'white';
 
             const canvas = await html2canvas(elementToCapture, { scale: 2 });
 
             if (buttonsToHide) buttonsToHide.style.display = '';
+            elementToCapture.style.backgroundColor = originalBgColor;
+
 
             const imgData = canvas.toDataURL('image/png');
             const ratio = canvas.width / canvas.height;
@@ -150,10 +154,15 @@ export default function StudentResultsList({
 
             const buttonsToHide = elementToCapture.querySelector('.print-hidden-in-child') as HTMLElement | null;
             if (buttonsToHide) buttonsToHide.style.display = 'none';
+            const originalBgColor = (elementToCapture as HTMLElement).style.backgroundColor;
+            (elementToCapture as HTMLElement).style.backgroundColor = 'white';
+
 
             const canvas = await html2canvas(elementToCapture as HTMLElement, { scale: 2 });
             
             if (buttonsToHide) buttonsToHide.style.display = '';
+            (elementToCapture as HTMLElement).style.backgroundColor = originalBgColor;
+
 
             const imgData = canvas.toDataURL('image/png');
             const ratio = canvas.width / canvas.height;

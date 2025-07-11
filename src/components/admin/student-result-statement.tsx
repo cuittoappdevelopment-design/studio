@@ -114,6 +114,9 @@ export default function StudentResultStatement({
         if (buttonsToHide) {
             buttonsToHide.style.display = 'none';
         }
+        
+        const originalBgColor = elementToCapture.style.backgroundColor;
+        elementToCapture.style.backgroundColor = 'white';
 
         const canvas = await html2canvas(elementToCapture, {
             scale: 2, // Higher scale for better quality
@@ -122,6 +125,7 @@ export default function StudentResultStatement({
         if (buttonsToHide) {
             buttonsToHide.style.display = ''; // Re-show the buttons
         }
+        elementToCapture.style.backgroundColor = originalBgColor;
         
         const imgData = canvas.toDataURL('image/png');
         
