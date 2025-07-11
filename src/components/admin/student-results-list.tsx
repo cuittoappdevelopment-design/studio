@@ -34,7 +34,6 @@ export default function StudentResultsList({
     totalRankedStudents
 }: StudentResultsListProps) {
     const [selectedStudents, setSelectedStudents] = useState<Set<string>>(new Set());
-    const [containerClass, setContainerClass] = useState('');
 
     const handleSelectStudent = (studentId: string, isSelected: boolean) => {
         setSelectedStudents(prev => {
@@ -58,27 +57,54 @@ export default function StudentResultsList({
     };
     
     const handlePrint = (mode: 'all' | 'selected') => {
-        const body = document.body;
-        const mainContainer = document.querySelector('.student-results-container');
-
-        if (!mainContainer) return;
-
-        body.classList.add('print-active');
-        mainContainer.classList.add('print-visible');
-        if (mode === 'all') {
-            mainContainer.classList.add('print-all');
-        } else {
-            mainContainer.classList.add('print-selected');
+        const statementsToPrint = document.querySelectorAll('.statement-container');
+        let contentToPrint = '';
+        
+        statementsToPrint.forEach(statement => {
+            const studentId = statement.getAttribute('data-student-id');
+            const isSelected = selectedStudents.has(studentId || '');
+            if (mode === 'all' || (mode === 'selected' && isSelected)) {
+                contentToPrint += statement.innerHTML;
+            }
+        });
+        
+        if (!contentToPrint) {
+            alert('No statements selected to print.');
+            return;
         }
+
+        const printWindow = window.open('', '_blank', 'height=800,width=1200');
+        if (!printWindow) {
+            alert('Please allow pop-ups for this website');
+            return;
+        }
+
+        const styles = Array.from(document.styleSheets)
+            .map(styleSheet => {
+                try {
+                    return Array.from(styleSheet.cssRules)
+                        .map(rule => rule.cssText)
+                        .join('');
+                } catch (e) {
+                    console.warn('Cannot read cross-origin stylesheet', e);
+                    return '';
+                }
+            })
+            .join('');
+
+        const pageStyle = `@page { size: A4 portrait; margin: 1.5cm; } @media print { .statement-container { page-break-inside: avoid; break-inside: avoid; } .print-hidden-in-child { display: none !important; } }`;
+
+        printWindow.document.write('<html><head><title>Print Statements</title>');
+        printWindow.document.write(`<style>${styles}${pageStyle}</style>`);
+        printWindow.document.write('</head><body>');
+        printWindow.document.write(contentToPrint);
+        printWindow.document.write('</body></html>');
+        printWindow.document.close();
         
-        const cleanup = () => {
-            body.classList.remove('print-active');
-            mainContainer.classList.remove('print-visible', 'print-all', 'print-selected');
-            window.removeEventListener('afterprint', cleanup);
-        };
-        
-        window.addEventListener('afterprint', cleanup, { once: true });
-        window.print();
+        setTimeout(() => {
+            printWindow.print();
+            printWindow.close();
+        }, 250);
     };
 
     const allStudentsHaveResults = classData.enrolledStudents.every(student => savedResults[student.studentId]);
@@ -96,8 +122,8 @@ export default function StudentResultsList({
     const isAllSelected = selectedStudents.size > 0 && selectedStudents.size === classData.enrolledStudents.length;
 
     return (
-        <div className="student-results-container space-y-8">
-            <div className="print:hidden space-y-4">
+        <div className="space-y-8">
+            <div className="space-y-4">
                 <Card>
                     <CardContent className="p-4 flex flex-col sm:flex-row items-start sm:items-center gap-4">
                         <div className="flex items-center space-x-3">
@@ -133,12 +159,10 @@ export default function StudentResultsList({
                 return (
                     <div
                         key={student.studentId}
-                        className={cn(
-                            'statement-container',
-                            selectedStudents.has(student.studentId) && 'is-selected'
-                        )}
+                        data-student-id={student.studentId}
+                        className='statement-container'
                     >
-                         <div className="flex items-center space-x-3 mb-2 print:hidden">
+                         <div className="flex items-center space-x-3 mb-2">
                             <Checkbox
                                 id={`select-${student.studentId}`}
                                 checked={selectedStudents.has(student.studentId)}

@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { useRef } from 'react';
@@ -65,30 +64,46 @@ export default function StudentResultStatement({
     const studentOverallAverage = calculateStudentAverage(courseModules, studentResults);
 
     const handlePrint = () => {
-        const body = document.body;
-        const mainContainer = document.querySelector('.student-results-container');
-        const statementCard = cardRef.current?.parentElement; // The div with .statement-container
+        const printContent = cardRef.current?.innerHTML;
+        if (!printContent) return;
 
-        if (!mainContainer || !statementCard) return;
+        const printWindow = window.open('', '_blank', 'height=800,width=1200');
+        if (!printWindow) {
+            alert('Please allow pop-ups for this website');
+            return;
+        }
 
-        body.classList.add('print-active');
-        mainContainer.classList.add('print-visible', 'print-single');
-        statementCard.classList.add('is-selected');
+        const styles = Array.from(document.styleSheets)
+            .map(styleSheet => {
+                try {
+                    return Array.from(styleSheet.cssRules)
+                        .map(rule => rule.cssText)
+                        .join('');
+                } catch (e) {
+                    console.warn('Cannot read cross-origin stylesheet', e);
+                    return '';
+                }
+            })
+            .join('');
 
-        const cleanup = () => {
-            body.classList.remove('print-active');
-            mainContainer.classList.remove('print-visible', 'print-single');
-            statementCard.classList.remove('is-selected');
-            window.removeEventListener('afterprint', cleanup);
-        };
+        const pageStyle = `@page { size: A4 portrait; margin: 1.5cm; } @media print { .print-hidden-in-child { display: none !important; } }`;
+
+        printWindow.document.write('<html><head><title>Print Statement</title>');
+        printWindow.document.write(`<style>${styles}${pageStyle}</style>`);
+        printWindow.document.write('</head><body>');
+        printWindow.document.write(printContent);
+        printWindow.document.write('</body></html>');
+        printWindow.document.close();
         
-        window.addEventListener('afterprint', cleanup, { once: true });
-        window.print();
+        setTimeout(() => {
+            printWindow.print();
+            printWindow.close();
+        }, 250);
     };
 
 
     return (
-        <Card ref={cardRef} className="p-4 sm:p-8 print:border-none print:shadow-none bg-background">
+        <Card ref={cardRef} className="p-4 sm:p-8 bg-background">
             <header className="flex justify-between items-start mb-8">
                 <div>
                     <h1 className="text-2xl font-bold font-headline">{companyDetails?.appName || 'Statement of Results'}</h1>
@@ -190,7 +205,7 @@ export default function StudentResultStatement({
                 </div>
             </main>
             
-            <div className="mt-8 text-right print:hidden">
+            <div className="mt-8 text-right print-hidden-in-child">
                 <Button onClick={handlePrint} variant="outline" size="sm">
                     <Printer className="mr-2 h-4 w-4" />
                     Print This Statement
