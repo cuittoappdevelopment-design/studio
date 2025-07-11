@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
-import { Printer, UserCheck, Download, Loader2, FileArchive, ChevronDown } from 'lucide-react';
+import { Printer, UserCheck, Download, Loader2, FileArchive, ChevronDown, Eye } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from '@/components/ui/dialog';
 import {
   DropdownMenu,
@@ -15,6 +15,10 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuPortal
 } from "@/components/ui/dropdown-menu"
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
@@ -50,6 +54,7 @@ export default function StudentResultsList({
     const [isDownloadingAll, setIsDownloadingAll] = useState(false);
     const [isZipping, setIsZipping] = useState(false);
     const [isSelectStudentDialogOpen, setIsSelectStudentDialogOpen] = useState(false);
+    const [displayCount, setDisplayCount] = useState<'all' | number>('all');
 
     const handleSelectAll = (isChecked: boolean) => {
         if (isChecked) {
@@ -83,7 +88,10 @@ export default function StudentResultsList({
             if (shouldPrint) {
                 const cardElement = statement.firstElementChild as HTMLElement;
                 if(cardElement) {
+                    const buttonsToHide = cardElement.querySelector('.print-hidden-in-child') as HTMLElement | null;
+                    if (buttonsToHide) buttonsToHide.style.display = 'none';
                     contentToPrint += `<div class="statement-container">${cardElement.innerHTML}</div>`;
+                    if (buttonsToHide) buttonsToHide.style.display = '';
                 }
             }
         });
@@ -107,21 +115,23 @@ export default function StudentResultsList({
         }, 250);
     };
 
-    const handleDownloadAll = async () => {
-        setIsDownloadingAll(true);
-        const pdf = new jsPDF('p', 'mm', 'a4');
-        const statementsToDownload = document.querySelectorAll('.statement-container');
-        const pdfWidth = pdf.internal.pageSize.getWidth();
-        const pdfHeight = pdf.internal.pageSize.getHeight();
+    const processPdfDownload = async (elements: NodeListOf<Element>, zip?: JSZip) => {
+        const pdf = zip ? null : new jsPDF('p', 'mm', 'a4');
+        const pdfWidth = new jsPDF('p', 'mm', 'a4').internal.pageSize.getWidth();
+        const pdfHeight = new jsPDF('p', 'mm', 'a4').internal.pageSize.getHeight();
+        let pageAdded = false;
 
-        for (let i = 0; i < statementsToDownload.length; i++) {
-            const elementToCapture = statementsToDownload[i] as HTMLElement;
+        for (const elementToCapture of Array.from(elements)) {
+            const cardElement = elementToCapture as HTMLElement;
+            const buttonsToHide = cardElement.querySelector('.print-hidden-in-child') as HTMLElement | null;
+            if (buttonsToHide) buttonsToHide.style.display = 'none';
+
+            const canvas = await html2canvas(cardElement, { scale: 2, backgroundColor: null });
             
-            const canvas = await html2canvas(elementToCapture, { scale: 2, backgroundColor: null });
+            if (buttonsToHide) buttonsToHide.style.display = '';
 
             const imgData = canvas.toDataURL('image/png');
             const ratio = canvas.width / canvas.height;
-            
             let imgWidth = pdfWidth;
             let imgHeight = imgWidth / ratio;
             
@@ -133,13 +143,28 @@ export default function StudentResultsList({
             const xOffset = (pdfWidth - imgWidth) / 2;
             const yOffset = (pdfHeight - imgHeight) / 2;
 
-            if (i > 0) {
-                pdf.addPage();
+            if (zip) {
+                const singlePdf = new jsPDF('p', 'mm', 'a4');
+                const studentName = (elementToCapture.querySelector('[data-student-name]') as HTMLElement)?.dataset.studentName || 'student';
+                singlePdf.addImage(imgData, 'PNG', xOffset, yOffset, imgWidth, imgHeight);
+                const pdfBlob = singlePdf.output('blob');
+                zip.file(`Statement-${studentName.replace(/\s/g, '-')}.pdf`, pdfBlob);
+            } else if (pdf) {
+                if (pageAdded) pdf.addPage();
+                pdf.addImage(imgData, 'PNG', xOffset, yOffset, imgWidth, imgHeight);
+                pageAdded = true;
             }
-            pdf.addImage(imgData, 'PNG', xOffset, yOffset, imgWidth, imgHeight);
         }
+        return pdf;
+    }
 
-        pdf.save(`All-Statements-${classData.courseName}.pdf`);
+    const handleDownloadAll = async () => {
+        setIsDownloadingAll(true);
+        const statementsToDownload = document.querySelectorAll('.statement-container');
+        const pdf = await processPdfDownload(statementsToDownload);
+        if (pdf) {
+            pdf.save(`All-Statements-${classData.courseName}.pdf`);
+        }
         setIsDownloadingAll(false);
     };
 
@@ -147,30 +172,7 @@ export default function StudentResultsList({
         setIsZipping(true);
         const zip = new JSZip();
         const statementsToDownload = document.querySelectorAll('.statement-container');
-        const pdfWidth = new jsPDF('p', 'mm', 'a4').internal.pageSize.getWidth();
-        const pdfHeight = new jsPDF('p', 'mm', 'a4').internal.pageSize.getHeight();
-
-        for (const elementToCapture of Array.from(statementsToDownload)) {
-            const studentName = (elementToCapture.querySelector('[data-student-name]') as HTMLElement)?.dataset.studentName || 'student';
-            const pdf = new jsPDF('p', 'mm', 'a4');
-            
-            const canvas = await html2canvas(elementToCapture as HTMLElement, { scale: 2, backgroundColor: null });
-            
-            const imgData = canvas.toDataURL('image/png');
-            const ratio = canvas.width / canvas.height;
-            let imgWidth = pdfWidth;
-            let imgHeight = imgWidth / ratio;
-            if (imgHeight > pdfHeight) {
-                imgHeight = pdfHeight;
-                imgWidth = imgHeight * ratio;
-            }
-            const xOffset = (pdfWidth - imgWidth) / 2;
-            const yOffset = (pdfHeight - imgHeight) / 2;
-            pdf.addImage(imgData, 'PNG', xOffset, yOffset, imgWidth, imgHeight);
-            const pdfBlob = pdf.output('blob');
-            zip.file(`Statement-${studentName.replace(/\s/g, '-')}.pdf`, pdfBlob);
-        }
-        
+        await processPdfDownload(statementsToDownload, zip);
         const content = await zip.generateAsync({ type: "blob" });
         saveAs(content, `All-Statements-${classData.courseName}.zip`);
         setIsZipping(false);
@@ -188,6 +190,10 @@ export default function StudentResultsList({
             </Card>
         );
     }
+
+    const studentsToDisplay = displayCount === 'all'
+        ? classData.enrolledStudents
+        : classData.enrolledStudents.slice(0, displayCount);
     
     return (
         <div className="space-y-8">
@@ -244,6 +250,20 @@ export default function StudentResultsList({
                                 </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
+                                <DropdownMenuSub>
+                                    <DropdownMenuSubTrigger>
+                                        <Eye className="mr-2 h-4 w-4" />
+                                        <span>View Options</span>
+                                    </DropdownMenuSubTrigger>
+                                    <DropdownMenuPortal>
+                                        <DropdownMenuSubContent>
+                                            <DropdownMenuItem onSelect={() => setDisplayCount(1)}>Show 1 Statement</DropdownMenuItem>
+                                            <DropdownMenuItem onSelect={() => setDisplayCount(2)}>Show 2 Statements</DropdownMenuItem>
+                                            <DropdownMenuItem onSelect={() => setDisplayCount('all')}>Show All Statements</DropdownMenuItem>
+                                        </DropdownMenuSubContent>
+                                    </DropdownMenuPortal>
+                                </DropdownMenuSub>
+                                <DropdownMenuSeparator />
                                 <DropdownMenuItem onSelect={() => setIsSelectStudentDialogOpen(true)}>
                                     <UserCheck className="mr-2 h-4 w-4" />
                                     <span>Select Students to Print ({selectedStudents.size})</span>
@@ -274,7 +294,7 @@ export default function StudentResultsList({
                     </CardContent>
                 </Card>
             </div>
-            {classData.enrolledStudents.map(student => {
+            {studentsToDisplay.map(student => {
                 const studentResults = savedResults[student.studentId];
                 if (!studentResults) return null;
 
@@ -299,4 +319,5 @@ export default function StudentResultsList({
             })}
         </div>
     );
-}
+
+    
