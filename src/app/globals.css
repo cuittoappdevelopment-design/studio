@@ -105,32 +105,35 @@
     margin: 1.5cm;
   }
 
-  body.print-active .print-visible {
-    display: block !important;
-  }
-  
   body.print-active > *:not(.print-visible) {
-      display: none;
-  }
-  
-  .print-all .statement-container {
-    display: block !important;
-    page-break-inside: avoid;
-    break-inside: avoid;
-  }
-  
-  .print-selected .statement-container:not(.is-selected) {
       display: none !important;
   }
 
-  .print-selected .statement-container.is-selected {
+  body.print-active .print-visible {
+    display: block !important;
+  }
+
+  .print-visible.print-all .statement-container {
     display: block !important;
     page-break-inside: avoid;
     break-inside: avoid;
   }
-}
+  
+  .print-visible.print-selected .statement-container:not(.is-selected) {
+      display: none !important;
+  }
 
-body.print-active .print-all > *:not(.statement-container),
-body.print-active .print-selected > *:not(.statement-container) {
-    display: none !important;
+  .print-visible.print-selected .statement-container.is-selected {
+    display: block !important;
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+  
+  .print-visible.print-single .statement-container:not(.is-selected) {
+      display: none !important;
+  }
+  
+  .print-visible.print-single .statement-container.is-selected {
+    display: block !important;
+  }
 }

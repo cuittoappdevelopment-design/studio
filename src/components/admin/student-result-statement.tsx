@@ -65,22 +65,24 @@ export default function StudentResultStatement({
     const studentOverallAverage = calculateStudentAverage(courseModules, studentResults);
 
     const handlePrint = () => {
-        const cardElement = cardRef.current;
-        if (!cardElement) return;
+        const body = document.body;
+        const mainContainer = document.querySelector('.student-results-container');
+        const statementCard = cardRef.current?.parentElement; // The div with .statement-container
 
-        // Temporarily add a class to the body to hide all other elements
-        document.body.classList.add('print-active');
-        // And a class to the specific card to make it visible
-        cardElement.classList.add('print-visible');
-        
-        // After printing is done, remove the classes
+        if (!mainContainer || !statementCard) return;
+
+        body.classList.add('print-active');
+        mainContainer.classList.add('print-visible', 'print-single');
+        statementCard.classList.add('is-selected');
+
         const cleanup = () => {
-            document.body.classList.remove('print-active');
-            cardElement.classList.remove('print-visible');
+            body.classList.remove('print-active');
+            mainContainer.classList.remove('print-visible', 'print-single');
+            statementCard.classList.remove('is-selected');
             window.removeEventListener('afterprint', cleanup);
         };
-        window.addEventListener('afterprint', cleanup);
-
+        
+        window.addEventListener('afterprint', cleanup, { once: true });
         window.print();
     };
 
