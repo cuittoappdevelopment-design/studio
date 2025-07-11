@@ -7,8 +7,10 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
-import { Printer, UserCheck } from 'lucide-react';
+import { Printer, UserCheck, Download, Loader2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from '@/components/ui/dialog';
+import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
 
 import type { ClassData } from '@/app/admin/dashboard/classes/actions';
 import type { Course } from '@/app/admin/dashboard/courses/actions';
@@ -35,6 +37,7 @@ export default function StudentResultsList({
     totalRankedStudents
 }: StudentResultsListProps) {
     const [selectedStudents, setSelectedStudents] = useState<Set<string>>(new Set());
+    const [isDownloadingAll, setIsDownloadingAll] = useState(false);
 
     const handleSelectAll = (isChecked: boolean) => {
         if (isChecked) {
@@ -46,8 +49,19 @@ export default function StudentResultsList({
     };
     
     const handlePrint = (mode: 'all' | 'selected') => {
-        const statementsToPrint = document.querySelectorAll('.statement-container');
         let contentToPrint = '';
+        const styles = Array.from(document.styleSheets)
+            .map(styleSheet => {
+                try {
+                    return Array.from(styleSheet.cssRules).map(rule => rule.cssText).join('');
+                } catch (e) {
+                    return '';
+                }
+            }).join('\n');
+        
+        const pageStyle = `@page { size: A4 portrait; margin: 1.5cm; } @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .print-hidden-in-child { display: none !important; } }`;
+
+        const statementsToPrint = document.querySelectorAll('.statement-container');
         
         statementsToPrint.forEach(statement => {
             const studentId = statement.getAttribute('data-student-id');
@@ -55,7 +69,6 @@ export default function StudentResultsList({
             const shouldPrint = mode === 'all' || (mode === 'selected' && isSelected);
             
             if (shouldPrint) {
-                // Add a wrapper with a page-break-after style for each statement
                 contentToPrint += `<div style="page-break-after: always;">${statement.innerHTML}</div>`;
             }
         });
@@ -71,32 +84,46 @@ export default function StudentResultsList({
             return;
         }
 
-        const styles = Array.from(document.styleSheets)
-            .map(styleSheet => {
-                try {
-                    return Array.from(styleSheet.cssRules)
-                        .map(rule => rule.cssText)
-                        .join('');
-                } catch (e) {
-                    console.warn('Cannot read cross-origin stylesheet', e);
-                    return '';
-                }
-            })
-            .join('');
-
-        const pageStyle = `@page { size: A4 portrait; margin: 1.5cm; } @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .print-hidden-in-child { display: none !important; } }`;
-
-        printWindow.document.write('<html><head><title>Print Statements</title>');
-        printWindow.document.write(`<style>${styles}${pageStyle}</style>`);
-        printWindow.document.write('</head><body>');
-        printWindow.document.write(contentToPrint);
-        printWindow.document.write('</body></html>');
+        printWindow.document.write(`<html><head><title>Print Statements</title><style>${styles}${pageStyle}</style></head><body>${contentToPrint}</body></html>`);
         printWindow.document.close();
-        
         setTimeout(() => {
             printWindow.print();
             printWindow.close();
         }, 250);
+    };
+
+    const handleDownloadAll = async () => {
+        setIsDownloadingAll(true);
+        const pdf = new jsPDF('p', 'mm', 'a4');
+        const statementsToDownload = document.querySelectorAll('.statement-container');
+        const pdfWidth = pdf.internal.pageSize.getWidth();
+        const pdfHeight = pdf.internal.pageSize.getHeight();
+
+        for (let i = 0; i < statementsToDownload.length; i++) {
+            const elementToCapture = statementsToDownload[i] as HTMLElement;
+            const canvas = await html2canvas(elementToCapture, { scale: 2 });
+            const imgData = canvas.toDataURL('image/png');
+            const ratio = canvas.width / canvas.height;
+            
+            let imgWidth = pdfWidth;
+            let imgHeight = imgWidth / ratio;
+            
+            if (imgHeight > pdfHeight) {
+                imgHeight = pdfHeight;
+                imgWidth = imgHeight * ratio;
+            }
+            
+            const xOffset = (pdfWidth - imgWidth) / 2;
+            const yOffset = (pdfHeight - imgHeight) / 2;
+
+            if (i > 0) {
+                pdf.addPage();
+            }
+            pdf.addImage(imgData, 'PNG', xOffset, yOffset, imgWidth, imgHeight);
+        }
+
+        pdf.save(`All-Statements-${classData.courseName}.pdf`);
+        setIsDownloadingAll(false);
     };
 
     const allStudentsHaveResults = classData.enrolledStudents.every(student => savedResults[student.studentId]);
@@ -129,7 +156,7 @@ export default function StudentResultsList({
                                 </DialogHeader>
                                 <div className="space-y-3 max-h-96 overflow-y-auto p-1">
                                     {classData.enrolledStudents.map(student => (
-                                        <div key={student.id} className="flex items-center space-x-3 p-2 rounded-md hover:bg-muted">
+                                        <div key={student.studentId} className="flex items-center space-x-3 p-2 rounded-md hover:bg-muted">
                                              <Checkbox
                                                 id={`select-dialog-${student.studentId}`}
                                                 checked={selectedStudents.has(student.studentId)}
@@ -163,7 +190,15 @@ export default function StudentResultsList({
                         <div className="flex items-center gap-2 sm:ml-auto">
                             <Button onClick={() => handlePrint('all')}>
                                 <Printer className="mr-2 h-4 w-4" />
-                                Print All Statements
+                                Print All
+                            </Button>
+                             <Button onClick={handleDownloadAll} disabled={isDownloadingAll}>
+                                {isDownloadingAll ? (
+                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                ) : (
+                                    <Download className="mr-2 h-4 w-4" />
+                                )}
+                                Download All
                             </Button>
                         </div>
                     </CardContent>
