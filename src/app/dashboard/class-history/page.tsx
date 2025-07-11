@@ -7,6 +7,7 @@ import type { UserData } from '@/app/admin/dashboard/actions';
 import type { Payment } from '@/app/admin/dashboard/finance/actions';
 import type { ClassData } from '@/app/admin/dashboard/classes/actions';
 import type { AllClassResults } from '@/app/admin/dashboard/classes/[id]/results/actions';
+import type { CourseWithPrice } from '@/app/admin/dashboard/prices/actions';
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { AlertCircle, History, School, CheckCircle, Clock, Wallet } from 'lucide-react';
@@ -47,6 +48,7 @@ type DashboardData = {
     paymentHistory: Payment[];
     classHistory: ClassData[];
     allResults: AllClassResults;
+    coursesWithPrices: CourseWithPrice[];
 };
 
 export default function ClassHistoryPage() {
@@ -88,6 +90,8 @@ export default function ClassHistoryPage() {
 
     const isStudent = user?.roles.includes('student');
 
+    const coursePriceMap = new Map(dashboardData?.coursesWithPrices.map(c => [c.id, c.price]));
+
     return (
         <div className="p-4 md:p-8">
              <div className="max-w-4xl mx-auto space-y-8">
@@ -126,6 +130,7 @@ export default function ClassHistoryPage() {
                                                 <TableHead>Course</TableHead>
                                                 <TableHead>Dates</TableHead>
                                                 <TableHead>Status</TableHead>
+                                                <TableHead className="text-right">Price</TableHead>
                                                 <TableHead>Results</TableHead>
                                             </TableRow>
                                         </TableHeader>
@@ -135,12 +140,16 @@ export default function ClassHistoryPage() {
                                                     const status = getClassStatus(cls.startDate, cls.endDate);
                                                     const studentResult = dashboardData.allResults[cls.id]?.[user.id];
                                                     const hasResults = studentResult && Object.keys(studentResult.modules || {}).length > 0;
+                                                    const price = coursePriceMap.get(cls.courseId);
                                                     
                                                     return (
                                                         <TableRow key={cls.id}>
                                                             <TableCell><div className="font-medium">{cls.courseName}</div></TableCell>
                                                             <TableCell>{format(parseISO(cls.startDate), 'dd MMM yyyy')} - {format(parseISO(cls.endDate), 'dd MMM yyyy')}</TableCell>
                                                             <TableCell><Badge variant="outline" className={status.className}>{status.icon}{status.text}</Badge></TableCell>
+                                                            <TableCell className="text-right font-mono">
+                                                                {price !== undefined ? price.toFixed(2) : 'N/A'}
+                                                            </TableCell>
                                                             <TableCell>
                                                                 {hasResults ? (
                                                                     <Badge className="bg-green-100 text-green-800 hover:bg-green-100/80"><CheckCircle className="mr-1.5 h-3 w-3" />Captured</Badge>
@@ -153,7 +162,7 @@ export default function ClassHistoryPage() {
                                                 })
                                             ) : (
                                                 <TableRow>
-                                                    <TableCell colSpan={4} className="h-24 text-center">No class history found.</TableCell>
+                                                    <TableCell colSpan={5} className="h-24 text-center">No class history found.</TableCell>
                                                 </TableRow>
                                             )}
                                         </TableBody>
