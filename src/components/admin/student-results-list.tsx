@@ -7,8 +7,15 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
-import { Printer, UserCheck, Download, Loader2, FileArchive } from 'lucide-react';
+import { Printer, UserCheck, Download, Loader2, FileArchive, ChevronDown } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from '@/components/ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import JSZip from 'jszip';
@@ -42,6 +49,7 @@ export default function StudentResultsList({
     const [selectedStudents, setSelectedStudents] = useState<Set<string>>(new Set());
     const [isDownloadingAll, setIsDownloadingAll] = useState(false);
     const [isZipping, setIsZipping] = useState(false);
+    const [isSelectStudentDialogOpen, setIsSelectStudentDialogOpen] = useState(false);
 
     const handleSelectAll = (isChecked: boolean) => {
         if (isChecked) {
@@ -75,12 +83,7 @@ export default function StudentResultsList({
             if (shouldPrint) {
                 const cardElement = statement.firstElementChild as HTMLElement;
                 if(cardElement) {
-                    const buttonsToHide = cardElement.querySelector('.print-hidden-in-child') as HTMLElement | null;
-                    if (buttonsToHide) buttonsToHide.style.display = 'none';
-                    
-                    contentToPrint += `<div class="statement-container">${statement.innerHTML}</div>`;
-                    
-                    if (buttonsToHide) buttonsToHide.style.display = '';
+                    contentToPrint += `<div class="statement-container">${cardElement.innerHTML}</div>`;
                 }
             }
         });
@@ -114,13 +117,7 @@ export default function StudentResultsList({
         for (let i = 0; i < statementsToDownload.length; i++) {
             const elementToCapture = statementsToDownload[i] as HTMLElement;
             
-            const buttonsToHide = elementToCapture.querySelector('.print-hidden-in-child') as HTMLElement | null;
-            if (buttonsToHide) buttonsToHide.style.display = 'none';
-
             const canvas = await html2canvas(elementToCapture, { scale: 2, backgroundColor: null });
-
-            if (buttonsToHide) buttonsToHide.style.display = '';
-
 
             const imgData = canvas.toDataURL('image/png');
             const ratio = canvas.width / canvas.height;
@@ -156,16 +153,9 @@ export default function StudentResultsList({
         for (const elementToCapture of Array.from(statementsToDownload)) {
             const studentName = (elementToCapture.querySelector('[data-student-name]') as HTMLElement)?.dataset.studentName || 'student';
             const pdf = new jsPDF('p', 'mm', 'a4');
-
-            const buttonsToHide = elementToCapture.querySelector('.print-hidden-in-child') as HTMLElement | null;
-            if (buttonsToHide) buttonsToHide.style.display = 'none';
-
-
+            
             const canvas = await html2canvas(elementToCapture as HTMLElement, { scale: 2, backgroundColor: null });
             
-            if (buttonsToHide) buttonsToHide.style.display = '';
-
-
             const imgData = canvas.toDataURL('image/png');
             const ratio = canvas.width / canvas.height;
             let imgWidth = pdfWidth;
@@ -203,11 +193,8 @@ export default function StudentResultsList({
         <div className="space-y-8">
             <div className="space-y-4">
                 <Card>
-                    <CardContent className="p-4 flex flex-col sm:flex-row items-start sm:items-center gap-4">
-                         <Dialog>
-                            <DialogTrigger asChild>
-                                <Button variant="outline"><UserCheck className="mr-2 h-4 w-4" />Select Students to Print ({selectedStudents.size})</Button>
-                            </DialogTrigger>
+                    <CardContent className="p-4 flex flex-col sm:flex-row items-center justify-end gap-4">
+                        <Dialog open={isSelectStudentDialogOpen} onOpenChange={setIsSelectStudentDialogOpen}>
                             <DialogContent className="sm:max-w-md">
                                 <DialogHeader>
                                     <DialogTitle>Select Students</DialogTitle>
@@ -248,28 +235,42 @@ export default function StudentResultsList({
                                 </DialogFooter>
                             </DialogContent>
                         </Dialog>
-                        <div className="flex items-center gap-2 sm:ml-auto">
-                            <Button onClick={() => handlePrint('all')}>
-                                <Printer className="mr-2 h-4 w-4" />
-                                Print All
-                            </Button>
-                             <Button onClick={handleDownloadAll} disabled={isDownloadingAll || isZipping}>
-                                {isDownloadingAll ? (
-                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                ) : (
-                                    <Download className="mr-2 h-4 w-4" />
-                                )}
-                                Download All (Single PDF)
-                            </Button>
-                            <Button onClick={handleDownloadZip} disabled={isZipping || isDownloadingAll}>
-                                {isZipping ? (
-                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                ) : (
-                                    <FileArchive className="mr-2 h-4 w-4" />
-                                )}
-                                Download All (ZIP)
-                            </Button>
-                        </div>
+
+                         <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button>
+                                    Actions
+                                    <ChevronDown className="ml-2 h-4 w-4" />
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                                <DropdownMenuItem onSelect={() => setIsSelectStudentDialogOpen(true)}>
+                                    <UserCheck className="mr-2 h-4 w-4" />
+                                    <span>Select Students to Print ({selectedStudents.size})</span>
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onSelect={() => handlePrint('all')}>
+                                    <Printer className="mr-2 h-4 w-4" />
+                                    <span>Print All Statements</span>
+                                </DropdownMenuItem>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem onSelect={handleDownloadAll} disabled={isDownloadingAll || isZipping}>
+                                     {isDownloadingAll ? (
+                                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                    ) : (
+                                        <Download className="mr-2 h-4 w-4" />
+                                    )}
+                                    <span>Download All (Single PDF)</span>
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onSelect={handleDownloadZip} disabled={isZipping || isDownloadingAll}>
+                                    {isZipping ? (
+                                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                    ) : (
+                                        <FileArchive className="mr-2 h-4 w-4" />
+                                    )}
+                                    <span>Download All (ZIP)</span>
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
                     </CardContent>
                 </Card>
             </div>
