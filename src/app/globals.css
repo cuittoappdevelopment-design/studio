@@ -88,4 +88,18 @@
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
+  
+  *,
+  *::before,
+  *::after {
+    background-color: transparent !important;
+    background-image: none !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    color: #000 !important;
+  }
+
+  .print-hidden-in-child {
+    display: none !important;
+  }
 }

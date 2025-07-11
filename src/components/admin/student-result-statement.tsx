@@ -94,20 +94,14 @@ export default function StudentResultStatement({
         printWindow.document.write('<html><head><title>Print Statement</title>');
         printWindow.document.write(`<style>${styles}${pageStyle}</style>`);
         
-        const originalBgColor = printContentElement.style.backgroundColor;
         const buttonsToHide = printContentElement.querySelector('.print-hidden-in-child') as HTMLElement | null;
-        
-        // Hide buttons and set background to transparent for printing
         if (buttonsToHide) buttonsToHide.style.display = 'none';
-        printContentElement.style.backgroundColor = 'transparent';
         
         printWindow.document.write('</head><body>');
         printWindow.document.write(printContentElement.innerHTML);
         printWindow.document.write('</body></html>');
         
-        // Restore original styles
         if (buttonsToHide) buttonsToHide.style.display = '';
-        printContentElement.style.backgroundColor = originalBgColor;
         
         printWindow.document.close();
         
@@ -128,9 +122,6 @@ export default function StudentResultStatement({
             buttonsToHide.style.display = 'none';
         }
         
-        const originalBgColor = elementToCapture.style.backgroundColor;
-        elementToCapture.style.backgroundColor = 'transparent';
-
         const canvas = await html2canvas(elementToCapture, {
             scale: 2,
             backgroundColor: null,
@@ -139,7 +130,6 @@ export default function StudentResultStatement({
         if (buttonsToHide) {
             buttonsToHide.style.display = '';
         }
-        elementToCapture.style.backgroundColor = originalBgColor;
         
         const imgData = canvas.toDataURL('image/png');
         
