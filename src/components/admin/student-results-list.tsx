@@ -15,11 +15,9 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-  DropdownMenuPortal
 } from "@/components/ui/dropdown-menu"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import JSZip from 'jszip';
@@ -54,7 +52,7 @@ export default function StudentResultsList({
     const [isDownloadingAll, setIsDownloadingAll] = useState(false);
     const [isZipping, setIsZipping] = useState(false);
     const [isSelectStudentDialogOpen, setIsSelectStudentDialogOpen] = useState(false);
-    const [displayCount, setDisplayCount] = useState<'all' | number>('all');
+    const [displayCount, setDisplayCount] = useState<'all' | number>(1);
 
     const handleSelectAll = (isChecked: boolean) => {
         if (isChecked) {
@@ -241,6 +239,24 @@ export default function StudentResultsList({
                                 </DialogFooter>
                             </DialogContent>
                         </Dialog>
+                        
+                        <div className="flex items-center gap-2">
+                           <Label htmlFor="view-select" className="text-sm">View:</Label>
+                            <Select 
+                                value={String(displayCount)} 
+                                onValueChange={(value) => setDisplayCount(value === 'all' ? 'all' : Number(value))}
+                            >
+                                <SelectTrigger id="view-select" className="w-[180px]">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="1">1 Statement</SelectItem>
+                                    <SelectItem value="2">2 Statements</SelectItem>
+                                    <SelectItem value="all">All Statements</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+
 
                          <DropdownMenu>
                             <DropdownMenuTrigger asChild>
@@ -250,20 +266,6 @@ export default function StudentResultsList({
                                 </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
-                                <DropdownMenuSub>
-                                    <DropdownMenuSubTrigger>
-                                        <Eye className="mr-2 h-4 w-4" />
-                                        <span>View Options</span>
-                                    </DropdownMenuSubTrigger>
-                                    <DropdownMenuPortal>
-                                        <DropdownMenuSubContent>
-                                            <DropdownMenuItem onSelect={() => setDisplayCount(1)}>Show 1 Statement</DropdownMenuItem>
-                                            <DropdownMenuItem onSelect={() => setDisplayCount(2)}>Show 2 Statements</DropdownMenuItem>
-                                            <DropdownMenuItem onSelect={() => setDisplayCount('all')}>Show All Statements</DropdownMenuItem>
-                                        </DropdownMenuSubContent>
-                                    </DropdownMenuPortal>
-                                </DropdownMenuSub>
-                                <DropdownMenuSeparator />
                                 <DropdownMenuItem onSelect={() => setIsSelectStudentDialogOpen(true)}>
                                     <UserCheck className="mr-2 h-4 w-4" />
                                     <span>Select Students to Print ({selectedStudents.size})</span>
@@ -321,3 +323,4 @@ export default function StudentResultsList({
     );
 
     
+}
