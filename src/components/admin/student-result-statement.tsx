@@ -94,15 +94,19 @@ export default function StudentResultStatement({
         printWindow.document.write('<html><head><title>Print Statement</title>');
         printWindow.document.write(`<style>${styles}${pageStyle}</style>`);
         
-        // Temporarily set background to white for printing
         const originalBgColor = printContentElement.style.backgroundColor;
-        printContentElement.style.backgroundColor = 'white';
+        const buttonsToHide = printContentElement.querySelector('.print-hidden-in-child') as HTMLElement | null;
+        
+        // Hide buttons and set background to transparent for printing
+        if (buttonsToHide) buttonsToHide.style.display = 'none';
+        printContentElement.style.backgroundColor = 'transparent';
         
         printWindow.document.write('</head><body>');
         printWindow.document.write(printContentElement.innerHTML);
         printWindow.document.write('</body></html>');
         
-        // Restore original background color
+        // Restore original styles
+        if (buttonsToHide) buttonsToHide.style.display = '';
         printContentElement.style.backgroundColor = originalBgColor;
         
         printWindow.document.close();
@@ -125,14 +129,15 @@ export default function StudentResultStatement({
         }
         
         const originalBgColor = elementToCapture.style.backgroundColor;
-        elementToCapture.style.backgroundColor = 'white';
+        elementToCapture.style.backgroundColor = 'transparent';
 
         const canvas = await html2canvas(elementToCapture, {
-            scale: 2, // Higher scale for better quality
+            scale: 2,
+            backgroundColor: null,
         });
         
         if (buttonsToHide) {
-            buttonsToHide.style.display = ''; // Re-show the buttons
+            buttonsToHide.style.display = '';
         }
         elementToCapture.style.backgroundColor = originalBgColor;
         
@@ -149,7 +154,6 @@ export default function StudentResultStatement({
         let imgWidth = pdfWidth;
         let imgHeight = imgWidth / ratio;
         
-        // If the image is too tall, scale it down to fit the page height
         if (imgHeight > pdfHeight) {
             imgHeight = pdfHeight;
             imgWidth = imgHeight * ratio;

@@ -73,12 +73,16 @@ export default function StudentResultsList({
             const shouldPrint = mode === 'all' || (mode === 'selected' && isSelected);
             
             if (shouldPrint) {
-                 // Temporarily set background to white for printing
                 const cardElement = statement.firstElementChild as HTMLElement;
                 if(cardElement) {
                     const originalBgColor = cardElement.style.backgroundColor;
-                    cardElement.style.backgroundColor = 'white';
+                    const buttonsToHide = cardElement.querySelector('.print-hidden-in-child') as HTMLElement | null;
+                    if (buttonsToHide) buttonsToHide.style.display = 'none';
+                    cardElement.style.backgroundColor = 'transparent';
+                    
                     contentToPrint += `<div class="statement-container">${statement.innerHTML}</div>`;
+                    
+                    if (buttonsToHide) buttonsToHide.style.display = '';
                     cardElement.style.backgroundColor = originalBgColor;
                 }
             }
@@ -116,9 +120,9 @@ export default function StudentResultsList({
             const buttonsToHide = elementToCapture.querySelector('.print-hidden-in-child') as HTMLElement | null;
             if (buttonsToHide) buttonsToHide.style.display = 'none';
             const originalBgColor = elementToCapture.style.backgroundColor;
-            elementToCapture.style.backgroundColor = 'white';
+            elementToCapture.style.backgroundColor = 'transparent';
 
-            const canvas = await html2canvas(elementToCapture, { scale: 2 });
+            const canvas = await html2canvas(elementToCapture, { scale: 2, backgroundColor: null });
 
             if (buttonsToHide) buttonsToHide.style.display = '';
             elementToCapture.style.backgroundColor = originalBgColor;
@@ -162,10 +166,10 @@ export default function StudentResultsList({
             const buttonsToHide = elementToCapture.querySelector('.print-hidden-in-child') as HTMLElement | null;
             if (buttonsToHide) buttonsToHide.style.display = 'none';
             const originalBgColor = (elementToCapture as HTMLElement).style.backgroundColor;
-            (elementToCapture as HTMLElement).style.backgroundColor = 'white';
+            (elementToCapture as HTMLElement).style.backgroundColor = 'transparent';
 
 
-            const canvas = await html2canvas(elementToCapture as HTMLElement, { scale: 2 });
+            const canvas = await html2canvas(elementToCapture as HTMLElement, { scale: 2, backgroundColor: null });
             
             if (buttonsToHide) buttonsToHide.style.display = '';
             (elementToCapture as HTMLElement).style.backgroundColor = originalBgColor;
