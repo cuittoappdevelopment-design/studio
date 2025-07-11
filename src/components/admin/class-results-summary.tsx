@@ -105,7 +105,7 @@ export default function ClassResultsSummary({ classData, course, savedResults }:
             })
             .join('');
 
-        const pageStyle = `@page { size: ${orientation}; margin: 1cm; } @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .print\\:hidden { display: none !important; } .print\\:block { display: block !important; } .print\\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; } .print\\:col-span-2 { grid-column: span 2 / span 2 !important; } .print\\:border-none { border: none !important; } .print\\:shadow-none { box-shadow: none !important; } }`;
+        const pageStyle = `@page { size: ${orientation}; margin: 1cm; } @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .print\\:hidden { display: none !important; } .print\\:block { display: block !important; } .print\\:grid { display: grid !important; } .print\\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; } .print\\:col-span-2 { grid-column: span 2 / span 2 !important; } .print\\:border-none { border: none !important; } .print\\:shadow-none { box-shadow: none !important; } .print\\:p-0 { padding: 0 !important; } .print\\:text-xs { font-size: 0.75rem !important; line-height: 1rem !important; } }`;
 
         printWindow.document.write(`<html><head><title>Print Report</title><style>${styles}${pageStyle}</style></head><body>`);
         printWindow.document.write(printContent.innerHTML);
@@ -228,22 +228,22 @@ export default function ClassResultsSummary({ classData, course, savedResults }:
 
                     <div className="mt-8 md:mt-0">
                          <Card className="print:border-none print:shadow-none">
-                            <CardHeader>
-                                <CardTitle>Module Legend</CardTitle>
+                            <CardHeader className="print:p-0">
+                                <CardTitle className="text-base print:text-xs">Module Legend</CardTitle>
                             </CardHeader>
-                            <CardContent>
+                            <CardContent className="p-0">
                                 <Table>
                                     <TableHeader>
-                                        <TableRow>
-                                            <TableHead className="w-[30px]">#</TableHead>
-                                            <TableHead>Module Name</TableHead>
+                                        <TableRow className="print:text-xs">
+                                            <TableHead className="w-[30px] h-auto p-1 print:p-0.5">#</TableHead>
+                                            <TableHead className="h-auto p-1 print:p-0.5">Module Name</TableHead>
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
                                         {courseModules.map((module, index) => (
-                                            <TableRow key={module.id}>
-                                                <TableCell className="font-mono">{index + 1}</TableCell>
-                                                <TableCell>{module.name}</TableCell>
+                                            <TableRow key={module.id} className="text-xs print:text-xs">
+                                                <TableCell className="font-mono p-1 print:p-0.5">{index + 1}</TableCell>
+                                                <TableCell className="p-1 print:p-0.5">{module.name}</TableCell>
                                             </TableRow>
                                         ))}
                                     </TableBody>
