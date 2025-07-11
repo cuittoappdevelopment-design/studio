@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -114,6 +115,7 @@ export default function ProfilePage() {
                             classHistory={dashboardData.classHistory}
                             allResults={dashboardData.allResults}
                             coursesWithPrices={dashboardData.coursesWithPrices}
+                            viewMode="student"
                         />
                     ) : (
                         <Card>

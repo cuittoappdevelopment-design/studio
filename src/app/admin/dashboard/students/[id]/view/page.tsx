@@ -85,6 +85,7 @@ export default async function ViewStudentPage({ params }: { params: { id: string
             classHistory={classHistory} 
             allResults={allResults}
             coursesWithPrices={coursesWithPrices}
+            viewMode="admin"
         />
       </div>
     </div>
