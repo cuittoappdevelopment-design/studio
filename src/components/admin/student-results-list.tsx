@@ -34,7 +34,7 @@ export default function StudentResultsList({
     totalRankedStudents
 }: StudentResultsListProps) {
     const [selectedStudents, setSelectedStudents] = useState<Set<string>>(new Set());
-    const [printMode, setPrintMode] = useState<'all' | 'selected' | null>(null);
+    const [containerClass, setContainerClass] = useState('');
 
     const handleSelectStudent = (studentId: string, isSelected: boolean) => {
         setSelectedStudents(prev => {
@@ -58,23 +58,28 @@ export default function StudentResultsList({
     };
     
     const handlePrint = (mode: 'all' | 'selected') => {
-        setPrintMode(mode);
-        setTimeout(() => {
-            window.print();
-        }, 100); 
-    };
-    
-    const onAfterPrint = () => {
-        setPrintMode(null);
-    };
+        const body = document.body;
+        const mainContainer = document.querySelector('.student-results-container');
 
-    // Attach afterprint event listener
-    if (typeof window !== 'undefined') {
-        window.onbeforeprint = () => {
-            // This space intentionally left blank. onafterprint handles cleanup.
+        if (!mainContainer) return;
+
+        body.classList.add('print-active');
+        mainContainer.classList.add('print-visible');
+        if (mode === 'all') {
+            mainContainer.classList.add('print-all');
+        } else {
+            mainContainer.classList.add('print-selected');
+        }
+        
+        const cleanup = () => {
+            body.classList.remove('print-active');
+            mainContainer.classList.remove('print-visible', 'print-all', 'print-selected');
+            window.removeEventListener('afterprint', cleanup);
         };
-        window.onafterprint = onAfterPrint;
-    }
+        
+        window.addEventListener('afterprint', cleanup, { once: true });
+        window.print();
+    };
 
     const allStudentsHaveResults = classData.enrolledStudents.every(student => savedResults[student.studentId]);
 
@@ -91,11 +96,7 @@ export default function StudentResultsList({
     const isAllSelected = selectedStudents.size > 0 && selectedStudents.size === classData.enrolledStudents.length;
 
     return (
-        <div className={cn(
-            'space-y-8',
-            printMode === 'all' && 'print-all',
-            printMode === 'selected' && 'print-selected',
-        )}>
+        <div className="student-results-container space-y-8">
             <div className="print:hidden space-y-4">
                 <Card>
                     <CardContent className="p-4 flex flex-col sm:flex-row items-start sm:items-center gap-4">

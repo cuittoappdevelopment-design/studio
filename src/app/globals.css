@@ -104,38 +104,33 @@
     size: A4;
     margin: 1.5cm;
   }
-  
-  .print-active .print-visible {
+
+  body.print-active .print-visible {
     display: block !important;
   }
   
-  body:not(.print-all) .statement-container {
-    break-inside: avoid;
-    page-break-inside: avoid;
-  }
-
-  /* When printing all, show all statements */
-  .print-all .statement-container {
-      display: block !important;
+  body.print-active > *:not(.print-visible) {
+      display: none;
   }
   
-  /* When printing selected, only show selected statements */
+  .print-all .statement-container {
+    display: block !important;
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+  
   .print-selected .statement-container:not(.is-selected) {
       display: none !important;
   }
 
-  .print-all > *:not(.statement-container),
-  .print-selected > *:not(.statement-container) {
-    display: none !important;
+  .print-selected .statement-container.is-selected {
+    display: block !important;
+    page-break-inside: avoid;
+    break-inside: avoid;
   }
 }
 
-body.print-active > *:not(.print-visible) {
-    display: none;
-}
-.print-statement {
-    display: none;
-}
-body.print-active .print-statement {
-    display: block !important;
+body.print-active .print-all > *:not(.statement-container),
+body.print-active .print-selected > *:not(.statement-container) {
+    display: none !important;
 }
