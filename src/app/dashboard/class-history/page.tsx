@@ -209,7 +209,7 @@ export default function ClassHistoryPage() {
                                                                         {hasPassed && (
                                                                             <Button asChild variant="outline" size="sm">
                                                                                 <Link href={`/dashboard/certificate/${cls.id}`}>
-                                                                                    <Award className="mr-2 h-4 w-4" /> View Certificate
+                                                                                    <Award className="mr-2 h-4 w-4" /> Certificate
                                                                                 </Link>
                                                                             </Button>
                                                                         )}
