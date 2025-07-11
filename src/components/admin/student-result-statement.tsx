@@ -89,13 +89,22 @@ export default function StudentResultStatement({
             })
             .join('');
 
-        const pageStyle = `@page { size: A4 portrait; margin: 1.5cm; } @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .print-hidden-in-child { display: none !important; } }`;
+        const pageStyle = `@page { size: A4 portrait; margin: 1cm; } @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .print-hidden-in-child { display: none !important; } }`;
 
         printWindow.document.write('<html><head><title>Print Statement</title>');
         printWindow.document.write(`<style>${styles}${pageStyle}</style>`);
+        
+        // Temporarily set background to white for printing
+        const originalBgColor = printContentElement.style.backgroundColor;
+        printContentElement.style.backgroundColor = 'white';
+        
         printWindow.document.write('</head><body>');
         printWindow.document.write(printContentElement.innerHTML);
         printWindow.document.write('</body></html>');
+        
+        // Restore original background color
+        printContentElement.style.backgroundColor = originalBgColor;
+        
         printWindow.document.close();
         
         setTimeout(() => {

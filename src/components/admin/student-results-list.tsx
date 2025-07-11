@@ -63,7 +63,7 @@ export default function StudentResultsList({
                 }
             }).join('\n');
         
-        const pageStyle = `@page { size: A4 portrait; margin: 1.5cm; } @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .print-hidden-in-child { display: none !important; } .statement-container { page-break-after: always; } }`;
+        const pageStyle = `@page { size: A4 portrait; margin: 1cm; } @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .print-hidden-in-child { display: none !important; } .statement-container { page-break-after: always; } }`;
 
         const statementsToPrint = document.querySelectorAll('.statement-container');
         
@@ -73,7 +73,14 @@ export default function StudentResultsList({
             const shouldPrint = mode === 'all' || (mode === 'selected' && isSelected);
             
             if (shouldPrint) {
-                contentToPrint += `<div>${statement.innerHTML}</div>`;
+                 // Temporarily set background to white for printing
+                const cardElement = statement.firstElementChild as HTMLElement;
+                if(cardElement) {
+                    const originalBgColor = cardElement.style.backgroundColor;
+                    cardElement.style.backgroundColor = 'white';
+                    contentToPrint += `<div class="statement-container">${statement.innerHTML}</div>`;
+                    cardElement.style.backgroundColor = originalBgColor;
+                }
             }
         });
         
@@ -149,7 +156,7 @@ export default function StudentResultsList({
         const pdfHeight = new jsPDF('p', 'mm', 'a4').internal.pageSize.getHeight();
 
         for (const elementToCapture of Array.from(statementsToDownload)) {
-            const studentName = elementToCapture.querySelector('[data-student-name]')?.textContent || 'student';
+            const studentName = (elementToCapture.querySelector('[data-student-name]') as HTMLElement)?.dataset.studentName || 'student';
             const pdf = new jsPDF('p', 'mm', 'a4');
 
             const buttonsToHide = elementToCapture.querySelector('.print-hidden-in-child') as HTMLElement | null;
