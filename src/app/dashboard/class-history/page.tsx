@@ -171,7 +171,7 @@ export default function ClassHistoryPage() {
                                                 <TableHead className="text-right">Price</TableHead>
                                                 <TableHead>Status</TableHead>
                                                 <TableHead>Results</TableHead>
-                                                <TableHead className="text-center">Actions</TableHead>
+                                                <TableHead className="text-center">Results Sheet</TableHead>
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
