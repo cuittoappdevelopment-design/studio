@@ -1,3 +1,4 @@
+
 "use client"
 
 import * as React from "react"
@@ -70,9 +71,23 @@ const SidebarProvider = React.forwardRef<
     const isMobile = useIsMobile()
     const [openMobile, setOpenMobile] = React.useState(false)
 
+    // Read the initial state from cookies
+    const getInitialOpenState = () => {
+      if (typeof window === "undefined") return defaultOpen ?? true;
+      const cookieValue = document.cookie
+        .split("; ")
+        .find((row) => row.startsWith(`${SIDEBAR_COOKIE_NAME}=`))
+        ?.split("=")[1]
+      
+      if (cookieValue) {
+        return cookieValue === 'true'
+      }
+      return defaultOpen ?? !isMobile
+    }
+
     // This is the internal state of the sidebar.
     // We use openProp and setOpenProp for control from outside the component.
-    const [_open, _setOpen] = React.useState(defaultOpen ?? true)
+    const [_open, _setOpen] = React.useState(getInitialOpenState())
     const open = openProp ?? _open
     const setOpen = React.useCallback(
       (value: boolean | ((value: boolean) => boolean)) => {
@@ -88,23 +103,6 @@ const SidebarProvider = React.forwardRef<
       },
       [setOpenProp, open]
     )
-    
-    // Automatically collapse sidebar on smaller screens
-    React.useEffect(() => {
-        const handleResize = () => {
-            if (window.innerWidth < 1024) {
-                setOpen(false);
-            } else {
-                 setOpen(true);
-            }
-        };
-        
-        window.addEventListener('resize', handleResize);
-        handleResize(); // Set initial state
-
-        return () => window.removeEventListener('resize', handleResize);
-    }, [setOpen]);
-
 
     // Helper to toggle the sidebar.
     const toggleSidebar = React.useCallback(() => {
