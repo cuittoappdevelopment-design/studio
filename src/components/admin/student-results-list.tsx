@@ -64,7 +64,7 @@ export default function StudentResultsList({
             const studentId = statement.getAttribute('data-student-id');
             const isSelected = selectedStudents.has(studentId || '');
             if (mode === 'all' || (mode === 'selected' && isSelected)) {
-                contentToPrint += statement.innerHTML;
+                contentToPrint += `<div class="statement-container">${statement.innerHTML}</div>`;
             }
         });
         
@@ -92,7 +92,7 @@ export default function StudentResultsList({
             })
             .join('');
 
-        const pageStyle = `@page { size: A4 portrait; margin: 1.5cm; } @media print { .statement-container { page-break-inside: avoid; break-inside: avoid; } .print-hidden-in-child { display: none !important; } }`;
+        const pageStyle = `@page { size: A4 portrait; margin: 1.5cm; } @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .print-hidden-in-child { display: none !important; } .statement-container { page-break-after: always; } }`;
 
         printWindow.document.write('<html><head><title>Print Statements</title>');
         printWindow.document.write(`<style>${styles}${pageStyle}</style>`);
@@ -162,7 +162,7 @@ export default function StudentResultsList({
                         data-student-id={student.studentId}
                         className='statement-container'
                     >
-                         <div className="flex items-center space-x-3 mb-2">
+                         <div className="flex items-center space-x-3 mb-2 print:hidden">
                             <Checkbox
                                 id={`select-${student.studentId}`}
                                 checked={selectedStudents.has(student.studentId)}
