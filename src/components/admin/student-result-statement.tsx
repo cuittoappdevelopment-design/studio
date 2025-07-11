@@ -141,8 +141,6 @@ export default function StudentResultStatement({
                         <TableHeader>
                             <TableRow>
                                 <TableHead className="p-2 print:text-xs">Module</TableHead>
-                                <TableHead className="text-center p-2 print:text-xs">Final Mark</TableHead>
-                                <TableHead className="text-center p-2 print:text-xs">Practical Mark</TableHead>
                                 <TableHead className="text-center font-bold p-2 print:text-xs">Your Average</TableHead>
                                 <TableHead className="text-center p-2 print:text-xs">Class Average</TableHead>
                             </TableRow>
@@ -156,8 +154,6 @@ export default function StudentResultStatement({
                                 return (
                                     <TableRow key={module.id}>
                                         <TableCell className="font-medium p-2 print:text-xs">{module.name}</TableCell>
-                                        <TableCell className="text-center font-mono p-2 print:text-xs">{moduleResult?.finalMark ?? '-'}</TableCell>
-                                        <TableCell className="text-center font-mono p-2 print:text-xs">{moduleResult?.practicalMark ?? '-'}</TableCell>
                                         <TableCell className={cn("text-center font-mono font-bold p-2 print:text-xs", studentModuleAverage !== null && studentModuleAverage < 60 && "text-destructive")}>
                                             {studentModuleAverage !== null ? `${studentModuleAverage.toFixed(2)}%` : '-'}
                                         </TableCell>
@@ -170,7 +166,7 @@ export default function StudentResultStatement({
                         </TableBody>
                         <TableFooter>
                             <TableRow className="bg-muted/50">
-                                <TableCell colSpan={3} className="text-right font-bold text-base p-2 print:text-sm">Final Course Result:</TableCell>
+                                <TableCell colSpan={1} className="text-right font-bold text-base p-2 print:text-sm">Final Course Result:</TableCell>
                                 <TableCell colSpan={2} className={cn(
                                     "text-left font-mono font-bold text-base p-2 print:text-sm",
                                     studentOverallAverage !== null && studentOverallAverage < 60 && "text-destructive"
@@ -180,7 +176,7 @@ export default function StudentResultStatement({
                             </TableRow>
                              {studentRank && totalRankedStudents && totalRankedStudents > 0 ? (
                                 <TableRow className="bg-muted/50">
-                                    <TableCell colSpan={3} className="text-right font-semibold p-2 print:text-sm">Class Position:</TableCell>
+                                    <TableCell colSpan={1} className="text-right font-semibold p-2 print:text-sm">Class Position:</TableCell>
                                     <TableCell colSpan={2} className="text-left font-mono font-semibold p-2 print:text-sm">
                                         {studentRank} / {totalRankedStudents}
                                     </TableCell>
