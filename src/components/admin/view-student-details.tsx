@@ -329,32 +329,34 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
                         </CardContent>
                     </Card>
                     
-                    {viewMode === 'admin' && (
-                        <Card>
-                            <CardHeader>
-                                <CardTitle className="flex items-center gap-2"><Wallet className="h-6 w-6" /> Payment History</CardTitle>
-                            </CardHeader>
-                            <CardContent className="p-0">
-                                <Table>
-                                    <TableHeader>
-                                        <TableRow>
-                                            <TableHead>Payment Code</TableHead>
-                                            <TableHead>Date</TableHead>
-                                            <TableHead>Method</TableHead>
-                                            <TableHead className="text-right">Amount</TableHead>
-                                            <TableHead>Status</TableHead>
-                                        </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {paymentHistory.length > 0 ? (
-                                            paymentHistory.map((payment) => (
-                                                <TableRow key={payment.id}>
-                                                    <TableCell className="font-mono">{payment.paymentNumber ?? 'N/A'}</TableCell>
-                                                    <TableCell>{format(parseISO(payment.paymentDate), 'dd MMM yyyy')}</TableCell>
+                    <Card>
+                        <CardHeader>
+                            <CardTitle className="flex items-center gap-2"><Wallet className="h-6 w-6" /> Payment History</CardTitle>
+                        </CardHeader>
+                        <CardContent className="p-0">
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        {viewMode === 'admin' && <TableHead>Payment Code</TableHead>}
+                                        <TableHead>Date</TableHead>
+                                        {viewMode === 'admin' && <TableHead>Method</TableHead>}
+                                        <TableHead className="text-right">Amount</TableHead>
+                                        {viewMode === 'admin' && <TableHead>Status</TableHead>}
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {paymentHistory.length > 0 ? (
+                                        paymentHistory.map((payment) => (
+                                            <TableRow key={payment.id}>
+                                                {viewMode === 'admin' && <TableCell className="font-mono">{payment.paymentNumber ?? 'N/A'}</TableCell>}
+                                                <TableCell>{format(parseISO(payment.paymentDate), 'dd MMM yyyy')}</TableCell>
+                                                {viewMode === 'admin' && (
                                                     <TableCell>
                                                         <Badge variant={getMethodBadgeVariant(payment.paymentMethod)}>{payment.paymentMethod}</Badge>
                                                     </TableCell>
-                                                    <TableCell className="text-right font-mono">{payment.amount.toFixed(2)}</TableCell>
+                                                )}
+                                                <TableCell className="text-right font-mono">{payment.amount.toFixed(2)}</TableCell>
+                                                {viewMode === 'admin' && (
                                                     <TableCell>
                                                         {payment.allocated ? (
                                                             <Badge variant="default" className="bg-green-100 text-green-800">Allocated</Badge>
@@ -362,20 +364,20 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
                                                             <Badge variant="secondary">Pending</Badge>
                                                         )}
                                                     </TableCell>
-                                                </TableRow>
-                                            ))
-                                        ) : (
-                                            <TableRow>
-                                                <TableCell colSpan={5} className="h-24 text-center">
-                                                    No payment history found for this student.
-                                                </TableCell>
+                                                )}
                                             </TableRow>
-                                        )}
-                                    </TableBody>
-                                </Table>
-                            </CardContent>
-                        </Card>
-                    )}
+                                        ))
+                                    ) : (
+                                        <TableRow>
+                                            <TableCell colSpan={viewMode === 'admin' ? 5 : 2} className="h-24 text-center">
+                                                No payment history found for this student.
+                                            </TableCell>
+                                        </TableRow>
+                                    )}
+                                </TableBody>
+                            </Table>
+                        </CardContent>
+                    </Card>
 
                     {viewMode === 'admin' && (
                         <Card>
