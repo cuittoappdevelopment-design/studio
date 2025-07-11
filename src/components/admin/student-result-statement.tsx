@@ -41,7 +41,7 @@ const calculateModuleAverage = (finalMark?: number, practicalMark?: number): num
 const calculateStudentAverage = (courseModules: Course['modules'], studentResults: SavedResult): number | null => {
     if (!courseModules || courseModules.length === 0) return null;
     const moduleAverages = courseModules.map(module => {
-        const moduleResult = studentResults.modules[module.id];
+        const moduleResult = studentResults.modules?.[module.id];
         if (!moduleResult) return null;
         return calculateModuleAverage(moduleResult.finalMark, moduleResult.practicalMark);
     }).filter((avg): avg is number => avg !== null);
@@ -160,7 +160,7 @@ export default function StudentResultStatement({
                 <h2 className="text-center text-xl font-semibold mb-4 print:mb-3 print:text-lg">STATEMENT OF RESULTS</h2>
                 
                 <div className="grid grid-cols-2 gap-x-6 gap-y-2 mb-6 print:mb-4 text-sm print:text-xs">
-                    <div><span className="font-semibold">Student Name:</span> {student.studentName}</div>
+                    <div data-student-name={student.studentName}><span className="font-semibold">Student Name:</span> {student.studentName}</div>
                     <div><span className="font-semibold">Student Number:</span> {student.studentNumber}</div>
                     <div><span className="font-semibold">Identity Number:</span> {student.identityNumber}</div>
                     <div><span className="font-semibold">Date Issued:</span> {format(new Date(), 'PPP')}</div>

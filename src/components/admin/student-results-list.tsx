@@ -7,10 +7,13 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
-import { Printer, UserCheck, Download, Loader2 } from 'lucide-react';
+import { Printer, UserCheck, Download, Loader2, FileArchive } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from '@/components/ui/dialog';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
+import JSZip from 'jszip';
+import { saveAs } from 'file-saver';
+
 
 import type { ClassData } from '@/app/admin/dashboard/classes/actions';
 import type { Course } from '@/app/admin/dashboard/courses/actions';
@@ -38,6 +41,7 @@ export default function StudentResultsList({
 }: StudentResultsListProps) {
     const [selectedStudents, setSelectedStudents] = useState<Set<string>>(new Set());
     const [isDownloadingAll, setIsDownloadingAll] = useState(false);
+    const [isZipping, setIsZipping] = useState(false);
 
     const handleSelectAll = (isChecked: boolean) => {
         if (isChecked) {
@@ -59,7 +63,7 @@ export default function StudentResultsList({
                 }
             }).join('\n');
         
-        const pageStyle = `@page { size: A4 portrait; margin: 1.5cm; } @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .print-hidden-in-child { display: none !important; } }`;
+        const pageStyle = `@page { size: A4 portrait; margin: 1.5cm; } @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .print-hidden-in-child { display: none !important; } .statement-container { page-break-after: always; } }`;
 
         const statementsToPrint = document.querySelectorAll('.statement-container');
         
@@ -69,7 +73,7 @@ export default function StudentResultsList({
             const shouldPrint = mode === 'all' || (mode === 'selected' && isSelected);
             
             if (shouldPrint) {
-                contentToPrint += `<div style="page-break-after: always;">${statement.innerHTML}</div>`;
+                contentToPrint += `<div>${statement.innerHTML}</div>`;
             }
         });
         
@@ -125,6 +129,38 @@ export default function StudentResultsList({
         pdf.save(`All-Statements-${classData.courseName}.pdf`);
         setIsDownloadingAll(false);
     };
+
+    const handleDownloadZip = async () => {
+        setIsZipping(true);
+        const zip = new JSZip();
+        const statementsToDownload = document.querySelectorAll('.statement-container');
+        const pdfWidth = new jsPDF('p', 'mm', 'a4').internal.pageSize.getWidth();
+        const pdfHeight = new jsPDF('p', 'mm', 'a4').internal.pageSize.getHeight();
+
+        for (const elementToCapture of Array.from(statementsToDownload)) {
+            const studentName = elementToCapture.querySelector('[data-student-name]')?.textContent || 'student';
+            const pdf = new jsPDF('p', 'mm', 'a4');
+            const canvas = await html2canvas(elementToCapture as HTMLElement, { scale: 2 });
+            const imgData = canvas.toDataURL('image/png');
+            const ratio = canvas.width / canvas.height;
+            let imgWidth = pdfWidth;
+            let imgHeight = imgWidth / ratio;
+            if (imgHeight > pdfHeight) {
+                imgHeight = pdfHeight;
+                imgWidth = imgHeight * ratio;
+            }
+            const xOffset = (pdfWidth - imgWidth) / 2;
+            const yOffset = (pdfHeight - imgHeight) / 2;
+            pdf.addImage(imgData, 'PNG', xOffset, yOffset, imgWidth, imgHeight);
+            const pdfBlob = pdf.output('blob');
+            zip.file(`Statement-${studentName.replace(/\s/g, '-')}.pdf`, pdfBlob);
+        }
+        
+        const content = await zip.generateAsync({ type: "blob" });
+        saveAs(content, `All-Statements-${classData.courseName}.zip`);
+        setIsZipping(false);
+    };
+
 
     const allStudentsHaveResults = classData.enrolledStudents.every(student => savedResults[student.studentId]);
 
@@ -192,13 +228,21 @@ export default function StudentResultsList({
                                 <Printer className="mr-2 h-4 w-4" />
                                 Print All
                             </Button>
-                             <Button onClick={handleDownloadAll} disabled={isDownloadingAll}>
+                             <Button onClick={handleDownloadAll} disabled={isDownloadingAll || isZipping}>
                                 {isDownloadingAll ? (
                                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                                 ) : (
                                     <Download className="mr-2 h-4 w-4" />
                                 )}
-                                Download All
+                                Download All (Single PDF)
+                            </Button>
+                            <Button onClick={handleDownloadZip} disabled={isZipping || isDownloadingAll}>
+                                {isZipping ? (
+                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                ) : (
+                                    <FileArchive className="mr-2 h-4 w-4" />
+                                )}
+                                Download All (ZIP)
                             </Button>
                         </div>
                     </CardContent>
