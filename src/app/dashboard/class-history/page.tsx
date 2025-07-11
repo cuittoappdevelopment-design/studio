@@ -203,7 +203,7 @@ export default function ClassHistoryPage() {
                                                                     <div className="flex gap-2 justify-center">
                                                                         <Button asChild variant="outline" size="sm">
                                                                             <Link href={`/dashboard/results/${cls.id}`}>
-                                                                                <FileText className="mr-2 h-4 w-4" /> View Statement
+                                                                                <FileText className="mr-2 h-4 w-4" /> Results
                                                                             </Link>
                                                                         </Button>
                                                                         {hasPassed && (
