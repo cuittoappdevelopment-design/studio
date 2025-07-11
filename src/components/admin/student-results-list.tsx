@@ -7,8 +7,9 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
-import { Printer } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { Printer, UserCheck } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from '@/components/ui/dialog';
+
 import type { ClassData } from '@/app/admin/dashboard/classes/actions';
 import type { Course } from '@/app/admin/dashboard/courses/actions';
 import type { SavedResult } from '@/app/admin/dashboard/classes/[id]/results/actions';
@@ -35,18 +36,6 @@ export default function StudentResultsList({
 }: StudentResultsListProps) {
     const [selectedStudents, setSelectedStudents] = useState<Set<string>>(new Set());
 
-    const handleSelectStudent = (studentId: string, isSelected: boolean) => {
-        setSelectedStudents(prev => {
-            const newSet = new Set(prev);
-            if (isSelected) {
-                newSet.add(studentId);
-            } else {
-                newSet.delete(studentId);
-            }
-            return newSet;
-        });
-    };
-
     const handleSelectAll = (isChecked: boolean) => {
         if (isChecked) {
             const allStudentIds = new Set(classData.enrolledStudents.map(s => s.studentId));
@@ -63,8 +52,11 @@ export default function StudentResultsList({
         statementsToPrint.forEach(statement => {
             const studentId = statement.getAttribute('data-student-id');
             const isSelected = selectedStudents.has(studentId || '');
-            if (mode === 'all' || (mode === 'selected' && isSelected)) {
-                contentToPrint += `<div class="statement-container">${statement.innerHTML}</div>`;
+            const shouldPrint = mode === 'all' || (mode === 'selected' && isSelected);
+            
+            if (shouldPrint) {
+                // Add a wrapper with a page-break-after style for each statement
+                contentToPrint += `<div style="page-break-after: always;">${statement.innerHTML}</div>`;
             }
         });
         
@@ -92,7 +84,7 @@ export default function StudentResultsList({
             })
             .join('');
 
-        const pageStyle = `@page { size: A4 portrait; margin: 1.5cm; } @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .print-hidden-in-child { display: none !important; } .statement-container { page-break-after: always; } }`;
+        const pageStyle = `@page { size: A4 portrait; margin: 1.5cm; } @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .print-hidden-in-child { display: none !important; } }`;
 
         printWindow.document.write('<html><head><title>Print Statements</title>');
         printWindow.document.write(`<style>${styles}${pageStyle}</style>`);
@@ -119,34 +111,59 @@ export default function StudentResultsList({
         );
     }
     
-    const isAllSelected = selectedStudents.size > 0 && selectedStudents.size === classData.enrolledStudents.length;
-
     return (
         <div className="space-y-8">
             <div className="space-y-4">
                 <Card>
                     <CardContent className="p-4 flex flex-col sm:flex-row items-start sm:items-center gap-4">
-                        <div className="flex items-center space-x-3">
-                            <Checkbox
-                                id="select-all"
-                                checked={isAllSelected}
-                                onCheckedChange={(checked) => handleSelectAll(Boolean(checked))}
-                            />
-                            <Label htmlFor="select-all" className="font-semibold cursor-pointer">
-                                Select All ({selectedStudents.size} / {classData.enrolledStudents.length})
-                            </Label>
-                        </div>
+                         <Dialog>
+                            <DialogTrigger asChild>
+                                <Button variant="outline"><UserCheck className="mr-2 h-4 w-4" />Select Students to Print ({selectedStudents.size})</Button>
+                            </DialogTrigger>
+                            <DialogContent className="sm:max-w-md">
+                                <DialogHeader>
+                                    <DialogTitle>Select Students</DialogTitle>
+                                    <DialogDescription>
+                                        Choose which student statements you would like to print.
+                                    </DialogDescription>
+                                </DialogHeader>
+                                <div className="space-y-3 max-h-96 overflow-y-auto p-1">
+                                    {classData.enrolledStudents.map(student => (
+                                        <div key={student.id} className="flex items-center space-x-3 p-2 rounded-md hover:bg-muted">
+                                             <Checkbox
+                                                id={`select-dialog-${student.studentId}`}
+                                                checked={selectedStudents.has(student.studentId)}
+                                                onCheckedChange={(checked) => {
+                                                    setSelectedStudents(prev => {
+                                                        const newSet = new Set(prev);
+                                                        if (checked) newSet.add(student.studentId);
+                                                        else newSet.delete(student.studentId);
+                                                        return newSet;
+                                                    })
+                                                }}
+                                            />
+                                            <Label htmlFor={`select-dialog-${student.studentId}`} className="font-normal cursor-pointer flex-1">
+                                                {student.studentName} ({student.studentNumber})
+                                            </Label>
+                                        </div>
+                                    ))}
+                                </div>
+                                <DialogFooter className="sm:justify-between">
+                                     <div className="flex items-center gap-2">
+                                        <Button variant="outline" size="sm" onClick={() => handleSelectAll(true)}>Select All</Button>
+                                        <Button variant="outline" size="sm" onClick={() => handleSelectAll(false)}>Deselect All</Button>
+                                    </div>
+                                    <Button onClick={() => handlePrint('selected')} disabled={selectedStudents.size === 0}>
+                                        <Printer className="mr-2 h-4 w-4" />
+                                        Print Selected ({selectedStudents.size})
+                                    </Button>
+                                </DialogFooter>
+                            </DialogContent>
+                        </Dialog>
                         <div className="flex items-center gap-2 sm:ml-auto">
                             <Button onClick={() => handlePrint('all')}>
                                 <Printer className="mr-2 h-4 w-4" />
-                                Print All
-                            </Button>
-                            <Button
-                                onClick={() => handlePrint('selected')}
-                                disabled={selectedStudents.size === 0}
-                            >
-                                <Printer className="mr-2 h-4 w-4" />
-                                Print Selected ({selectedStudents.size})
+                                Print All Statements
                             </Button>
                         </div>
                     </CardContent>
@@ -162,16 +179,6 @@ export default function StudentResultsList({
                         data-student-id={student.studentId}
                         className='statement-container'
                     >
-                         <div className="flex items-center space-x-3 mb-2 print:hidden">
-                            <Checkbox
-                                id={`select-${student.studentId}`}
-                                checked={selectedStudents.has(student.studentId)}
-                                onCheckedChange={(checked) => handleSelectStudent(student.studentId, Boolean(checked))}
-                            />
-                            <Label htmlFor={`select-${student.studentId}`} className="font-medium text-lg cursor-pointer">
-                               {student.studentName}
-                            </Label>
-                        </div>
                         <StudentResultStatement
                             student={student}
                             classData={classData}
