@@ -1,7 +1,8 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useActionState, useFormStatus } from 'react-dom';
+import { useFormState, useFormStatus } from 'react-dom';
 import {
   Table,
   TableBody,
@@ -48,7 +49,7 @@ function SubmitButton() {
 
 export default function RolesAndPermissions({ initialPermissions }: { initialPermissions: Permission[] }) {
   const [permissions, setPermissions] = useState<Permission[]>(initialPermissions);
-  const [state, formAction] = useActionState(updatePermissions, initialState);
+  const [state, formAction] = useFormState(updatePermissions, initialState);
 
   useEffect(() => {
     // If a save is successful, we can optionally show a toast or rely on the alert
