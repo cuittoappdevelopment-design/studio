@@ -4,10 +4,9 @@ import { useState, useEffect } from 'react';
 import SettingsPage from '@/components/admin/settings-page';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import RolesAndPermissions from '@/components/admin/roles-and-permissions';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
 import { Users } from 'lucide-react';
+import Link from 'next/link';
 
 function AccessDeniedCard() {
     return (
@@ -59,24 +58,12 @@ export default function AdminSettingsPage() {
           </p>
         </div>
         
-        <Dialog>
-            <DialogTrigger asChild>
-                <Button variant="outline">
-                    <Users className="mr-2 h-4 w-4" />
-                    View Roles & Responsibilities
-                </Button>
-            </DialogTrigger>
-            <DialogContent className="sm:max-w-4xl">
-                <DialogHeader>
-                    <DialogTitle>Roles & Responsibilities</DialogTitle>
-                    <DialogDescription>
-                        A breakdown of what each administrative role can access and manage within the system.
-                    </DialogDescription>
-                </DialogHeader>
-                <RolesAndPermissions />
-            </DialogContent>
-        </Dialog>
-
+        <Button asChild variant="outline">
+            <Link href="/admin/dashboard/settings/roles">
+                <Users className="mr-2 h-4 w-4" />
+                View Roles & Responsibilities
+            </Link>
+        </Button>
         
         <SettingsPage isAdmin={isAdmin} />
       </div>
