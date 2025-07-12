@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import SettingsPage from '@/components/admin/settings-page';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import RolesAndPermissions from '@/components/admin/roles-and-permissions';
 
 function AccessDeniedCard() {
     return (
@@ -47,13 +48,16 @@ export default function AdminSettingsPage() {
 
   return (
     <div className="p-4 md:p-8">
-      <div className="max-w-4xl mx-auto">
+      <div className="max-w-4xl mx-auto space-y-8">
         <div className="mb-8">
           <h1 className="text-3xl font-bold font-headline">Admin Settings</h1>
           <p className="text-muted-foreground mt-1">
             Manage application-wide settings and data.
           </p>
         </div>
+        
+        <RolesAndPermissions />
+        
         <SettingsPage isAdmin={isAdmin} />
       </div>
     </div>
