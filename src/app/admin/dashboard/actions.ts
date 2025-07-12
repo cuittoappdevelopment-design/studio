@@ -418,3 +418,40 @@ export async function clearClassData(prevState: DataClearState, formData: FormDa
         return { error: 'An unexpected error occurred while clearing class data.' };
     }
 }
+
+
+export async function clearCourseManagementData(prevState: DataClearState, formData: FormData): Promise<DataClearState> {
+    const collectionsToClear = ['courses', 'modules', 'assignments', 'coursePrices'];
+
+    try {
+        const snapshots = await Promise.all(collectionsToClear.map(coll => getDocs(collection(firestore, coll))));
+        const isEmpty = snapshots.every(snapshot => snapshot.empty);
+        
+        if (isEmpty) {
+            return { message: 'There is no course management data to clear.' };
+        }
+        
+        const batch = writeBatch(firestore);
+        
+        snapshots.forEach(snapshot => {
+            snapshot.forEach(doc => {
+                batch.delete(doc.ref);
+            });
+        });
+
+        await batch.commit();
+
+        revalidatePath('/admin/dashboard/courses');
+        revalidatePath('/admin/dashboard/modules');
+        revalidatePath('/admin/dashboard/assignments');
+        revalidatePath('/admin/dashboard/prices');
+        
+        return { message: 'All course management data (courses, modules, assignments, and prices) has been cleared successfully.' };
+    } catch (e) {
+        console.error('Error clearing course management data: ', e);
+        if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
+            return { error: 'Database permission denied. Please check your Firestore security rules.' };
+        }
+        return { error: 'An unexpected error occurred while clearing course data.' };
+    }
+}

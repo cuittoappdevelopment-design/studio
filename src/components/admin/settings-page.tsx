@@ -17,7 +17,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { clearStudentAndEmployeeData, clearFinanceData, clearClassData, type DataClearState } from '@/app/admin/dashboard/actions';
+import { clearStudentAndEmployeeData, clearFinanceData, clearClassData, clearCourseManagementData, type DataClearState } from '@/app/admin/dashboard/actions';
 
 function ClearStudentDataSubmitButton() {
   const { pending } = useFormStatus();
@@ -101,6 +101,33 @@ function ClearClassDataSubmitButton() {
   );
 }
 
+function ClearCourseDataSubmitButton() {
+  const { pending } = useFormStatus();
+
+  return (
+    <AlertDialogAction asChild>
+        <Button
+            type="submit"
+            variant="destructive"
+            disabled={pending}
+            className="w-full sm:w-auto"
+        >
+        {pending ? (
+            <>
+            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            Clearing Data...
+            </>
+        ) : (
+            <>
+            <Trash2 className="mr-2 h-4 w-4" />
+            Yes, clear course data
+            </>
+        )}
+        </Button>
+    </AlertDialogAction>
+  );
+}
+
 const initialState: DataClearState = {
   message: null,
   error: null,
@@ -119,6 +146,9 @@ export default function SettingsPage({ isAdmin }: SettingsPageProps) {
 
   const [classDataState, classDataFormAction] = useActionState(clearClassData, initialState);
   const [isClassDataDialogOpen, setIsClassDataDialogOpen] = useState(false);
+
+  const [courseDataState, courseDataFormAction] = useActionState(clearCourseManagementData, initialState);
+  const [isCourseDataDialogOpen, setIsCourseDataDialogOpen] = useState(false);
   
   const isDevelopment = process.env.NODE_ENV === 'development';
 
@@ -205,6 +235,20 @@ export default function SettingsPage({ isAdmin }: SettingsPageProps) {
               <AlertDescription>{classDataState.message}</AlertDescription>
             </Alert>
         )}
+        {courseDataState?.error && (
+            <Alert variant="destructive">
+              <AlertCircle className="h-4 w-4" />
+              <AlertTitle>Error</AlertTitle>
+              <AlertDescription>{courseDataState.error}</AlertDescription>
+            </Alert>
+          )}
+        {courseDataState?.message && (
+            <Alert variant="default" className="bg-green-50 border-green-200 text-green-800 dark:bg-green-950 dark:border-green-800 dark:text-green-200 [&>svg]:text-green-600">
+              <CheckCircle className="h-4 w-4" />
+              <AlertTitle>Success</AlertTitle>
+              <AlertDescription>{courseDataState.message}</AlertDescription>
+            </Alert>
+        )}
 
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between rounded-lg border border-border p-4">
             <div>
@@ -234,6 +278,40 @@ export default function SettingsPage({ isAdmin }: SettingsPageProps) {
                     <AlertDialogFooter>
                     <AlertDialogCancel>Cancel</AlertDialogCancel>
                     <ClearStudentDataSubmitButton />
+                    </AlertDialogFooter>
+                </form>
+              </AlertDialogContent>
+            </AlertDialog>
+        </div>
+
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between rounded-lg border border-border p-4">
+            <div>
+                <h3 className="font-semibold">Clear Course Data</h3>
+                <p className="text-sm text-muted-foreground">
+                    This will permanently delete all courses, master modules, master assignments, and course pricing data.
+                </p>
+            </div>
+            
+            <AlertDialog open={isCourseDataDialogOpen} onOpenChange={setIsCourseDataDialogOpen}>
+              <AlertDialogTrigger asChild>
+                <Button variant="destructive" className="mt-2 sm:mt-0 sm:ml-4 flex-shrink-0">
+                    <Trash2 className="mr-2 h-4 w-4" />
+                    Clear Course Data
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <form action={(formData) => {
+                    courseDataFormAction(formData);
+                }}>
+                    <AlertDialogHeader>
+                    <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        This action is irreversible. This will permanently delete all course management data from the database.
+                    </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <ClearCourseDataSubmitButton />
                     </AlertDialogFooter>
                 </form>
               </AlertDialogContent>
