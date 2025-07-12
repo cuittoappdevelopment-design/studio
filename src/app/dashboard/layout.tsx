@@ -15,61 +15,56 @@ import {
   SidebarFooter,
   SidebarSeparator,
   SidebarTrigger,
+  useSidebar,
 } from '@/components/ui/sidebar';
 import { BotMessageSquare, User, Settings, LogOut, History } from 'lucide-react';
 import { Logo } from '@/components/logo';
 
-export default function DashboardLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+function DashboardNav() {
   const pathname = usePathname();
   const router = useRouter();
+  const { setOpenMobile } = useSidebar();
 
   const handleLogout = () => {
     localStorage.removeItem('loggedInUserEmail');
+    setOpenMobile(false);
     router.push('/');
   };
 
+  const handleLinkClick = (href: string) => {
+    setOpenMobile(false);
+    router.push(href);
+  };
+  
   return (
-    <SidebarProvider>
-      <Sidebar>
+    <div className="flex flex-col h-full">
         <SidebarHeader>
           <Logo />
         </SidebarHeader>
         <SidebarContent>
           <SidebarMenu>
             <SidebarMenuItem>
-              <SidebarMenuButton asChild isActive={pathname === '/dashboard'} tooltip="Skill Analyzer">
-                <Link href="/dashboard">
+              <SidebarMenuButton onClick={() => handleLinkClick('/dashboard')} isActive={pathname === '/dashboard'} tooltip="Skill Analyzer">
                   <BotMessageSquare />
                   <span>Skill Analyzer</span>
-                </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
             <SidebarMenuItem>
-              <SidebarMenuButton asChild isActive={pathname === '/dashboard/profile'} tooltip="Personal Information">
-                 <Link href="/dashboard/profile">
+              <SidebarMenuButton onClick={() => handleLinkClick('/dashboard/profile')} isActive={pathname === '/dashboard/profile'} tooltip="Personal Information">
                     <User />
                     <span>Personal Information</span>
-                 </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
             <SidebarMenuItem>
-              <SidebarMenuButton asChild isActive={pathname === '/dashboard/class-history'} tooltip="Class History">
-                 <Link href="/dashboard/class-history">
+              <SidebarMenuButton onClick={() => handleLinkClick('/dashboard/class-history')} isActive={pathname === '/dashboard/class-history'} tooltip="Class History">
                     <History />
                     <span>Class History</span>
-                 </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
             <SidebarMenuItem>
-              <SidebarMenuButton asChild isActive={pathname === '/dashboard/settings'} tooltip="Settings">
-                <Link href="/dashboard/settings">
+              <SidebarMenuButton onClick={() => handleLinkClick('/dashboard/settings')} isActive={pathname === '/dashboard/settings'} tooltip="Settings">
                   <Settings />
                   <span>Settings</span>
-                </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>
@@ -85,6 +80,21 @@ export default function DashboardLayout({
                 </SidebarMenuItem>
             </SidebarMenu>
         </SidebarFooter>
+    </div>
+  )
+}
+
+
+export default function DashboardLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+
+  return (
+    <SidebarProvider>
+      <Sidebar>
+        <DashboardNav />
       </Sidebar>
       <SidebarInset>
         <div className="flex h-12 items-center gap-2 border-b bg-background px-2 md:hidden">
