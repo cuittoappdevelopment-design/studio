@@ -80,38 +80,27 @@ const PermissionIcon = ({ allowed }: { allowed: boolean }) => {
 
 export default function RolesAndPermissions() {
     return (
-        <Card>
-            <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                    <Users className="h-6 w-6" />
-                    Roles &amp; Responsibilities
-                </CardTitle>
-                <CardDescription>
-                    A breakdown of what each administrative role can access and manage within the system.
-                </CardDescription>
-            </CardHeader>
-            <CardContent>
-                <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead className="font-semibold">Function / Feature</TableHead>
-                            <TableHead className="text-center font-semibold">Admin</TableHead>
-                            <TableHead className="text-center font-semibold">Supervisor</TableHead>
-                            <TableHead className="text-center font-semibold">Admin Clerk</TableHead>
+        <div className="max-h-[70vh] overflow-y-auto">
+            <Table>
+                <TableHeader>
+                    <TableRow>
+                        <TableHead className="font-semibold">Function / Feature</TableHead>
+                        <TableHead className="text-center font-semibold">Admin</TableHead>
+                        <TableHead className="text-center font-semibold">Supervisor</TableHead>
+                        <TableHead className="text-center font-semibold">Admin Clerk</TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    {rolesAndPermissions.map((permission) => (
+                        <TableRow key={permission.feature}>
+                            <TableCell className="font-medium">{permission.feature}</TableCell>
+                            <TableCell className="text-center"><PermissionIcon allowed={permission.admin} /></TableCell>
+                            <TableCell className="text-center"><PermissionIcon allowed={permission.supervisor} /></TableCell>
+                            <TableCell className="text-center"><PermissionIcon allowed={permission.admin_clerk} /></TableCell>
                         </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {rolesAndPermissions.map((permission) => (
-                            <TableRow key={permission.feature}>
-                                <TableCell className="font-medium">{permission.feature}</TableCell>
-                                <TableCell className="text-center"><PermissionIcon allowed={permission.admin} /></TableCell>
-                                <TableCell className="text-center"><PermissionIcon allowed={permission.supervisor} /></TableCell>
-                                <TableCell className="text-center"><PermissionIcon allowed={permission.admin_clerk} /></TableCell>
-                            </TableRow>
-                        ))}
-                    </TableBody>
-                </Table>
-            </CardContent>
-        </Card>
+                    ))}
+                </TableBody>
+            </Table>
+        </div>
     );
 }
