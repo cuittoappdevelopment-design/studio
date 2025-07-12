@@ -382,3 +382,39 @@ export async function clearFinanceData(prevState: DataClearState, formData: Form
         return { error: 'An unexpected error occurred while clearing financial data.' };
     }
 }
+
+export async function clearClassData(prevState: DataClearState, formData: FormData): Promise<DataClearState> {
+    try {
+        const classesRef = collection(firestore, 'classes');
+        const classesSnapshot = await getDocs(classesRef);
+
+        const classResultsRef = collection(firestore, 'classResults');
+        const classResultsSnapshot = await getDocs(classResultsRef);
+
+        if (classesSnapshot.empty && classResultsSnapshot.empty) {
+            return { message: 'There is no class or result data to clear.' };
+        }
+
+        const batch = writeBatch(firestore);
+
+        classesSnapshot.forEach(doc => {
+            batch.delete(doc.ref);
+        });
+
+        classResultsSnapshot.forEach(doc => {
+            batch.delete(doc.ref);
+        });
+
+        await batch.commit();
+
+        revalidatePath('/admin/dashboard/classes');
+        
+        return { message: 'All class schedules, enrollments, and captured results have been cleared successfully.' };
+    } catch (e) {
+        console.error('Error clearing class data: ', e);
+        if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
+            return { error: 'Database permission denied. Please check your Firestore security rules.' };
+        }
+        return { error: 'An unexpected error occurred while clearing class data.' };
+    }
+}
