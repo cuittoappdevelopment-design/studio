@@ -3,7 +3,7 @@
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
-import { collection, query, where, getDocs, addDoc, updateDoc, orderBy, limit, writeBatch, deleteField } from 'firebase/firestore';
+import { collection, query, where, getDocs, addDoc, updateDoc, orderBy, limit, writeBatch, deleteField, doc, deleteDoc } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
 
 const userSchema = z.object({
@@ -453,5 +453,29 @@ export async function clearCourseManagementData(prevState: DataClearState, formD
             return { error: 'Database permission denied. Please check your Firestore security rules.' };
         }
         return { error: 'An unexpected error occurred while clearing course data.' };
+    }
+}
+
+export async function clearCompanyData(prevState: DataClearState, formData: FormData): Promise<DataClearState> {
+    try {
+        const companyDetailsRef = doc(firestore, 'settings', 'companyDetails');
+        const docSnap = await getDoc(companyDetailsRef);
+
+        if (!docSnap.exists()) {
+            return { message: 'There is no company data to clear.' };
+        }
+
+        await deleteDoc(companyDetailsRef);
+
+        revalidatePath('/', 'layout');
+        revalidatePath('/admin/dashboard/company');
+        
+        return { message: 'Company details have been cleared successfully.' };
+    } catch (e) {
+        console.error('Error clearing company data: ', e);
+        if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
+            return { error: 'Database permission denied. Please check your Firestore security rules.' };
+        }
+        return { error: 'An unexpected error occurred while clearing company data.' };
     }
 }
