@@ -1,0 +1,167 @@
+'use server';
+
+import { z } from 'zod';
+import { firestore } from '@/lib/firebase';
+import { doc, getDoc, setDoc, Timestamp } from 'firebase/firestore';
+import { revalidatePath } from 'next/cache';
+
+// --- Default Data ---
+const defaultPermissions = [
+  {
+    feature: 'Dashboard View',
+    admin: true,
+    supervisor: true,
+    admin_clerk: true,
+  },
+  {
+    feature: 'User Management (Add/Edit)',
+    admin: true,
+    supervisor: true,
+    admin_clerk: true,
+  },
+  {
+    feature: 'View All Users List',
+    admin: true,
+    supervisor: true,
+    admin_clerk: true,
+  },
+  {
+    feature: 'Employee Management',
+    admin: true,
+    supervisor: false,
+    admin_clerk: false,
+  },
+  {
+    feature: 'Course Management (Courses, Modules, Assignments)',
+    admin: true,
+    supervisor: true,
+    admin_clerk: false,
+  },
+  {
+    feature: 'Class Management (Scheduling & Enrollment)',
+    admin: true,
+    supervisor: true,
+    admin_clerk: true,
+  },
+  {
+    feature: 'Student Enrollment',
+    admin: true,
+    supervisor: true,
+    admin_clerk: true,
+  },
+  {
+    feature: 'Finance Management (Payments & Allocations)',
+    admin: true,
+    supervisor: false,
+    admin_clerk: false,
+  },
+  {
+    feature: 'Company Settings',
+    admin: true,
+    supervisor: false,
+    admin_clerk: false,
+  },
+  {
+    feature: 'Admin Settings (Danger Zone)',
+    admin: true,
+    supervisor: false,
+    admin_clerk: false,
+  },
+];
+
+
+// --- Zod Schemas ---
+const PermissionSchema = z.object({
+  feature: z.string().min(1, 'Feature description cannot be empty.'),
+  admin: z.boolean(),
+  supervisor: z.boolean(),
+  admin_clerk: z.boolean(),
+});
+
+const PermissionsDataSchema = z.object({
+  permissions: z.array(PermissionSchema),
+  updatedAt: z.instanceof(Timestamp),
+});
+export type PermissionsData = z.infer<typeof PermissionsDataSchema>;
+
+const UpdatePermissionsSchema = z.array(PermissionSchema);
+
+// --- State Types ---
+export type PermissionsState = {
+  message?: string | null;
+  error?: string | null;
+};
+
+
+// --- Server Actions ---
+
+/**
+ * Fetches the roles and permissions data from Firestore.
+ * If no data exists, it seeds the database with default values.
+ */
+export async function getPermissions(): Promise<PermissionsData> {
+  const permissionsRef = doc(firestore, 'settings', 'rolesAndPermissions');
+  
+  try {
+    const docSnap = await getDoc(permissionsRef);
+
+    if (docSnap.exists()) {
+      // Validate data from Firestore
+      const result = PermissionsDataSchema.safeParse(docSnap.data());
+      if (result.success) {
+        return result.data;
+      }
+    }
+    
+    // If doc doesn't exist or data is invalid, seed with defaults
+    const defaultData = {
+      permissions: defaultPermissions,
+      updatedAt: Timestamp.now(),
+    };
+    await setDoc(permissionsRef, defaultData);
+    return defaultData;
+
+  } catch (error) {
+    console.error("Error getting or seeding permissions:", error);
+    // Return defaults in case of error
+    return {
+      permissions: defaultPermissions,
+      updatedAt: Timestamp.now(),
+    };
+  }
+}
+
+/**
+ * Updates the roles and permissions data in Firestore.
+ */
+export async function updatePermissions(
+  prevState: PermissionsState,
+  formData: FormData
+): Promise<PermissionsState> {
+  const entries = formData.getAll('permissions');
+  try {
+    const permissions = entries.map(entry => JSON.parse(entry as string));
+    
+    const validatedData = UpdatePermissionsSchema.safeParse(permissions);
+
+    if (!validatedData.success) {
+      return { error: 'Invalid data format submitted.' };
+    }
+    
+    const permissionsRef = doc(firestore, 'settings', 'rolesAndPermissions');
+    await setDoc(permissionsRef, {
+      permissions: validatedData.data,
+      updatedAt: Timestamp.now(),
+    });
+    
+    revalidatePath('/admin/dashboard/settings/roles');
+    return { message: 'Roles and permissions updated successfully.' };
+
+  } catch (e) {
+    console.error('Error updating permissions:', e);
+    if (e instanceof Error && e.message.includes('permission-denied')) {
+        return { error: 'Database permission denied.' };
+    }
+    return { error: 'An unexpected error occurred while saving.' };
+  }
+}
