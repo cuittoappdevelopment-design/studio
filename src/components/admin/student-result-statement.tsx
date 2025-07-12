@@ -215,7 +215,7 @@ export default function StudentResultStatement({
                                             {studentModuleAverage !== null ? `${studentModuleAverage.toFixed(2)}%` : '-'}
                                         </TableCell>
                                         <TableCell className="text-center font-mono text-muted-foreground p-2 print:text-xs">
-                                             {classModuleAverage !== null ? `${classModuleAverage.toFixed(2)}%` : '-'}
+                                             {classModuleAverage != null ? `${classModuleAverage.toFixed(2)}%` : '-'}
                                         </TableCell>
                                     </TableRow>
                                 );
