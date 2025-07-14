@@ -147,7 +147,7 @@ export default function CourseCertificate({ student, classData, course, companyD
                     </header>
 
                     <main className="flex flex-1 flex-col items-center justify-center space-y-3">
-                        <p className="text-lg" style={{fontFamily: 'sans-serif'}}>This is to certify</p>
+                        <p className="text-lg" style={{fontFamily: 'sans-serif', fontSize: '21px'}}>This is to certify that</p>
                         <p className="text-lg font-bold" style={{fontFamily: 'sans-serif'}}>that</p>
                         <h2 className="text-2xl font-semibold">{student.studentName}</h2>
                         <p className="text-lg">{student.identityNumber}</p>
