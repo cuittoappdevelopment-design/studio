@@ -1,5 +1,8 @@
+
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { FileText } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { FileText, ArrowRight, ScanLine } from 'lucide-react';
+import Link from 'next/link';
 
 export default function ReportsPage() {
   return (
@@ -8,7 +11,7 @@ export default function ReportsPage() {
         <div>
           <h1 className="text-3xl font-bold font-headline">Report Documents</h1>
           <p className="text-muted-foreground mt-1">
-            Generate and view various reports for your institution.
+            Generate and view various reports and documents for your institution.
           </p>
         </div>
 
@@ -16,15 +19,28 @@ export default function ReportsPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <FileText className="h-6 w-6" />
-              Report Generation
+              Document Center
             </CardTitle>
             <CardDescription>
-              Select a report type to generate. More options will be available soon.
+              Select a document type to generate or manage.
             </CardDescription>
           </CardHeader>
-          <CardContent>
-            <div className="text-center py-12 text-muted-foreground">
-              <p>Report generation options will be displayed here.</p>
+          <CardContent className="space-y-4">
+             <div className="flex items-center justify-between p-4 border rounded-lg gap-4">
+                <div className="flex items-center gap-4 flex-grow">
+                    <ScanLine className="h-6 w-6 text-primary" />
+                    <div>
+                        <p className="font-semibold">Sample Report Documents</p>
+                        <p className="text-sm text-muted-foreground">Upload and manage scanned sample documents.</p>
+                    </div>
+                </div>
+                <div className="flex items-center gap-2 flex-shrink-0">
+                    <Button asChild variant="outline" size="sm">
+                        <Link href="/admin/dashboard/reports/sample-documents">
+                            Manage <ArrowRight className="ml-2 h-4 w-4" />
+                        </Link>
+                    </Button>
+                </div>
             </div>
           </CardContent>
         </Card>
