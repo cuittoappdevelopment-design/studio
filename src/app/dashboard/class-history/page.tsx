@@ -186,12 +186,10 @@ export default function ClassHistoryPage() {
                                             {dashboardData.classHistory.length > 0 ? (
                                                 dashboardData.classHistory.map((cls) => {
                                                     const status = getClassStatus(cls.startDate, cls.endDate);
+                                                    const isCompleted = status.text === 'Completed';
                                                     const studentResult = dashboardData.allResults[cls.id]?.[user.id];
                                                     const hasResults = studentResult && Object.keys(studentResult.modules || {}).length > 0;
                                                     const price = coursePriceMap.get(cls.courseId);
-                                                    const course = courseDetails[cls.courseId];
-                                                    const finalMark = course ? calculateStudentAverage(course.modules, studentResult) : null;
-                                                    const hasPassed = finalMark !== null && finalMark >= 60;
                                                     
                                                     return (
                                                         <TableRow key={cls.id}>
@@ -209,7 +207,7 @@ export default function ClassHistoryPage() {
                                                                 )}
                                                             </TableCell>
                                                             <TableCell className="text-center">
-                                                                {hasResults && (
+                                                                {(hasResults || isCompleted) && (
                                                                     <DropdownMenu>
                                                                         <DropdownMenuTrigger asChild>
                                                                             <Button variant="outline" size="sm" className="h-8 w-8 p-0 sm:h-9 sm:w-auto sm:px-3">
@@ -218,13 +216,15 @@ export default function ClassHistoryPage() {
                                                                             </Button>
                                                                         </DropdownMenuTrigger>
                                                                         <DropdownMenuContent align="end">
-                                                                            <DropdownMenuItem asChild>
-                                                                                <Link href={`/dashboard/results/${cls.id}`}>
-                                                                                    <FileText className="mr-2 h-4 w-4" />
-                                                                                    Statement of Results
-                                                                                </Link>
-                                                                            </DropdownMenuItem>
-                                                                            {hasPassed && (
+                                                                            {hasResults && (
+                                                                                <DropdownMenuItem asChild>
+                                                                                    <Link href={`/dashboard/results/${cls.id}`}>
+                                                                                        <FileText className="mr-2 h-4 w-4" />
+                                                                                        Statement of Results
+                                                                                    </Link>
+                                                                                </DropdownMenuItem>
+                                                                            )}
+                                                                            {isCompleted && (
                                                                                 <DropdownMenuItem asChild>
                                                                                     <Link href={`/dashboard/certificate/${cls.id}`}>
                                                                                         <Award className="mr-2 h-4 w-4" />

@@ -47,9 +47,9 @@ export default async function CertificatePage({ params }: { params: { classId: s
     );
   }
 
-  const { classData, course, studentResults, companyDetails, hasPassed } = await getStudentDashboardDataForClass(student.id, params.classId);
+  const { classData, course, companyDetails } = await getStudentDashboardDataForClass(student.id, params.classId);
 
-  if (!classData || !course || !studentResults) {
+  if (!classData || !course) {
     return (
       <div className="p-4 md:p-8 max-w-4xl mx-auto">
         <div className="mb-4 print:hidden">
@@ -73,32 +73,6 @@ export default async function CertificatePage({ params }: { params: { classId: s
         </Card>
       </div>
     );
-  }
-  
-  if (!hasPassed) {
-    return (
-      <div className="p-4 md:p-8 max-w-4xl mx-auto">
-         <div className="mb-4 print:hidden">
-          <Button asChild variant="outline">
-            <Link href="/dashboard/class-history">
-              <ArrowLeft className="mr-2 h-4 w-4" />
-              Back to Class History
-            </Link>
-          </Button>
-        </div>
-        <Card>
-          <CardContent className="p-6">
-            <Alert variant="destructive">
-              <AlertCircle className="h-4 w-4" />
-              <AlertTitle>Certificate Not Available</AlertTitle>
-              <AlertDescription>
-                A certificate of achievement is only available upon successful completion of the course.
-              </AlertDescription>
-            </Alert>
-          </CardContent>
-        </Card>
-      </div>
-    )
   }
 
   return (
