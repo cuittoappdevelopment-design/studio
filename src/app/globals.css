@@ -102,4 +102,8 @@
   .print-hidden-in-child {
     display: none !important;
   }
+  
+  .certificate-wrapper {
+    page-break-after: always;
+  }
 }
