@@ -1,13 +1,17 @@
 
 'use client';
 
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import Image from 'next/image';
 import { format, parseISO } from 'date-fns';
 import { cn } from '@/lib/utils';
 import type { CompanyDetails } from '@/app/admin/dashboard/company/actions';
 import type { ClassData, EnrolledStudent } from '@/app/admin/dashboard/classes/actions';
 import type { Course } from '@/app/admin/dashboard/courses/actions';
+import { Button } from '@/components/ui/button';
+import { Download, Loader2, Printer } from 'lucide-react';
+import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
 
 interface CourseCertificateProps {
     student: EnrolledStudent;
@@ -34,6 +38,78 @@ const getGradeStyles = (courseName: string): {
 export default function CourseCertificate({ student, classData, course, companyDetails }: CourseCertificateProps) {
     const certificateRef = useRef<HTMLDivElement>(null);
     const { borderColorClass, isLandscape } = getGradeStyles(course.name);
+    const [isProcessing, setIsProcessing] = useState(false);
+    
+    const certificateNumber = `CERT-${classData.classIdNumber}-${student.studentNumber}-${parseISO(classData.endDate).getFullYear()}`;
+
+    const handlePrint = () => {
+        const printContentElement = certificateRef.current;
+        if (!printContentElement) return;
+
+        const printWindow = window.open('', '_blank', 'height=800,width=1200');
+        if (!printWindow) {
+            alert('Please allow pop-ups for this website');
+            return;
+        }
+        
+        const buttonsToHide = printContentElement.querySelector('.print-hidden-in-child') as HTMLElement | null;
+        if (buttonsToHide) buttonsToHide.style.display = 'none';
+
+        const styles = Array.from(document.styleSheets).map(styleSheet => {
+            try { return Array.from(styleSheet.cssRules).map(rule => rule.cssText).join(''); } 
+            catch (e) { return ''; }
+        }).join('\n');
+        
+        const pageStyle = `@page { size: A4 ${isLandscape ? 'landscape' : 'portrait'}; margin: 0; } @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .certificate-container { transform: scale(0.95); margin-top: -2rem; } }`;
+        
+        printWindow.document.write(`<html><head><title>Print Certificate</title><style>${styles}${pageStyle}</style></head><body>`);
+        printWindow.document.write(`<div class="certificate-container">${printContentElement.innerHTML}</div>`);
+        printWindow.document.write('</body></html>');
+        printWindow.document.close();
+        
+        if (buttonsToHide) buttonsToHide.style.display = '';
+
+        setTimeout(() => {
+            printWindow.print();
+            printWindow.close();
+        }, 250);
+    };
+
+    const handleDownload = async () => {
+        const elementToCapture = certificateRef.current;
+        if (!elementToCapture) return;
+
+        setIsProcessing(true);
+        
+        const buttonsToHide = elementToCapture.querySelector('.print-hidden-in-child') as HTMLElement | null;
+        if (buttonsToHide) buttonsToHide.style.display = 'none';
+        
+        const canvas = await html2canvas(elementToCapture, {
+            scale: 3, 
+            backgroundColor: null,
+            logging: false,
+            useCORS: true,
+        });
+        
+        if (buttonsToHide) buttonsToHide.style.display = '';
+
+        const imgData = canvas.toDataURL('image/png');
+        
+        const pdf = new jsPDF({
+            orientation: isLandscape ? 'landscape' : 'portrait',
+            unit: 'mm',
+            format: 'a4'
+        });
+        
+        const pdfWidth = pdf.internal.pageSize.getWidth();
+        const pdfHeight = pdf.internal.pageSize.getHeight();
+        
+        pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
+        pdf.save(`Certificate-${student.studentName.replace(/\s/g, '-')}-${course.name}.pdf`);
+        
+        setIsProcessing(false);
+    };
+
 
     return (
         <div
@@ -50,11 +126,15 @@ export default function CourseCertificate({ student, classData, course, companyD
             <div className="relative z-10 flex h-full w-full flex-col items-center p-8 text-center text-black" style={{ fontFamily: 'serif' }}>
                 <header className="flex w-full items-start justify-between">
                     <div className="relative h-[70px] w-[70px]">
-                         <Image src="https://placehold.co/100x100.png" alt="Cuitto Logo" layout="fill" objectFit="contain" data-ai-hint="logo africa" />
+                         {companyDetails?.logoUrl ? (
+                            <Image src={companyDetails.logoUrl} alt="Company Logo" layout="fill" objectFit="contain" />
+                         ) : (
+                            <Image src="https://placehold.co/100x100.png" alt="Cuitto Logo" layout="fill" objectFit="contain" data-ai-hint="logo africa" />
+                         )}
                     </div>
                     <div className="text-center">
-                        <h1 className="text-2xl font-bold tracking-wider" style={{fontFamily: 'sans-serif'}}>CUITTO TRAINING ACADEMY</h1>
-                        <p className="text-sm">PSIRA REG: {companyDetails?.psiraRegistrationNumber || '329718/T366'}</p>
+                        <h1 className="text-2xl font-bold tracking-wider" style={{fontFamily: 'sans-serif'}}>{companyDetails?.appName || 'TRAINING ACADEMY'}</h1>
+                        <p className="text-sm">PSIRA REG: {companyDetails?.psiraRegistrationNumber || 'N/A'}</p>
                         <div className="flex justify-center items-center gap-2">
                              <span className="text-yellow-500 font-black text-lg">///</span>
                              <span className="text-yellow-500 font-black text-lg">\\\</span>
@@ -113,6 +193,19 @@ export default function CourseCertificate({ student, classData, course, companyD
                         </div>
                     </div>
                 </footer>
+            </div>
+
+             <div className="mt-4 flex items-center justify-end gap-2 print-hidden-in-child">
+                <Button onClick={handleDownload} variant="outline" size="sm" disabled={isProcessing}>
+                    {isProcessing ? (
+                        <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Processing...</>
+                    ) : (
+                        <><Download className="mr-2 h-4 w-4" />Download</>
+                    )}
+                </Button>
+                <Button onClick={handlePrint} variant="outline" size="sm" disabled={isProcessing}>
+                    <Printer className="mr-2 h-4 w-4" />Print
+                </Button>
             </div>
         </div>
     );
