@@ -13,6 +13,7 @@ import type { ClassData } from '@/app/admin/dashboard/classes/actions';
 import type { Course } from '@/app/admin/dashboard/courses/actions';
 import type { CompanyDetails } from '@/app/admin/dashboard/company/actions';
 import { UserData } from '@/app/admin/dashboard/actions';
+import { cn } from '@/lib/utils';
 
 interface CertificateDisplayProps {
     student: UserData;
@@ -20,6 +21,21 @@ interface CertificateDisplayProps {
     course: Course;
     companyDetails: CompanyDetails | null;
 }
+
+const getGradeStyles = (courseName: string): {
+    borderColorClass: string;
+    textColorClass: string;
+    isLandscape: boolean;
+} => {
+    const upperCaseName = courseName.toUpperCase();
+    if (upperCaseName.includes("GRADE E")) return { borderColorClass: "border-green-700", textColorClass: "text-green-700", isLandscape: false };
+    if (upperCaseName.includes("GRADE D")) return { borderColorClass: "border-blue-700", textColorClass: "text-blue-700", isLandscape: false };
+    if (upperCaseName.includes("GRADE C")) return { borderColorClass: "border-red-700", textColorClass: "text-red-700", isLandscape: false };
+    if (upperCaseName.includes("GRADE B")) return { borderColorClass: "border-purple-700", textColorClass: "text-purple-700", isLandscape: false };
+    if (upperCaseName.includes("GRADE A")) return { borderColorClass: "border-yellow-500", textColorClass: "text-yellow-500", isLandscape: false };
+    if (upperCaseName.includes("AR")) return { borderColorClass: "border-gray-700", textColorClass: "text-gray-700", isLandscape: true };
+    return { borderColorClass: "border-gray-800", textColorClass: "text-gray-800", isLandscape: false };
+};
 
 export default function CertificateDisplay({ 
     student, 
@@ -30,12 +46,14 @@ export default function CertificateDisplay({
     const certificateRef = useRef<HTMLDivElement>(null);
     const [isProcessing, setIsProcessing] = useState(false);
     
-    // Create a unique certificate number
+    const { borderColorClass, isLandscape } = getGradeStyles(course.name);
     const certificateNumber = `CERT-${classData.classIdNumber}-${student.studentNumber}-${parseISO(classData.endDate).getFullYear()}`;
 
     const handlePrint = () => {
         const printContentElement = certificateRef.current;
         if (!printContentElement) return;
+
+        const orientation = isLandscape ? 'landscape' : 'portrait';
 
         const printWindow = window.open('', '_blank', 'height=800,width=1200');
         if (!printWindow) {
@@ -47,7 +65,7 @@ export default function CertificateDisplay({
             catch (e) { return ''; }
         }).join('\n');
         
-        const pageStyle = `@page { size: A4 landscape; margin: 0; } @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .print-hidden-in-child { display: none !important; } .certificate-container { transform: scale(0.95); margin-top: -2rem; } }`;
+        const pageStyle = `@page { size: A4 ${orientation}; margin: 0; } @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .print-hidden-in-child { display: none !important; } .certificate-container { transform: scale(0.95); margin-top: -2rem; } }`;
         
         printWindow.document.write(`<html><head><title>Print Certificate</title><style>${styles}${pageStyle}</style></head><body>`);
         printWindow.document.write(`<div class="certificate-container">${printContentElement.innerHTML}</div>`);
@@ -67,7 +85,7 @@ export default function CertificateDisplay({
         setIsProcessing(true);
         
         const canvas = await html2canvas(elementToCapture, {
-            scale: 3, // Higher scale for better quality
+            scale: 3, 
             backgroundColor: null,
             logging: false,
             useCORS: true,
@@ -75,7 +93,12 @@ export default function CertificateDisplay({
         
         const imgData = canvas.toDataURL('image/png');
         
-        const pdf = new jsPDF('l', 'mm', 'a4'); // Landscape A4
+        const pdf = new jsPDF({
+            orientation: isLandscape ? 'landscape' : 'portrait',
+            unit: 'mm',
+            format: 'a4'
+        });
+        
         const pdfWidth = pdf.internal.pageSize.getWidth();
         const pdfHeight = pdf.internal.pageSize.getHeight();
         
@@ -87,42 +110,71 @@ export default function CertificateDisplay({
     
     return (
         <div className="space-y-4">
-            <div 
-                ref={certificateRef} 
-                className="relative w-full aspect-[297/210] border-4 border-primary bg-background p-6 flex flex-col items-center justify-center text-center shadow-lg print:border-none print:shadow-none"
-                style={{ fontFamily: 'serif' }}
+            <div
+            ref={certificateRef}
+            data-student-name={student.name}
+            className={cn(
+                "certificate-container relative bg-white shadow-lg print:shadow-none print:border-none",
+                isLandscape ? "aspect-[297/210]" : "aspect-[210/297]"
+            )}
             >
-                {/* Decorative border */}
-                <div className="absolute inset-2 border-2 border-secondary"></div>
-                <div className="absolute inset-3 border-2 border-primary/50"></div>
-                
-                <div className="relative z-10 w-full flex flex-col items-center justify-center h-full">
-                    {companyDetails?.logoUrl && (
-                        <Image src={companyDetails.logoUrl} alt="Company Logo" width={80} height={80} className="object-contain mb-4" />
-                    )}
+                <div className={cn("absolute inset-0 border-8", borderColorClass)}></div>
+                <div className={cn("absolute inset-2 border", borderColorClass)}></div>
 
-                    <h1 className="text-3xl font-bold tracking-wider text-primary">{companyDetails?.appName || 'Training Academy'}</h1>
-                    <p className="text-sm mt-1">{companyDetails?.name}</p>
-
-                    <p className="text-xl mt-8">This certifies that</p>
-                    <h2 className="text-4xl font-bold my-4 border-b-2 border-primary px-8 pb-2">{student.name}</h2>
-
-                    <p className="text-xl">has successfully completed the course</p>
-                    <h3 className="text-3xl font-semibold my-4">{course.name}</h3>
-
-                    <p className="text-lg">on this day, {format(parseISO(classData.endDate), 'do MMMM yyyy')}.</p>
-
-                    <div className="mt-auto w-full flex justify-between items-end pt-8">
-                        <div className="text-left text-xs text-muted-foreground">
-                            <p className="border-t-2 border-gray-400 pt-1">Administrator Signature</p>
+                <div className="relative z-10 flex h-full w-full flex-col items-center p-8 text-center text-black" style={{ fontFamily: 'serif' }}>
+                     <header className="flex w-full flex-col items-center">
+                        {companyDetails?.logoUrl && (
+                            <Image src={companyDetails.logoUrl} alt="Company Logo" width={60} height={60} className="object-contain" />
+                        )}
+                        <h1 className="mt-2 text-3xl font-bold tracking-wider">{companyDetails?.appName || 'Training Academy'}</h1>
+                        <p className="text-sm">{companyDetails?.name}</p>
+                        <div className="mt-1 text-xs">
+                            {companyDetails?.address && <p>{companyDetails.address}</p>}
+                             <p>
+                                {companyDetails?.registrationNumber && <span>Company Reg: {companyDetails.registrationNumber}</span>}
+                                {companyDetails?.psiraRegistrationNumber && <span className="mx-2"> | </span>}
+                                {companyDetails?.psiraRegistrationNumber && <span>PSIRA Reg: {companyDetails.psiraRegistrationNumber}</span>}
+                                {companyDetails?.psiraTrainingNumber && <span className="mx-2"> | </span>}
+                                {companyDetails?.psiraTrainingNumber && <span>PSIRA Training: {companyDetails.psiraTrainingNumber}</span>}
+                            </p>
                         </div>
-                        <div className="text-center text-xs text-muted-foreground">
-                            <p>Certificate No: {certificateNumber}</p>
+                    </header>
+
+                    <main className="flex flex-1 flex-col items-center justify-center">
+                        <p className="text-lg">This is to certify that</p>
+                        <h2 className="my-2 text-4xl font-bold" style={{ fontFamily: 'Brush Script MT, cursive' }}>{student.name}</h2>
+                        <p className="text-lg">has successfully completed the course</p>
+                        <h3 className="my-2 text-2xl font-semibold">{course.name}</h3>
+
+                        <div className="mt-4 w-full">
+                            <p className="font-semibold">Course Subjects:</p>
+                            <ul className="mt-1 columns-2 text-left text-xs">
+                                {(course.modules || []).map(module => (
+                                    <li key={module.id} className="mb-1">{module.name}</li>
+                                ))}
+                            </ul>
                         </div>
-                        <div className="text-right text-xs text-muted-foreground">
-                            <p className="border-t-2 border-gray-400 pt-1">Instructor Signature</p>
+                    </main>
+                    
+                    <footer className="w-full pt-4">
+                        <p className="text-sm">
+                            Awarded on this {format(parseISO(classData.endDate), 'do')} day of {format(parseISO(classData.endDate), 'MMMM yyyy')}
+                        </p>
+                        <div className="mt-4 grid grid-cols-3 items-end gap-4 text-xs">
+                            <div className="text-left">
+                                <div className="mx-auto h-12 w-32 border-b-2 border-gray-400"></div>
+                                <p className="mt-1">Administrator Signature</p>
+                            </div>
+                            <div className="text-center">
+                                 <p>Certificate No:</p>
+                                 <p className="font-mono">{certificateNumber}</p>
+                            </div>
+                            <div className="text-right">
+                               <div className="mx-auto h-12 w-32 border-b-2 border-gray-400"></div>
+                                <p className="mt-1">Instructor Signature</p>
+                            </div>
                         </div>
-                    </div>
+                    </footer>
                 </div>
             </div>
              <div className="mt-4 flex items-center justify-end gap-2 print-hidden-in-child">

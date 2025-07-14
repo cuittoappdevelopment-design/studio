@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useActionState } from 'react';
@@ -114,6 +115,21 @@ export default function CompanyDetailsForm({ details }: CompanyDetailsFormProps)
                  <div className="space-y-2">
                     <Label htmlFor="website">Website URL</Label>
                     <Input id="website" name="website" type="url" defaultValue={details?.website ?? ''} placeholder="https://company.com" />
+                </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                 <div className="space-y-2">
+                    <Label htmlFor="registrationNumber">Company Reg. Number</Label>
+                    <Input id="registrationNumber" name="registrationNumber" defaultValue={details?.registrationNumber ?? ''} />
+                </div>
+                 <div className="space-y-2">
+                    <Label htmlFor="psiraRegistrationNumber">PSIRA Reg. Number</Label>
+                    <Input id="psiraRegistrationNumber" name="psiraRegistrationNumber" defaultValue={details?.psiraRegistrationNumber ?? ''} />
+                </div>
+                 <div className="space-y-2">
+                    <Label htmlFor="psiraTrainingNumber">PSIRA Training Number</Label>
+                    <Input id="psiraTrainingNumber" name="psiraTrainingNumber" defaultValue={details?.psiraTrainingNumber ?? ''} />
                 </div>
             </div>
         </CardContent>

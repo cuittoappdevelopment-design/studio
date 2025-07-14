@@ -16,6 +16,9 @@ const CompanyDetailsSchema = z.object({
   whatsapp: z.string().optional(),
   email: z.string().email('Invalid email address.').optional(),
   website: z.string().url('Invalid URL.').optional(),
+  registrationNumber: z.string().optional(),
+  psiraRegistrationNumber: z.string().optional(),
+  psiraTrainingNumber: z.string().optional(),
 });
 
 export type CompanyDetails = z.infer<typeof CompanyDetailsSchema>;
@@ -40,6 +43,9 @@ export async function saveCompanyDetails(
     whatsapp: rawData.whatsapp,
     email: rawData.email,
     website: rawData.website,
+    registrationNumber: rawData.registrationNumber,
+    psiraRegistrationNumber: rawData.psiraRegistrationNumber,
+    psiraTrainingNumber: rawData.psiraTrainingNumber,
   };
   
   const logoFile = rawData.logo as File | undefined;
