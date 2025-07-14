@@ -126,14 +126,15 @@ export default function CourseCertificate({ student, classData, course, companyD
                 <div className={cn("absolute inset-[12px] border", borderColorClass)}></div>
 
                 <div className="relative z-10 flex h-full w-full flex-col items-center p-8 text-center text-black" style={{ fontFamily: 'serif' }}>
-                    <header className="flex w-full items-start justify-between">
-                        <div className="relative h-[105px] w-[105px]">
-                            {companyDetails?.logoUrl ? (
-                                <Image src={companyDetails.logoUrl} alt="Company Logo" layout="fill" objectFit="contain" />
-                            ) : (
-                                <Image src="https://placehold.co/100x100.png" alt="Cuitto Logo" layout="fill" objectFit="contain" data-ai-hint="logo africa" />
-                            )}
-                        </div>
+                    <div className="absolute top-8 left-8 h-[105px] w-[105px]">
+                        {companyDetails?.logoUrl ? (
+                            <Image src={companyDetails.logoUrl} alt="Company Logo" layout="fill" objectFit="contain" />
+                        ) : (
+                            <Image src="https://placehold.co/100x100.png" alt="Cuitto Logo" layout="fill" objectFit="contain" data-ai-hint="logo africa" />
+                        )}
+                    </div>
+                    
+                    <header className="flex w-full flex-col items-center">
                         <div className="text-center">
                             <h1 className="font-bold tracking-wider" style={{fontFamily: '"Comic Sans MS", cursive, sans-serif', fontSize: '35px'}}>{companyDetails?.name || 'TRAINING ACADEMY'}</h1>
                             <p className="text-sm">PSIRA REG: {companyDetails?.psiraRegistrationNumber || 'N/A'}</p>
@@ -143,11 +144,10 @@ export default function CourseCertificate({ student, classData, course, companyD
                             </div>
                             <p className="text-sm italic" style={{fontFamily: 'cursive'}}>Training The Nation</p>
                         </div>
-                        <div className="w-[105px]"></div>
                     </header>
 
                     <main className="flex flex-1 flex-col items-center justify-center space-y-3">
-                        <p className="text-lg" style={{fontFamily: 'sans-serif', fontSize: '21px'}}>This is to certify that</p>
+                        <p className="text-lg" style={{fontFamily: 'Calibri, sans-serif', fontSize: '21px'}}>This is to certify that</p>
                         <p className="text-lg font-bold" style={{fontFamily: 'sans-serif'}}>that</p>
                         <h2 className="text-2xl font-semibold">{student.studentName}</h2>
                         <p className="text-lg">{student.identityNumber}</p>
