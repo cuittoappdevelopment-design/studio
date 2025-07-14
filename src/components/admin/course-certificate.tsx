@@ -84,30 +84,33 @@ export default function CourseCertificate({ student, classData, course, companyD
         const buttonsToHide = elementToCapture.querySelector('.print-hidden-in-child') as HTMLElement | null;
         if (buttonsToHide) buttonsToHide.style.display = 'none';
         
-        const canvas = await html2canvas(elementToCapture, {
-            scale: 3, 
-            backgroundColor: null,
-            logging: false,
-            useCORS: true,
-        });
-        
-        if (buttonsToHide) buttonsToHide.style.display = '';
-
-        const imgData = canvas.toDataURL('image/png');
-        
-        const pdf = new jsPDF({
-            orientation: isLandscape ? 'landscape' : 'portrait',
-            unit: 'mm',
-            format: 'a4'
-        });
-        
-        const pdfWidth = pdf.internal.pageSize.getWidth();
-        const pdfHeight = pdf.internal.pageSize.getHeight();
-        
-        pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
-        pdf.save(`Certificate-${student.studentName.replace(/\s/g, '-')}-${course.name}.pdf`);
-        
-        setIsProcessing(false);
+        try {
+            const canvas = await html2canvas(elementToCapture, {
+                scale: 3, 
+                backgroundColor: null,
+                logging: false,
+                useCORS: true,
+            });
+            
+            const imgData = canvas.toDataURL('image/png');
+            
+            const pdf = new jsPDF({
+                orientation: isLandscape ? 'landscape' : 'portrait',
+                unit: 'mm',
+                format: 'a4'
+            });
+            
+            const pdfWidth = pdf.internal.pageSize.getWidth();
+            const pdfHeight = pdf.internal.pageSize.getHeight();
+            
+            pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
+            pdf.save(`Certificate-${student.studentName.replace(/\s/g, '-')}-${course.name}.pdf`);
+        } catch (error) {
+            console.error("Failed to download PDF", error);
+        } finally {
+            if (buttonsToHide) buttonsToHide.style.display = '';
+            setIsProcessing(false);
+        }
     };
 
 
