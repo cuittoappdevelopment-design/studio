@@ -127,7 +127,7 @@ export default function CourseCertificate({ student, classData, course, companyD
 
                 <div className="relative z-10 flex h-full w-full flex-col items-center p-8 text-center text-black" style={{ fontFamily: 'serif' }}>
                     <header className="flex w-full items-start justify-between">
-                        <div className="relative h-[70px] w-[70px]">
+                        <div className="relative h-[105px] w-[105px]">
                             {companyDetails?.logoUrl ? (
                                 <Image src={companyDetails.logoUrl} alt="Company Logo" layout="fill" objectFit="contain" />
                             ) : (
@@ -143,7 +143,7 @@ export default function CourseCertificate({ student, classData, course, companyD
                             </div>
                             <p className="text-sm italic" style={{fontFamily: 'cursive'}}>Training The Nation</p>
                         </div>
-                        <div className="w-[70px]"></div>
+                        <div className="w-[105px]"></div>
                     </header>
 
                     <main className="flex flex-1 flex-col items-center justify-center space-y-3">
