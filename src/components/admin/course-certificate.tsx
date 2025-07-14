@@ -46,29 +46,25 @@ export default function CourseCertificate({ student, classData, course, companyD
         const printContentElement = certificateRef.current;
         if (!printContentElement) return;
 
+        const orientation = isLandscape ? 'landscape' : 'portrait';
+
         const printWindow = window.open('', '_blank', 'height=800,width=1200');
         if (!printWindow) {
             alert('Please allow pop-ups for this website');
             return;
         }
-        
-        const buttonsToHide = printContentElement.querySelector('.print-hidden-in-child') as HTMLElement | null;
-        if (buttonsToHide) buttonsToHide.style.display = 'none';
-
         const styles = Array.from(document.styleSheets).map(styleSheet => {
             try { return Array.from(styleSheet.cssRules).map(rule => rule.cssText).join(''); } 
             catch (e) { return ''; }
         }).join('\n');
         
-        const pageStyle = `@page { size: A4 ${isLandscape ? 'landscape' : 'portrait'}; margin: 0; } @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .certificate-container { transform: scale(0.95); margin-top: -2rem; } }`;
+        const pageStyle = `@page { size: A4 ${orientation}; margin: 0; } @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .print-hidden-in-child { display: none !important; } .certificate-container { transform: scale(0.95); margin-top: -2rem; } }`;
         
         printWindow.document.write(`<html><head><title>Print Certificate</title><style>${styles}${pageStyle}</style></head><body>`);
         printWindow.document.write(`<div class="certificate-container">${printContentElement.innerHTML}</div>`);
         printWindow.document.write('</body></html>');
         printWindow.document.close();
         
-        if (buttonsToHide) buttonsToHide.style.display = '';
-
         setTimeout(() => {
             printWindow.print();
             printWindow.close();
