@@ -135,7 +135,7 @@ export default function CourseCertificate({ student, classData, course, companyD
                             )}
                         </div>
                         <div className="text-center">
-                            <h1 className="font-bold tracking-wider" style={{fontFamily: '"Comic Sans MS", cursive, sans-serif', fontSize: '40px'}}>{companyDetails?.name || 'TRAINING ACADEMY'}</h1>
+                            <h1 className="font-bold tracking-wider" style={{fontFamily: '"Comic Sans MS", cursive, sans-serif', fontSize: '30px'}}>{companyDetails?.name || 'TRAINING ACADEMY'}</h1>
                             <p className="text-sm">PSIRA REG: {companyDetails?.psiraRegistrationNumber || 'N/A'}</p>
                             <div className="flex justify-center items-center gap-2">
                                 <span className="text-yellow-500 font-black text-lg">///</span>
@@ -171,7 +171,7 @@ export default function CourseCertificate({ student, classData, course, companyD
                     
                     <footer className="w-full">
                         <p className="text-lg italic mb-2">Subjects</p>
-                        <div className="grid grid-cols-2 text-left text-sm w-full max-w-lg mx-auto" style={{fontFamily: 'sans-serif'}}>
+                        <div className="grid grid-cols-2 text-left w-full max-w-lg mx-auto" style={{fontFamily: 'sans-serif', fontSize: '15px'}}>
                             <ul className="space-y-1">
                                 {(course.modules || []).slice(0, Math.ceil((course.modules || []).length / 2)).map(module => (
                                     <li key={module.id}>{module.name}</li>
