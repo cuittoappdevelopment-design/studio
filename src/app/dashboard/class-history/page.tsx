@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -24,6 +25,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { cn } from '@/lib/utils';
 
 
 function HistorySkeleton() {
@@ -177,7 +179,7 @@ export default function ClassHistoryPage() {
                                                 <TableHead className="text-right">Price</TableHead>
                                                 <TableHead>Status</TableHead>
                                                 <TableHead>Results</TableHead>
-                                                <TableHead className="text-center">Results Sheet</TableHead>
+                                                <TableHead className="text-center">Actions</TableHead>
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
@@ -210,9 +212,9 @@ export default function ClassHistoryPage() {
                                                                 {hasResults && (
                                                                     <DropdownMenu>
                                                                         <DropdownMenuTrigger asChild>
-                                                                            <Button variant="outline" size="sm">
-                                                                                View
-                                                                                <ChevronDown className="ml-2 h-4 w-4" />
+                                                                            <Button variant="outline" size="sm" className="h-8 w-8 p-0 sm:h-9 sm:w-auto sm:px-3">
+                                                                                <span className="sr-only sm:not-sr-only">View</span>
+                                                                                <ChevronDown className="ml-0 h-4 w-4 sm:ml-2" />
                                                                             </Button>
                                                                         </DropdownMenuTrigger>
                                                                         <DropdownMenuContent align="end">
