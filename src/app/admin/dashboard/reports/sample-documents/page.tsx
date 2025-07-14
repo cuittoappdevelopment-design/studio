@@ -2,8 +2,8 @@
 'use server';
 
 import { getSampleDocuments } from './actions';
-import AddDocumentForm from './add-document-form';
-import DocumentList from './document-list';
+import AddDocumentForm from '@/components/admin/add-document-form';
+import DocumentList from '@/components/admin/document-list';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
