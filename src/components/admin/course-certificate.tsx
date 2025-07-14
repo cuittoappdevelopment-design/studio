@@ -132,7 +132,7 @@ export default function CourseCertificate({ student, classData, course, companyD
                          )}
                     </div>
                     <div className="text-center">
-                        <h1 className="font-bold tracking-wider" style={{fontFamily: '"Comic Sans MS", cursive, sans-serif', fontSize: '20px'}}>{companyDetails?.appName || 'TRAINING ACADEMY'}</h1>
+                        <h1 className="font-bold tracking-wider" style={{fontFamily: '"Comic Sans MS", cursive, sans-serif', fontSize: '20px'}}>{companyDetails?.name || 'TRAINING ACADEMY'}</h1>
                         <p className="text-sm">PSIRA REG: {companyDetails?.psiraRegistrationNumber || 'N/A'}</p>
                         <div className="flex justify-center items-center gap-2">
                              <span className="text-yellow-500 font-black text-lg">///</span>
