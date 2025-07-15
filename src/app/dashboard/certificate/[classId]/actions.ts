@@ -52,7 +52,7 @@ export async function getStudentDashboardDataForClass(studentId: string, classId
         
         const companyDetails = await getCompanyDetails();
         
-        const finalMark = calculateStudentAverage(course.modules, studentResults || undefined);
+        const finalMark = calculateStudentAverage(course.modules || [], studentResults || undefined);
         const hasPassed = finalMark !== null && finalMark >= 60;
 
         return {

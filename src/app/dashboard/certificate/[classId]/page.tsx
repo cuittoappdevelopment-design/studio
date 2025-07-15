@@ -5,12 +5,13 @@ import { getUserProfileByEmail } from '../../profile/actions';
 import { getStudentDashboardDataForClass } from './actions';
 import { auth } from '@/lib/auth'; // Assuming you have an auth setup
 import { Card, CardContent } from '@/components/ui/card';
-import CertificateDisplay from './certificate-display';
+import CourseCertificate from '@/components/admin/course-certificate';
 import { AlertCircle } from 'lucide-react';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
+import type { EnrolledStudent } from '@/app/admin/dashboard/classes/actions';
 
 async function checkAuthAndGetEmail() {
   // This is a placeholder for your actual authentication logic.
@@ -47,7 +48,7 @@ export default async function CertificatePage({ params }: { params: { classId: s
     );
   }
 
-  const { classData, course, companyDetails } = await getStudentDashboardDataForClass(student.id, params.classId);
+  const { classData, course, companyDetails, hasPassed } = await getStudentDashboardDataForClass(student.id, params.classId);
 
   if (!classData || !course) {
     return (
@@ -75,6 +76,20 @@ export default async function CertificatePage({ params }: { params: { classId: s
     );
   }
 
+  const enrolledStudentInfo: EnrolledStudent | undefined = classData.enrolledStudents.find(s => s.studentId === student.id);
+  
+  if (!enrolledStudentInfo) {
+    return (
+        <div className="p-4 md:p-8 max-w-4xl mx-auto">
+             <Alert variant="destructive">
+              <AlertCircle className="h-4 w-4" />
+              <AlertTitle>Enrollment Error</AlertTitle>
+              <AlertDescription>You are not enrolled in this class.</AlertDescription>
+            </Alert>
+        </div>
+    )
+  }
+
   return (
     <div className="bg-muted/40 p-4 sm:p-8 print:bg-white">
         <div className="max-w-4xl mx-auto space-y-4">
@@ -86,8 +101,17 @@ export default async function CertificatePage({ params }: { params: { classId: s
                     </Link>
                 </Button>
             </div>
-            <CertificateDisplay
-                student={student}
+            {!hasPassed && (
+                 <Alert variant="destructive" className="print:hidden">
+                    <AlertCircle className="h-4 w-4" />
+                    <AlertTitle>Warning: Course Not Passed</AlertTitle>
+                    <AlertDescription>
+                        You have not yet passed this course. This certificate is for preview purposes only and is not official.
+                    </AlertDescription>
+                </Alert>
+            )}
+            <CourseCertificate
+                student={enrolledStudentInfo}
                 classData={classData}
                 course={course}
                 companyDetails={companyDetails}
