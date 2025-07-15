@@ -48,7 +48,7 @@ export default async function CertificatePage({ params }: { params: { classId: s
     );
   }
 
-  const { classData, course, companyDetails, hasPassed } = await getStudentDashboardDataForClass(studentProfile.id, params.classId);
+  const { classData, course, companyDetails } = await getStudentDashboardDataForClass(studentProfile.id, params.classId);
 
   if (!classData || !course) {
     return (
@@ -97,15 +97,6 @@ export default async function CertificatePage({ params }: { params: { classId: s
                     </Link>
                 </Button>
             </div>
-            {!hasPassed && (
-                 <Alert variant="destructive" className="print:hidden">
-                    <AlertCircle className="h-4 w-4" />
-                    <AlertTitle>Warning: Course Not Passed</AlertTitle>
-                    <AlertDescription>
-                        You have not yet passed this course. This certificate is for preview purposes only and is not official.
-                    </AlertDescription>
-                </Alert>
-            )}
             <CourseCertificate
                 student={studentForCertificate}
                 classData={classData}
