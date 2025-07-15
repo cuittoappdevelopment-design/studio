@@ -1,82 +1,117 @@
 
-'use server';
+'use client';
 
+import { useState, useEffect } from 'react';
+import { useParams } from 'next/navigation';
 import { getUserProfileByEmail } from '../../profile/actions';
 import { getStudentDashboardDataForClass } from './actions';
-import { auth } from '@/lib/auth'; // Assuming you have an auth setup
 import { Card, CardContent } from '@/components/ui/card';
 import CourseCertificate from '@/components/admin/course-certificate';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, ArrowLeft } from 'lucide-react';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft } from 'lucide-react';
-import type { EnrolledStudent } from '@/app/admin/dashboard/classes/actions';
+import { Skeleton } from '@/components/ui/skeleton';
+import type { UserData } from '@/app/admin/dashboard/actions';
+import type { EnrolledStudent, ClassData } from '@/app/admin/dashboard/classes/actions';
+import type { Course } from '@/app/admin/dashboard/courses/actions';
+import type { CompanyDetails } from '@/app/admin/dashboard/company/actions';
 
-async function checkAuthAndGetEmail() {
-  // This is a placeholder for your actual authentication logic.
-  // In a real app, you would use your auth provider (e.g., NextAuth.js, Clerk, Firebase Auth)
-  // to get the session and the user's email securely on the server.
-  const session = await auth(); 
-  return session?.user?.email;
+function CertificateSkeleton() {
+    return (
+        <div className="space-y-4">
+            <Skeleton className="h-10 w-48" />
+            <Skeleton className="h-[500px] w-full" />
+        </div>
+    );
 }
 
-export default async function CertificatePage({ params }: { params: { classId: string } }) {
-  const email = await checkAuthAndGetEmail();
-  if (!email) {
-    return (
-      <div className="p-4 md:p-8 max-w-4xl mx-auto">
-        <Alert variant="destructive">
-          <AlertCircle className="h-4 w-4" />
-          <AlertTitle>Authentication Error</AlertTitle>
-          <AlertDescription>You must be logged in to view this page.</AlertDescription>
-        </Alert>
-      </div>
-    );
-  }
+type FetchedData = {
+    classData: ClassData | null;
+    course: Course | null;
+    companyDetails: CompanyDetails | null;
+}
 
-  const studentProfile = await getUserProfileByEmail(email);
-  if (!studentProfile) {
-    return (
-      <div className="p-4 md:p-8 max-w-4xl mx-auto">
-        <Alert variant="destructive">
-          <AlertCircle className="h-4 w-4" />
-          <AlertTitle>User Not Found</AlertTitle>
-          <AlertDescription>Could not find a profile for the logged-in user.</AlertDescription>
-        </Alert>
-      </div>
-    );
-  }
+export default function CertificatePage() {
+  const params = useParams();
+  const classId = params.classId as string;
 
-  const { classData, course, companyDetails } = await getStudentDashboardDataForClass(studentProfile.id, params.classId);
+  const [studentProfile, setStudentProfile] = useState<UserData | null>(null);
+  const [data, setData] = useState<FetchedData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  if (!classData || !course) {
+  useEffect(() => {
+    const fetchCertificateData = async () => {
+        if (!classId) {
+            setError('Invalid class ID.');
+            setLoading(false);
+            return;
+        }
+
+        setLoading(true);
+        setError(null);
+        try {
+            const email = localStorage.getItem('loggedInUserEmail');
+            if (!email) {
+                throw new Error('Authentication error. You must be logged in to view this page.');
+            }
+            
+            const profile = await getUserProfileByEmail(email);
+            if (!profile) {
+                throw new Error('Could not find a profile for the logged-in user.');
+            }
+            setStudentProfile(profile);
+
+            // Fetch only necessary data, studentResults are not used on certificate
+            const { classData, course, companyDetails } = await getStudentDashboardDataForClass(profile.id, classId);
+
+             if (!classData || !course) {
+                throw new Error('Could not load the necessary data to generate the certificate for this class.');
+            }
+            
+            setData({ classData, course, companyDetails });
+
+        } catch (e) {
+            setError(e instanceof Error ? e.message : 'An unknown error occurred.');
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    fetchCertificateData();
+  }, [classId]);
+
+  if (loading) {
     return (
-      <div className="p-4 md:p-8 max-w-4xl mx-auto">
-        <div className="mb-4 print:hidden">
-          <Button asChild variant="outline">
-            <Link href="/dashboard/class-history">
-              <ArrowLeft className="mr-2 h-4 w-4" />
-              Back to Class History
-            </Link>
-          </Button>
+         <div className="p-4 md:p-8 max-w-4xl mx-auto">
+            <CertificateSkeleton />
         </div>
-        <Card>
-          <CardContent className="p-6">
-            <Alert variant="destructive">
-              <AlertCircle className="h-4 w-4" />
-              <AlertTitle>Data Not Found</AlertTitle>
-              <AlertDescription>
-                Could not load the necessary data to generate the certificate for this class. Please ensure results are captured.
-              </AlertDescription>
-            </Alert>
-          </CardContent>
-        </Card>
+    )
+  }
+
+  if (error) {
+     return (
+      <div className="p-4 md:p-8 max-w-4xl mx-auto">
+        <Alert variant="destructive">
+          <AlertCircle className="h-4 w-4" />
+          <AlertTitle>Error</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+         <Button asChild variant="outline" className="mt-4">
+            <Link href="/dashboard/class-history">
+                <ArrowLeft className="mr-2 h-4 w-4" />
+                Back to Class History
+            </Link>
+        </Button>
       </div>
     );
   }
-  
-  // Construct the student object required by the certificate component
+
+  if (!data || !studentProfile) {
+    return null; // Should be covered by error state
+  }
+
   const studentForCertificate: EnrolledStudent = {
       studentId: studentProfile.id,
       studentName: studentProfile.name,
@@ -99,9 +134,9 @@ export default async function CertificatePage({ params }: { params: { classId: s
             </div>
             <CourseCertificate
                 student={studentForCertificate}
-                classData={classData}
-                course={course}
-                companyDetails={companyDetails}
+                classData={data.classData!}
+                course={data.course!}
+                companyDetails={data.companyDetails}
             />
         </div>
     </div>
