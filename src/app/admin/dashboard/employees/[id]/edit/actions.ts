@@ -17,6 +17,9 @@ const EmployeeUpdateSchema = z.object({
   address: z.string().optional(),
   cellNumber: z.string().optional(),
   psiraNumber: z.string().optional(),
+  isManager: z.boolean().optional(),
+  isTrainingManager: z.boolean().optional(),
+  isClerk: z.boolean().optional(),
 });
 
 export type EmployeeUpdateState = {
@@ -62,6 +65,9 @@ export async function getEmployeeById(id: string): Promise<UserData | null> {
             address: data.address,
             cellNumber: data.cellNumber,
             psiraNumber: data.psiraNumber,
+            isManager: data.isManager,
+            isTrainingManager: data.isTrainingManager,
+            isClerk: data.isClerk,
         } as UserData;
     } catch (e) {
         console.error('Error fetching employee by id:', e);
@@ -72,7 +78,10 @@ export async function getEmployeeById(id: string): Promise<UserData | null> {
 export async function updateEmployee(prevState: EmployeeUpdateState, formData: FormData): Promise<EmployeeUpdateState> {
     const validatedFields = EmployeeUpdateSchema.safeParse({
         ...Object.fromEntries(formData.entries()),
-        isInstructor: formData.get('isInstructor') === 'on'
+        isInstructor: formData.get('isInstructor') === 'on',
+        isManager: formData.get('isManager') === 'on',
+        isTrainingManager: formData.get('isTrainingManager') === 'on',
+        isClerk: formData.get('isClerk') === 'on',
     });
 
     if (!validatedFields.success) {
@@ -82,7 +91,7 @@ export async function updateEmployee(prevState: EmployeeUpdateState, formData: F
         };
     }
 
-    const { id, firstName, surname, email, identityNumber, payrollNumber, isInstructor, address, cellNumber, psiraNumber } = validatedFields.data;
+    const { id, firstName, surname, email, identityNumber, payrollNumber, isInstructor, address, cellNumber, psiraNumber, isManager, isTrainingManager, isClerk } = validatedFields.data;
     const name = `${firstName} ${surname}`;
 
     try {
@@ -98,6 +107,9 @@ export async function updateEmployee(prevState: EmployeeUpdateState, formData: F
             address: address || '',
             cellNumber: cellNumber || '',
             psiraNumber: psiraNumber || '',
+            isManager,
+            isTrainingManager,
+            isClerk,
         });
 
         revalidatePath('/admin/dashboard/users');

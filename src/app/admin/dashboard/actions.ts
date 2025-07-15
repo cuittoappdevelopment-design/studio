@@ -19,6 +19,9 @@ const userSchema = z.object({
     cellNumber: z.string().optional(),
     idPhotoDataUri: z.string().optional(),
     psiraNumber: z.string().optional(),
+    isManager: z.boolean().optional(),
+    isTrainingManager: z.boolean().optional(),
+    isClerk: z.boolean().optional(),
 });
 
 export type UserState = {
@@ -29,7 +32,10 @@ export type UserState = {
 export async function addUser(prevState: UserState, formData: FormData): Promise<UserState> {
     const validatedFields = userSchema.safeParse({
         ...Object.fromEntries(formData.entries()),
-        isInstructor: formData.get('isInstructor') === 'on'
+        isInstructor: formData.get('isInstructor') === 'on',
+        isManager: formData.get('isManager') === 'on',
+        isTrainingManager: formData.get('isTrainingManager') === 'on',
+        isClerk: formData.get('isClerk') === 'on',
     });
 
     if (!validatedFields.success) {
@@ -38,7 +44,7 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
         };
     }
 
-    const { firstName, surname, email, password, role, identityNumber, payrollNumber, isInstructor, address, cellNumber, idPhotoDataUri, psiraNumber } = validatedFields.data;
+    const { firstName, surname, email, password, role, identityNumber, payrollNumber, isInstructor, address, cellNumber, idPhotoDataUri, psiraNumber, isManager, isTrainingManager, isClerk } = validatedFields.data;
     const name = `${firstName} ${surname}`;
 
     if (role === 'student') {
@@ -123,6 +129,9 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
                 }
                 updateData.psiraNumber = psiraNumber;
                 updateData.isInstructor = isInstructor ?? false;
+                updateData.isManager = isManager ?? false;
+                updateData.isTrainingManager = isTrainingManager ?? false;
+                updateData.isClerk = isClerk ?? false;
                 newNumber = newEmployeeNumber;
             }
             
@@ -184,6 +193,9 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
                 }
                 userData.psiraNumber = psiraNumber;
                 userData.isInstructor = isInstructor ?? false;
+                userData.isManager = isManager ?? false;
+                userData.isTrainingManager = isTrainingManager ?? false;
+                userData.isClerk = isClerk ?? false;
                 newNumber = newEmployeeNumber;
             }
 
@@ -220,6 +232,9 @@ export type UserData = {
   cellNumber?: string;
   idPhotoDataUri?: string;
   psiraNumber?: string;
+  isManager?: boolean;
+  isTrainingManager?: boolean;
+  isClerk?: boolean;
 };
 
 export async function getUsers(): Promise<UserData[]> {
@@ -245,6 +260,9 @@ export async function getUsers(): Promise<UserData[]> {
                 cellNumber: data.cellNumber,
                 idPhotoDataUri: data.idPhotoDataUri,
                 psiraNumber: data.psiraNumber,
+                isManager: data.isManager,
+                isTrainingManager: data.isTrainingManager,
+                isClerk: data.isClerk,
             };
         });
         return usersList as UserData[];
@@ -288,6 +306,9 @@ export async function getAdminUser(): Promise<UserData | null> {
             cellNumber: data.cellNumber,
             idPhotoDataUri: data.idPhotoDataUri,
             psiraNumber: data.psiraNumber,
+            isManager: data.isManager,
+            isTrainingManager: data.isTrainingManager,
+            isClerk: data.isClerk,
         } as UserData;
 
     } catch (e) {

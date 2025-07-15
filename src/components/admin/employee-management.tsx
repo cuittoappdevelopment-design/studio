@@ -11,6 +11,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { addUser, type UserState } from '@/app/admin/dashboard/actions';
 import { Checkbox } from '../ui/checkbox';
 import { Textarea } from '../ui/textarea';
+import { Separator } from '../ui/separator';
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -102,17 +103,29 @@ function UserForm({ onCancel }: { onCancel: () => void }) {
                 <Input id="employee-psira-number" name="psiraNumber" placeholder="e.g., 1234567" />
             </div>
         </div>
-        <div className="flex items-center space-x-3">
-            <Checkbox id="employee-is-instructor" name="isInstructor" />
-            <div className="grid gap-1.5 leading-none">
-                <Label htmlFor="employee-is-instructor" className="cursor-pointer">
-                    Instructor
-                </Label>
-                <p className="text-sm text-muted-foreground">
-                    Mark this employee as an instructor for classes.
-                </p>
+        <Separator />
+        <div className="space-y-4">
+            <Label>Job Titles</Label>
+            <div className="flex flex-col sm:flex-row sm:flex-wrap gap-x-6 gap-y-4">
+                 <div className="flex items-center space-x-3">
+                    <Checkbox id="employee-is-instructor" name="isInstructor" />
+                    <Label htmlFor="employee-is-instructor" className="cursor-pointer font-normal">Instructor</Label>
+                </div>
+                 <div className="flex items-center space-x-3">
+                    <Checkbox id="employee-is-manager" name="isManager" />
+                    <Label htmlFor="employee-is-manager" className="cursor-pointer font-normal">Manager</Label>
+                </div>
+                 <div className="flex items-center space-x-3">
+                    <Checkbox id="employee-is-trainingManager" name="isTrainingManager" />
+                    <Label htmlFor="employee-is-trainingManager" className="cursor-pointer font-normal">Training Manager</Label>
+                </div>
+                 <div className="flex items-center space-x-3">
+                    <Checkbox id="employee-is-clerk" name="isClerk" />
+                    <Label htmlFor="employee-is-clerk" className="cursor-pointer font-normal">Clerk</Label>
+                </div>
             </div>
         </div>
+        
         <div className="space-y-2">
             <Label htmlFor="employee-password">Password</Label>
             <Input id="employee-password" name="password" type="password" placeholder="Required for new users" />

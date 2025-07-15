@@ -12,6 +12,7 @@ import type { UserData } from '@/app/admin/dashboard/actions';
 import { updateEmployee, type EmployeeUpdateState } from '@/app/admin/dashboard/employees/[id]/edit/actions';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Textarea } from '../ui/textarea';
+import { Separator } from '../ui/separator';
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -112,17 +113,29 @@ export default function EditEmployeeForm({ employee }: EditEmployeeFormProps) {
                 <Input id="psiraNumber" name="psiraNumber" defaultValue={employee.psiraNumber ?? ''} />
                 {state.errors?.psiraNumber && <p className="text-sm font-medium text-destructive">{state.errors.psiraNumber[0]}</p>}
             </div>
-            <div className="flex items-center space-x-3">
-                <Checkbox id="isInstructor" name="isInstructor" defaultChecked={employee.isInstructor} />
-                <div className="grid gap-1.5 leading-none">
-                    <Label htmlFor="isInstructor" className="cursor-pointer">
-                        Instructor
-                    </Label>
-                    <p className="text-sm text-muted-foreground">
-                        Mark this employee as an instructor for classes.
-                    </p>
+            <Separator />
+            <div className="space-y-4">
+                <Label>Job Titles</Label>
+                <div className="flex flex-col sm:flex-row sm:flex-wrap gap-x-6 gap-y-4">
+                    <div className="flex items-center space-x-3">
+                        <Checkbox id="isInstructor" name="isInstructor" defaultChecked={employee.isInstructor} />
+                        <Label htmlFor="isInstructor" className="cursor-pointer font-normal">Instructor</Label>
+                    </div>
+                    <div className="flex items-center space-x-3">
+                        <Checkbox id="isManager" name="isManager" defaultChecked={employee.isManager} />
+                        <Label htmlFor="isManager" className="cursor-pointer font-normal">Manager</Label>
+                    </div>
+                    <div className="flex items-center space-x-3">
+                        <Checkbox id="isTrainingManager" name="isTrainingManager" defaultChecked={employee.isTrainingManager} />
+                        <Label htmlFor="isTrainingManager" className="cursor-pointer font-normal">Training Manager</Label>
+                    </div>
+                    <div className="flex items-center space-x-3">
+                        <Checkbox id="isClerk" name="isClerk" defaultChecked={employee.isClerk} />
+                        <Label htmlFor="isClerk" className="cursor-pointer font-normal">Clerk</Label>
+                    </div>
                 </div>
             </div>
+
             <div className="space-y-2">
                 <Label htmlFor="employeeNumber">Employee Number</Label>
                 <Input id="employeeNumber" name="employeeNumber" defaultValue={employee.employeeNumber ?? ''} disabled />
