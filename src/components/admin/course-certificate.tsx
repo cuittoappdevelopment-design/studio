@@ -183,7 +183,7 @@ export default function CourseCertificate({ student, classData, course, companyD
                         <header className="flex w-full flex-col items-center">
                             <div className="text-center">
                                 <h1 className="font-bold tracking-wider" style={{fontFamily: '"Comic Sans MS", cursive, sans-serif', fontSize: '35px'}}>{companyDetails?.name || 'TRAINING ACADEMY'}</h1>
-                                <p className="text-sm">PSIRA REG: {companyDetails?.psiraRegistrationNumber || 'N/A'}</p>
+                                <p className="text-sm">PSIRA REG: {companyDetails?.psiraRegistrationNumber || 'N/A'}{companyDetails?.psiraTrainingNumber ? ` / ${companyDetails.psiraTrainingNumber}` : ''}</p>
                                 <div className="flex justify-center items-center gap-2">
                                     <span className="text-yellow-500 font-black text-lg">///</span>
                                     <span className="text-yellow-500 font-black text-lg">\\\</span>
