@@ -88,6 +88,8 @@ export default function CourseCertificate({ student, classData, course, companyD
                 useCORS: true,
             });
             
+            if (buttonsToHide) buttonsToHide.style.display = '';
+
             const imgData = canvas.toDataURL('image/png');
             
             const pdf = new jsPDF({
@@ -103,8 +105,8 @@ export default function CourseCertificate({ student, classData, course, companyD
             pdf.save(`Certificate-${student.studentName.replace(/\s/g, '-')}-${course.name}.pdf`);
         } catch (error) {
             console.error("Failed to download PDF", error);
-        } finally {
             if (buttonsToHide) buttonsToHide.style.display = '';
+        } finally {
             setIsProcessing(false);
         }
     };
@@ -126,11 +128,16 @@ export default function CourseCertificate({ student, classData, course, companyD
                 <div className={cn("absolute inset-[12px] border", borderColorClass)}></div>
 
                 <div className="relative z-10 flex h-full w-full flex-col items-center p-8 text-center text-black" style={{ fontFamily: 'serif' }}>
+                    
                     <div className="absolute top-8 left-8 h-[105px] w-[105px]">
                         {companyDetails?.logoUrl ? (
-                            <Image src={companyDetails.logoUrl} alt="Company Logo" layout="fill" objectFit="contain" />
+                             <div className="relative w-[105px] h-[105px]">
+                                <Image src={companyDetails.logoUrl} alt="Company Logo" layout="fill" objectFit="contain" />
+                            </div>
                         ) : (
-                            <Image src="https://placehold.co/100x100.png" alt="Cuitto Logo" layout="fill" objectFit="contain" data-ai-hint="logo africa" />
+                            <div className="relative w-[105px] h-[105px]">
+                                <Image src="https://placehold.co/100x100.png" alt="Cuitto Logo" layout="fill" objectFit="contain" data-ai-hint="logo africa" />
+                            </div>
                         )}
                     </div>
                     
@@ -186,11 +193,13 @@ export default function CourseCertificate({ student, classData, course, companyD
 
                         <div className="grid grid-cols-2 mt-8 text-sm" style={{fontFamily: 'sans-serif'}}>
                             <div className="text-left">
-                                <p className="border-t border-dotted border-black pt-1">Instructor</p>
+                                <div className="border-t border-dotted border-black w-3/4"></div>
+                                <p className="pt-1">Instructor</p>
                                 <p>Psira No.</p>
                             </div>
                             <div className="text-right">
-                                <p className="border-t border-dotted border-black pt-1">Training Manager</p>
+                                <div className="border-t border-dotted border-black w-3/4 ml-auto"></div>
+                                <p className="pt-1">Training Manager</p>
                                 <p>Psira No.</p>
                             </div>
                         </div>
