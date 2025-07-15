@@ -19,6 +19,7 @@ const ClassSchema = z.object({
   dayType: z.enum(['consecutive', 'working']),
   classCapacity: z.coerce.number().min(1, 'Class capacity must be at least 1.'),
   instructorId: z.string().min(1, 'Please select an instructor.'),
+  trainingManagerId: z.string().min(1, 'Please select a training manager.'),
 }).refine(data => data.durationWeeks > 0 || data.durationDays > 0, {
     message: 'Total duration cannot be zero.',
     path: ['durationDays'],
@@ -33,6 +34,7 @@ const ClassUpdateSchema = z.object({
   dayType: z.enum(['consecutive', 'working']),
   classCapacity: z.coerce.number().min(1, 'Class capacity must be at least 1.'),
   instructorId: z.string().min(1, 'Please select an instructor.'),
+  trainingManagerId: z.string().min(1, 'Please select a training manager.'),
 }).refine(data => data.durationWeeks > 0 || data.durationDays > 0, {
     message: 'Total duration cannot be zero.',
     path: ['durationDays'],
@@ -71,6 +73,8 @@ export type ClassData = {
   classCapacity: number;
   instructorId: string;
   instructorName: string;
+  trainingManagerId: string;
+  trainingManagerName: string;
   createdAt: string;
   enrolledStudents: EnrolledStudent[];
 };
@@ -100,7 +104,7 @@ export async function addClass(prevState: ClassActionState, formData: FormData):
     };
   }
   
-  const { courseId, classCode, classroomNumber, startDate, durationWeeks, durationDays, dayType, classCapacity, instructorId } = validatedFields.data;
+  const { courseId, classCode, classroomNumber, startDate, durationWeeks, durationDays, dayType, classCapacity, instructorId, trainingManagerId } = validatedFields.data;
 
   try {
     const courseRef = doc(firestore, 'courses', courseId);
@@ -112,6 +116,11 @@ export async function addClass(prevState: ClassActionState, formData: FormData):
     const instructorSnap = await getDoc(instructorRef);
     if (!instructorSnap.exists()) return { error: 'Selected instructor not found.' };
     const instructorName = instructorSnap.data().name;
+
+    const managerRef = doc(firestore, 'users', trainingManagerId);
+    const managerSnap = await getDoc(managerRef);
+    if (!managerSnap.exists()) return { error: 'Selected training manager not found.' };
+    const trainingManagerName = managerSnap.data().name;
 
     const parsedStartDate = parseISO(startDate);
     let endDate: Date;
@@ -144,6 +153,7 @@ export async function addClass(prevState: ClassActionState, formData: FormData):
         classIdNumber,
         courseId, courseName, classCode, classroomNumber, startDate, 
         durationWeeks, durationDays, dayType, classCapacity, instructorId, instructorName,
+        trainingManagerId, trainingManagerName,
         endDate: format(endDate, 'yyyy-MM-dd'),
         createdAt: new Date().toISOString(),
         enrolledStudents: [],
@@ -213,12 +223,16 @@ export async function updateClass(classId: string, prevState: ClassActionState, 
     }
 
     try {
-        const { classCode, classroomNumber, startDate, durationWeeks, durationDays, dayType, classCapacity, instructorId } = validatedFields.data;
+        const { classCode, classroomNumber, startDate, durationWeeks, durationDays, dayType, classCapacity, instructorId, trainingManagerId } = validatedFields.data;
         const classRef = doc(firestore, 'classes', classId);
 
         const instructorRef = doc(firestore, 'users', instructorId);
         const instructorSnap = await getDoc(instructorRef);
         if (!instructorSnap.exists()) return { error: 'Selected instructor not found.' };
+        
+        const managerRef = doc(firestore, 'users', trainingManagerId);
+        const managerSnap = await getDoc(managerRef);
+        if (!managerSnap.exists()) return { error: 'Selected training manager not found.' };
 
         const parsedStartDate = parseISO(startDate);
         let endDate: Date;
@@ -241,6 +255,8 @@ export async function updateClass(classId: string, prevState: ClassActionState, 
             classCapacity,
             instructorId,
             instructorName: instructorSnap.data().name,
+            trainingManagerId,
+            trainingManagerName: managerSnap.data().name,
             endDate: format(endDate, 'yyyy-MM-dd'),
         };
 

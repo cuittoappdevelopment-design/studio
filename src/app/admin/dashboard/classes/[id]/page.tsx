@@ -87,6 +87,7 @@ export default async function ManageClassPage({ params }: { params: { id: string
     const allUsers = await getUsers();
     const allStudents = allUsers.filter(u => u.roles.includes('student'));
     const allInstructors = allUsers.filter(u => u.roles.includes('employee') && u.isInstructor);
+    const allTrainingManagers = allUsers.filter(u => u.roles.includes('employee') && u.isTrainingManager);
 
     const status = getStatus(classData.startDate, classData.endDate);
     const isCompleted = status.text === 'Completed';
@@ -120,6 +121,7 @@ export default async function ManageClassPage({ params }: { params: { id: string
                     course={course}
                     allStudents={allStudents}
                     allInstructors={allInstructors}
+                    allTrainingManagers={allTrainingManagers}
                     isCompleted={isCompleted}
                 />
             </div>

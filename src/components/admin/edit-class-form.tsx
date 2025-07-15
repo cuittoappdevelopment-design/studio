@@ -44,7 +44,7 @@ const initialState: ClassActionState = {
   errors: {},
 };
 
-export default function EditClassForm({ classData, course, instructors, isCompleted }: { classData: ClassData, course: Course, instructors: UserData[], isCompleted: boolean }) {
+export default function EditClassForm({ classData, course, instructors, trainingManagers, isCompleted }: { classData: ClassData, course: Course, instructors: UserData[], trainingManagers: UserData[], isCompleted: boolean }) {
   const [isEditing, setIsEditing] = useState(false);
   const updateClassAction = updateClass.bind(null, classData.id);
   const [state, formAction] = useActionState(updateClassAction, initialState);
@@ -284,6 +284,23 @@ export default function EditClassForm({ classData, course, instructors, isComple
                     </Select>
                     {state.errors?.instructorId && <p className="text-sm font-medium text-destructive">{state.errors.instructorId[0]}</p>}
                 </div>
+            </div>
+
+            <div className="space-y-2">
+                <Label htmlFor="trainingManagerId">Training Manager</Label>
+                 <Select name="trainingManagerId" required defaultValue={classData.trainingManagerId}>
+                    <SelectTrigger id="trainingManagerId">
+                        <SelectValue placeholder="Select a training manager" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        {trainingManagers.map((manager) => (
+                            <SelectItem key={manager.id} value={manager.id}>
+                                {manager.name}
+                            </SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
+                {state.errors?.trainingManagerId && <p className="text-sm font-medium text-destructive">{state.errors.trainingManagerId[0]}</p>}
             </div>
             
         </CardContent>

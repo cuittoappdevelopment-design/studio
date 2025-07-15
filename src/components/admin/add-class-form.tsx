@@ -47,9 +47,10 @@ const initialState: ClassActionState = {
 type AddClassFormProps = {
     courses: Course[];
     instructors: UserData[];
+    trainingManagers: UserData[];
 }
 
-export default function AddClassForm({ courses, instructors }: AddClassFormProps) {
+export default function AddClassForm({ courses, instructors, trainingManagers }: AddClassFormProps) {
     const [isFormVisible, setIsFormVisible] = useState(false);
     const formRef = useRef<HTMLFormElement>(null);
     const [state, formAction] = useActionState(addClass, initialState);
@@ -291,6 +292,23 @@ export default function AddClassForm({ courses, instructors }: AddClassFormProps
                             </Select>
                             {state.errors?.instructorId && <p className="text-sm font-medium text-destructive">{state.errors.instructorId[0]}</p>}
                         </div>
+                    </div>
+
+                    <div className="space-y-2">
+                        <Label htmlFor="trainingManagerId">Training Manager</Label>
+                         <Select name="trainingManagerId" required>
+                            <SelectTrigger id="trainingManagerId">
+                                <SelectValue placeholder="Select a training manager" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {trainingManagers.map((manager) => (
+                                    <SelectItem key={manager.id} value={manager.id}>
+                                        {manager.name}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                        {state.errors?.trainingManagerId && <p className="text-sm font-medium text-destructive">{state.errors.trainingManagerId[0]}</p>}
                     </div>
 
                 </CardContent>

@@ -167,6 +167,7 @@ export default async function ClassManagementPage() {
     const courses = await getCourses();
     const allUsers = await getUsers();
     const instructors = allUsers.filter(user => user.roles.includes('employee') && user.isInstructor);
+    const trainingManagers = allUsers.filter(user => user.roles.includes('employee') && user.isTrainingManager);
     const classes = await getClasses();
     const allResults = await getAllClassResults();
 
@@ -180,7 +181,7 @@ export default async function ClassManagementPage() {
                     </p>
                 </div>
                 
-                <AddClassForm courses={courses} instructors={instructors} />
+                <AddClassForm courses={courses} instructors={instructors} trainingManagers={trainingManagers} />
 
                 <ClassList classes={classes} allResults={allResults} />
             </div>

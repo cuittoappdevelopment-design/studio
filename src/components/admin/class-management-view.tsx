@@ -19,6 +19,7 @@ interface ClassManagementViewProps {
     course: Course;
     allStudents: UserData[];
     allInstructors: UserData[];
+    allTrainingManagers: UserData[];
     isCompleted: boolean;
 }
 
@@ -27,6 +28,7 @@ export default function ClassManagementView({
     course,
     allStudents,
     allInstructors,
+    allTrainingManagers,
     isCompleted
 }: ClassManagementViewProps) {
     const [view, setView] = useState<'menu' | 'details' | 'enrollment'>('menu');
@@ -42,6 +44,7 @@ export default function ClassManagementView({
                     classData={classData} 
                     course={course} 
                     instructors={allInstructors} 
+                    trainingManagers={allTrainingManagers}
                     isCompleted={isCompleted} 
                 />
             </div>
