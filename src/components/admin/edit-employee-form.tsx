@@ -103,9 +103,14 @@ export default function EditEmployeeForm({ employee }: EditEmployeeFormProps) {
                 {state.errors?.cellNumber && <p className="text-sm font-medium text-destructive">{state.errors.cellNumber[0]}</p>}
             </div>
              <div className="space-y-2">
-                <Label htmlFor="payrollNumber">Payroll Number</Label>
+                <Label htmlFor="payrollNumber">Payroll Number (Optional)</Label>
                 <Input id="payrollNumber" name="payrollNumber" defaultValue={employee.payrollNumber ?? ''} />
                 {state.errors?.payrollNumber && <p className="text-sm font-medium text-destructive">{state.errors.payrollNumber[0]}</p>}
+            </div>
+            <div className="space-y-2">
+                <Label htmlFor="psiraNumber">PSIRA Number (Optional)</Label>
+                <Input id="psiraNumber" name="psiraNumber" defaultValue={employee.psiraNumber ?? ''} />
+                {state.errors?.psiraNumber && <p className="text-sm font-medium text-destructive">{state.errors.psiraNumber[0]}</p>}
             </div>
             <div className="flex items-center space-x-3">
                 <Checkbox id="isInstructor" name="isInstructor" defaultChecked={employee.isInstructor} />

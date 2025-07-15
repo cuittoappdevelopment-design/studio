@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useRef, useState, useLayoutEffect } from 'react';
+import { useRef, useState, useLayoutEffect, useEffect } from 'react';
 import Image from 'next/image';
 import { format, parseISO } from 'date-fns';
 import { cn } from '@/lib/utils';
@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Download, Loader2, Printer } from 'lucide-react';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
+import { getUsers, type UserData } from '@/app/admin/dashboard/actions';
 
 interface CourseCertificateProps {
     student: EnrolledStudent;
@@ -38,11 +39,23 @@ const getGradeStyles = (courseName: string): {
 export default function CourseCertificate({ student, classData, course, companyDetails }: CourseCertificateProps) {
     const certificateWrapperRef = useRef<HTMLDivElement>(null);
     const certificateContentRef = useRef<HTMLDivElement>(null);
+    const [instructor, setInstructor] = useState<UserData | null>(null);
 
     const { borderColorClass, isLandscape } = getGradeStyles(course.name);
     const [isProcessing, setIsProcessing] = useState(false);
     
     const certificateNumber = `CERT-${classData.classIdNumber}-${student.studentNumber}-${parseISO(classData.endDate).getFullYear()}`;
+
+    useEffect(() => {
+        const fetchInstructor = async () => {
+            if (classData.instructorId) {
+                const allUsers = await getUsers();
+                const foundInstructor = allUsers.find(u => u.id === classData.instructorId);
+                setInstructor(foundInstructor || null);
+            }
+        };
+        fetchInstructor();
+    }, [classData.instructorId]);
 
     useLayoutEffect(() => {
         const scaleContent = () => {
@@ -234,7 +247,7 @@ export default function CourseCertificate({ student, classData, course, companyD
                                 <div className="text-left">
                                     <div className="border-t border-dotted border-black w-3/4"></div>
                                     <p className="pt-1">Instructor</p>
-                                    <p>Psira No.</p>
+                                    <p>Psira No. {instructor?.psiraNumber || ''}</p>
                                 </div>
                                 <div className="text-right">
                                     <div className="border-t border-dotted border-black w-3/4 ml-auto"></div>

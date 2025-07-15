@@ -16,6 +16,7 @@ const EmployeeUpdateSchema = z.object({
   isInstructor: z.boolean(),
   address: z.string().optional(),
   cellNumber: z.string().optional(),
+  psiraNumber: z.string().optional(),
 });
 
 export type EmployeeUpdateState = {
@@ -29,6 +30,7 @@ export type EmployeeUpdateState = {
     payrollNumber?: string[];
     address?: string[];
     cellNumber?: string[];
+    psiraNumber?: string[];
   }
 };
 
@@ -59,6 +61,7 @@ export async function getEmployeeById(id: string): Promise<UserData | null> {
             isInstructor: data.isInstructor,
             address: data.address,
             cellNumber: data.cellNumber,
+            psiraNumber: data.psiraNumber,
         } as UserData;
     } catch (e) {
         console.error('Error fetching employee by id:', e);
@@ -79,7 +82,7 @@ export async function updateEmployee(prevState: EmployeeUpdateState, formData: F
         };
     }
 
-    const { id, firstName, surname, email, identityNumber, payrollNumber, isInstructor, address, cellNumber } = validatedFields.data;
+    const { id, firstName, surname, email, identityNumber, payrollNumber, isInstructor, address, cellNumber, psiraNumber } = validatedFields.data;
     const name = `${firstName} ${surname}`;
 
     try {
@@ -94,6 +97,7 @@ export async function updateEmployee(prevState: EmployeeUpdateState, formData: F
             isInstructor,
             address: address || '',
             cellNumber: cellNumber || '',
+            psiraNumber: psiraNumber || '',
         });
 
         revalidatePath('/admin/dashboard/users');

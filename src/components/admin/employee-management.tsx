@@ -92,9 +92,15 @@ function UserForm({ onCancel }: { onCancel: () => void }) {
             <Label htmlFor="employee-cellNumber">Cell Number (Optional)</Label>
             <Input id="employee-cellNumber" name="cellNumber" type="tel" placeholder="e.g. 0821234567" />
         </div>
-        <div className="space-y-2">
-            <Label htmlFor="employee-payroll-number">Payroll Number (Optional)</Label>
-            <Input id="employee-payroll-number" name="payrollNumber" placeholder="e.g., 98765" />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="space-y-2">
+                <Label htmlFor="employee-payroll-number">Payroll Number (Optional)</Label>
+                <Input id="employee-payroll-number" name="payrollNumber" placeholder="e.g., 98765" />
+            </div>
+            <div className="space-y-2">
+                <Label htmlFor="employee-psira-number">PSIRA Number (Optional)</Label>
+                <Input id="employee-psira-number" name="psiraNumber" placeholder="e.g., 1234567" />
+            </div>
         </div>
         <div className="flex items-center space-x-3">
             <Checkbox id="employee-is-instructor" name="isInstructor" />

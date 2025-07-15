@@ -18,6 +18,7 @@ const userSchema = z.object({
     address: z.string().optional(),
     cellNumber: z.string().optional(),
     idPhotoDataUri: z.string().optional(),
+    psiraNumber: z.string().optional(),
 });
 
 export type UserState = {
@@ -37,7 +38,7 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
         };
     }
 
-    const { firstName, surname, email, password, role, identityNumber, payrollNumber, isInstructor, address, cellNumber, idPhotoDataUri } = validatedFields.data;
+    const { firstName, surname, email, password, role, identityNumber, payrollNumber, isInstructor, address, cellNumber, idPhotoDataUri, psiraNumber } = validatedFields.data;
     const name = `${firstName} ${surname}`;
 
     if (role === 'student') {
@@ -120,6 +121,7 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
                 if (payrollNumber) {
                     updateData.payrollNumber = payrollNumber;
                 }
+                updateData.psiraNumber = psiraNumber;
                 updateData.isInstructor = isInstructor ?? false;
                 newNumber = newEmployeeNumber;
             }
@@ -180,6 +182,7 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
                 if (payrollNumber) {
                     userData.payrollNumber = payrollNumber;
                 }
+                userData.psiraNumber = psiraNumber;
                 userData.isInstructor = isInstructor ?? false;
                 newNumber = newEmployeeNumber;
             }
@@ -216,6 +219,7 @@ export type UserData = {
   address?: string;
   cellNumber?: string;
   idPhotoDataUri?: string;
+  psiraNumber?: string;
 };
 
 export async function getUsers(): Promise<UserData[]> {
@@ -240,6 +244,7 @@ export async function getUsers(): Promise<UserData[]> {
                 address: data.address,
                 cellNumber: data.cellNumber,
                 idPhotoDataUri: data.idPhotoDataUri,
+                psiraNumber: data.psiraNumber,
             };
         });
         return usersList as UserData[];
@@ -282,6 +287,7 @@ export async function getAdminUser(): Promise<UserData | null> {
             address: data.address,
             cellNumber: data.cellNumber,
             idPhotoDataUri: data.idPhotoDataUri,
+            psiraNumber: data.psiraNumber,
         } as UserData;
 
     } catch (e) {
