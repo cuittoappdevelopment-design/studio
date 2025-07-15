@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useRef, useState } from 'react';
+import { useRef, useState, useLayoutEffect } from 'react';
 import Image from 'next/image';
 import { format, parseISO } from 'date-fns';
 import { cn } from '@/lib/utils';
@@ -36,14 +36,42 @@ const getGradeStyles = (courseName: string): {
 
 
 export default function CourseCertificate({ student, classData, course, companyDetails }: CourseCertificateProps) {
-    const certificateRef = useRef<HTMLDivElement>(null);
+    const certificateWrapperRef = useRef<HTMLDivElement>(null);
+    const certificateContentRef = useRef<HTMLDivElement>(null);
+
     const { borderColorClass, isLandscape } = getGradeStyles(course.name);
     const [isProcessing, setIsProcessing] = useState(false);
     
     const certificateNumber = `CERT-${classData.classIdNumber}-${student.studentNumber}-${parseISO(classData.endDate).getFullYear()}`;
 
+    useLayoutEffect(() => {
+        const scaleContent = () => {
+            const wrapper = certificateWrapperRef.current;
+            const content = certificateContentRef.current;
+            if (!wrapper || !content) return;
+
+            const contentWidth = isLandscape ? 1123 : 794;
+            const contentHeight = isLandscape ? 794 : 1123;
+            
+            const scaleX = wrapper.clientWidth / contentWidth;
+            const scaleY = wrapper.clientHeight / contentHeight;
+            const scale = Math.min(scaleX, scaleY);
+            
+            content.style.transform = `scale(${scale})`;
+        };
+
+        scaleContent();
+        window.addEventListener('resize', scaleContent);
+        
+        // Also handle cases where fonts might load slowly
+        const fontLoadObserver = new FontFaceObserver('serif');
+        fontLoadObserver.load().then(scaleContent, scaleContent);
+
+        return () => window.removeEventListener('resize', scaleContent);
+    }, [isLandscape]);
+
     const handlePrint = () => {
-        const printContentElement = certificateRef.current;
+        const printContentElement = certificateWrapperRef.current;
         if (!printContentElement) return;
 
         const orientation = isLandscape ? 'landscape' : 'portrait';
@@ -58,10 +86,10 @@ export default function CourseCertificate({ student, classData, course, companyD
             catch (e) { return ''; }
         }).join('\n');
         
-        const pageStyle = `@page { size: A4 ${orientation}; margin: 0; } @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .print-hidden-in-child { display: none !important; } .certificate-container { transform: scale(0.95); margin-top: -2rem; } }`;
+        const pageStyle = `@page { size: A4 ${orientation}; margin: 0; } @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .print-hidden-in-child { display: none !important; } .certificate-container-print { transform: scale(1) !important; width: 100% !important; height: 100% !important; display: block !important; } }`;
         
         printWindow.document.write(`<html><head><title>Print Certificate</title><style>${styles}${pageStyle}</style></head><body>`);
-        printWindow.document.write(`<div class="certificate-container">${printContentElement.innerHTML}</div>`);
+        printWindow.document.write(`<div class="certificate-container-print">${printContentElement.innerHTML}</div>`);
         printWindow.document.write('</body></html>');
         printWindow.document.close();
         
@@ -72,7 +100,7 @@ export default function CourseCertificate({ student, classData, course, companyD
     };
 
     const handleDownload = async () => {
-        const elementToCapture = certificateRef.current;
+        const elementToCapture = certificateWrapperRef.current;
         if (!elementToCapture) return;
 
         setIsProcessing(true);
@@ -81,13 +109,20 @@ export default function CourseCertificate({ student, classData, course, companyD
         if (buttonsToHide) buttonsToHide.style.display = 'none';
         
         try {
+            // Temporarily remove transform for canvas capture
+            const originalTransform = elementToCapture.style.transform;
+            elementToCapture.style.transform = '';
+
             const canvas = await html2canvas(elementToCapture, {
                 scale: 3, 
                 backgroundColor: null,
                 logging: false,
                 useCORS: true,
+                width: elementToCapture.offsetWidth,
+                height: elementToCapture.offsetHeight,
             });
             
+            elementToCapture.style.transform = originalTransform;
             if (buttonsToHide) buttonsToHide.style.display = '';
 
             const imgData = canvas.toDataURL('image/png');
@@ -117,93 +152,102 @@ export default function CourseCertificate({ student, classData, course, companyD
             className="certificate-wrapper"
         >
             <div
-                ref={certificateRef}
+                ref={certificateWrapperRef}
                 data-student-name={student.studentName}
                 className={cn(
-                    "certificate-container relative bg-white shadow-lg print:shadow-none print:border-none",
+                    "certificate-container relative bg-white shadow-lg overflow-hidden",
+                    "print:shadow-none print:border-none",
                     isLandscape ? "aspect-[297/210]" : "aspect-[210/297]"
                 )}
             >
-                <div className={cn("absolute inset-0 border-[10px]", borderColorClass)}></div>
-                <div className={cn("absolute inset-[12px] border", borderColorClass)}></div>
+                <div 
+                    ref={certificateContentRef} 
+                    className={cn(
+                        "absolute origin-top-left",
+                        isLandscape ? "w-[1123px] h-[794px]" : "w-[794px] h-[1123px]"
+                    )}
+                >
+                    <div className={cn("absolute inset-0 border-[10px]", borderColorClass)}></div>
+                    <div className={cn("absolute inset-[12px] border", borderColorClass)}></div>
 
-                <div className="relative z-10 flex h-full w-full flex-col items-center p-8 text-center text-black" style={{ fontFamily: 'serif' }}>
-                    
-                    <div className="absolute top-8 left-8 h-[105px] w-[105px]">
-                        {companyDetails?.logoUrl ? (
-                             <div className="relative w-[105px] h-[105px]">
-                                <Image src={companyDetails.logoUrl} alt="Company Logo" layout="fill" objectFit="contain" />
+                    <div className="relative z-10 flex h-full w-full flex-col items-center p-8 text-center text-black" style={{ fontFamily: 'serif' }}>
+                        
+                        <div className="absolute top-8 left-8 h-[105px] w-[105px]">
+                            {companyDetails?.logoUrl ? (
+                                <div className="relative w-full h-full">
+                                    <Image src={companyDetails.logoUrl} alt="Company Logo" layout="fill" objectFit="contain" />
+                                </div>
+                            ) : (
+                                <div className="relative w-full h-full">
+                                    <Image src="https://placehold.co/100x100.png" alt="Cuitto Logo" layout="fill" objectFit="contain" data-ai-hint="logo africa" />
+                                </div>
+                            )}
+                        </div>
+                        
+                        <header className="flex w-full flex-col items-center">
+                            <div className="text-center">
+                                <h1 className="font-bold tracking-wider" style={{fontFamily: '"Comic Sans MS", cursive, sans-serif', fontSize: '35px'}}>{companyDetails?.name || 'TRAINING ACADEMY'}</h1>
+                                <p className="text-sm">PSIRA REG: {companyDetails?.psiraRegistrationNumber || 'N/A'}</p>
+                                <div className="flex justify-center items-center gap-2">
+                                    <span className="text-yellow-500 font-black text-lg">///</span>
+                                    <span className="text-yellow-500 font-black text-lg">\\\</span>
+                                </div>
+                                <p className="text-sm italic" style={{fontFamily: 'cursive'}}>Training The Nation</p>
                             </div>
-                        ) : (
-                            <div className="relative w-[105px] h-[105px]">
-                                <Image src="https://placehold.co/100x100.png" alt="Cuitto Logo" layout="fill" objectFit="contain" data-ai-hint="logo africa" />
+                        </header>
+
+                        <main className="flex flex-1 flex-col items-center justify-center space-y-3">
+                            <p className="text-lg" style={{fontFamily: 'Calibri, sans-serif', fontSize: '21px'}}>This is to certify that</p>
+                            <p className="text-lg font-bold" style={{fontFamily: 'sans-serif'}}>that</p>
+                            <h2 className="text-2xl font-semibold">{student.studentName}</h2>
+                            <p className="text-lg">{student.identityNumber}</p>
+                            <p className="text-sm tracking-widest" style={{fontFamily: 'sans-serif'}}>ID. NO.</p>
+                            
+                            <p className="text-lg pt-4" style={{fontFamily: 'sans-serif'}}>Successfully completed a Security Officers Course</p>
+                            <h3 className="text-4xl font-bold italic">{course.name}</h3>
+
+                            <div className="grid grid-cols-2 gap-x-8 pt-4 w-full max-w-md">
+                                <div className="flex items-baseline gap-2">
+                                    <p className="font-bold text-lg" style={{fontFamily: 'sans-serif'}}>From:</p>
+                                    <p>{format(parseISO(classData.startDate), 'dd MMMM yyyy')}</p>
+                                </div>
+                                <div className="flex items-baseline gap-2">
+                                    <p className="font-bold text-lg" style={{fontFamily: 'sans-serif'}}>To:</p>
+                                    <p>{format(parseISO(classData.endDate), 'dd MMMM yyyy')}</p>
+                                </div>
                             </div>
-                        )}
+                            
+                        </main>
+                        
+                        <footer className="w-full">
+                            <p className="text-lg italic mb-2">Subjects</p>
+                            <div className="grid grid-cols-2 text-left w-full max-w-lg mx-auto" style={{fontFamily: '"Comic Sans MS", cursive, sans-serif', fontSize: '15px'}}>
+                                <ul className="space-y-1">
+                                    {(course.modules || []).slice(0, Math.ceil((course.modules || []).length / 2)).map(module => (
+                                        <li key={module.id}>{module.name}</li>
+                                    ))}
+                                </ul>
+                                <ul className="space-y-1 pl-4">
+                                {(course.modules || []).slice(Math.ceil((course.modules || []).length / 2)).map(module => (
+                                        <li key={module.id}>{module.name}</li>
+                                    ))}
+                                </ul>
+                            </div>
+
+                            <div className="grid grid-cols-2 mt-8 text-sm" style={{fontFamily: 'sans-serif'}}>
+                                <div className="text-left">
+                                    <div className="border-t border-dotted border-black w-3/4"></div>
+                                    <p className="pt-1">Instructor</p>
+                                    <p>Psira No.</p>
+                                </div>
+                                <div className="text-right">
+                                    <div className="border-t border-dotted border-black w-3/4 ml-auto"></div>
+                                    <p className="pt-1">Training Manager</p>
+                                    <p>Psira No.</p>
+                                </div>
+                            </div>
+                        </footer>
                     </div>
-                    
-                    <header className="flex w-full flex-col items-center">
-                        <div className="text-center">
-                            <h1 className="font-bold tracking-wider" style={{fontFamily: '"Comic Sans MS", cursive, sans-serif', fontSize: '35px'}}>{companyDetails?.name || 'TRAINING ACADEMY'}</h1>
-                            <p className="text-sm">PSIRA REG: {companyDetails?.psiraRegistrationNumber || 'N/A'}</p>
-                            <div className="flex justify-center items-center gap-2">
-                                <span className="text-yellow-500 font-black text-lg">///</span>
-                                <span className="text-yellow-500 font-black text-lg">\\\</span>
-                            </div>
-                            <p className="text-sm italic" style={{fontFamily: 'cursive'}}>Training The Nation</p>
-                        </div>
-                    </header>
-
-                    <main className="flex flex-1 flex-col items-center justify-center space-y-3">
-                        <p className="text-lg" style={{fontFamily: 'Calibri, sans-serif', fontSize: '21px'}}>This is to certify that</p>
-                        <p className="text-lg font-bold" style={{fontFamily: 'sans-serif'}}>that</p>
-                        <h2 className="text-2xl font-semibold">{student.studentName}</h2>
-                        <p className="text-lg">{student.identityNumber}</p>
-                        <p className="text-sm tracking-widest" style={{fontFamily: 'sans-serif'}}>ID. NO.</p>
-                        
-                        <p className="text-lg pt-4" style={{fontFamily: 'sans-serif'}}>Successfully completed a Security Officers Course</p>
-                        <h3 className="text-4xl font-bold italic">{course.name}</h3>
-
-                        <div className="grid grid-cols-2 gap-x-8 pt-4 w-full max-w-md">
-                            <div className="flex items-baseline gap-2">
-                                <p className="font-bold text-lg" style={{fontFamily: 'sans-serif'}}>From:</p>
-                                <p>{format(parseISO(classData.startDate), 'dd MMMM yyyy')}</p>
-                            </div>
-                            <div className="flex items-baseline gap-2">
-                                <p className="font-bold text-lg" style={{fontFamily: 'sans-serif'}}>To:</p>
-                                <p>{format(parseISO(classData.endDate), 'dd MMMM yyyy')}</p>
-                            </div>
-                        </div>
-                        
-                    </main>
-                    
-                    <footer className="w-full">
-                        <p className="text-lg italic mb-2">Subjects</p>
-                        <div className="grid grid-cols-2 text-left w-full max-w-lg mx-auto" style={{fontFamily: '"Comic Sans MS", cursive, sans-serif', fontSize: '15px'}}>
-                            <ul className="space-y-1">
-                                {(course.modules || []).slice(0, Math.ceil((course.modules || []).length / 2)).map(module => (
-                                    <li key={module.id}>{module.name}</li>
-                                ))}
-                            </ul>
-                            <ul className="space-y-1 pl-4">
-                            {(course.modules || []).slice(Math.ceil((course.modules || []).length / 2)).map(module => (
-                                    <li key={module.id}>{module.name}</li>
-                                ))}
-                            </ul>
-                        </div>
-
-                        <div className="grid grid-cols-2 mt-8 text-sm" style={{fontFamily: 'sans-serif'}}>
-                            <div className="text-left">
-                                <div className="border-t border-dotted border-black w-3/4"></div>
-                                <p className="pt-1">Instructor</p>
-                                <p>Psira No.</p>
-                            </div>
-                            <div className="text-right">
-                                <div className="border-t border-dotted border-black w-3/4 ml-auto"></div>
-                                <p className="pt-1">Training Manager</p>
-                                <p>Psira No.</p>
-                            </div>
-                        </div>
-                    </footer>
                 </div>
             </div>
              <div className="mt-4 flex items-center justify-end gap-2 print-hidden-in-child">
