@@ -46,6 +46,67 @@ const calculateStudentAverage = (courseModules: any[], studentResults?: SavedRes
     return sum / moduleAverages.length;
 };
 
+const calculateModuleAverage = (finalMark?: number, practicalMark?: number): number | null => {
+    const marks = [];
+    if (finalMark !== undefined && finalMark !== null) marks.push(finalMark);
+    if (practicalMark !== undefined && practicalMark !== null) marks.push(practicalMark);
+    if (marks.length === 0) return null;
+    const sum = marks.reduce((acc, mark) => acc + mark, 0);
+    return sum / marks.length;
+};
+
+const calculateAllModuleAverages = (
+    enrolledStudents: ClassData['enrolledStudents'],
+    courseModules: Course['modules'],
+    allClassResults: Record<string, SavedResult>
+): Record<string, number | null> => {
+    const averages: Record<string, number | null> = {};
+    (courseModules || []).forEach(module => {
+        const moduleMarks = enrolledStudents
+            .map(student => {
+                const studentModuleResult = allClassResults[student.studentId]?.modules?.[module.id];
+                if (!studentModuleResult) return null;
+                return calculateModuleAverage(studentModuleResult.finalMark, studentModuleResult.practicalMark);
+            })
+            .filter((avg): avg is number => avg !== null);
+
+        if (moduleMarks.length === 0) {
+            averages[module.id] = null;
+        } else {
+            const sum = moduleMarks.reduce((acc, mark) => acc + mark, 0);
+            averages[module.id] = sum / moduleMarks.length;
+        }
+    });
+    return averages;
+};
+
+async function getResultsForClass(classId: string): Promise<Record<string, SavedResult>> {
+    try {
+        const resultsRef = collection(firestore, 'classResults');
+        const q = query(resultsRef, where('classId', '==', classId));
+        const querySnapshot = await getDocs(q);
+
+        if (querySnapshot.empty) {
+            return {};
+        }
+
+        const resultsMap: Record<string, SavedResult> = {};
+        querySnapshot.forEach(doc => {
+            const data = doc.data();
+            resultsMap[data.studentId] = {
+                modules: data.modules || {},
+                updatedAt: data.updatedAt,
+                resultSheetImageUri: data.resultSheetImageUri,
+            };
+        });
+
+        return resultsMap;
+    } catch (e) {
+        console.error('Error fetching results:', e);
+        return {};
+    }
+}
+
 
 export async function getStudentDashboardDataForClass(studentId: string, classId: string) {
     try {
@@ -59,15 +120,15 @@ export async function getStudentDashboardDataForClass(studentId: string, classId
         if (!courseSnap.exists()) throw new Error('Course not found');
         const course = { id: courseSnap.id, ...courseSnap.data() } as Course;
         
-        const resultsRef = collection(firestore, 'classResults');
-        const q = query(resultsRef, where('classId', '==', classId), where('studentId', '==', studentId));
-        const querySnapshot = await getDocs(q);
-        const studentResults = querySnapshot.empty ? null : querySnapshot.docs[0].data() as SavedResult;
+        const allClassResults = await getResultsForClass(classId);
+        const studentResults = allClassResults[studentId] || null;
         
         const companyDetails = await getCompanyDetails();
         
         const finalMark = calculateStudentAverage(course.modules || [], studentResults || undefined);
         const hasPassed = finalMark !== null && finalMark >= 60;
+        
+        const classModuleAverages = calculateAllModuleAverages(classData.enrolledStudents, course.modules || [], allClassResults);
 
         return {
             classData,
@@ -75,6 +136,7 @@ export async function getStudentDashboardDataForClass(studentId: string, classId
             studentResults,
             companyDetails,
             hasPassed,
+            classModuleAverages,
         };
 
     } catch (error) {
@@ -85,6 +147,7 @@ export async function getStudentDashboardDataForClass(studentId: string, classId
             studentResults: null,
             companyDetails: null,
             hasPassed: false,
+            classModuleAverages: {},
         };
     }
 }

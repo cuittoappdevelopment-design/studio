@@ -33,6 +33,7 @@ type FetchedData = {
     course: Course | null;
     studentResults: SavedResult | null;
     companyDetails: CompanyDetails | null;
+    classModuleAverages: Record<string, number | null>;
 }
 
 export default function StudentResultsClientPage() {
@@ -146,7 +147,7 @@ export default function StudentResultsClientPage() {
                         course={data.course}
                         companyDetails={data.companyDetails}
                         studentResults={data.studentResults}
-                        classModuleAverages={{}} // Class averages not needed for student view
+                        classModuleAverages={data.classModuleAverages}
                     />
                 </div>
             </div>
