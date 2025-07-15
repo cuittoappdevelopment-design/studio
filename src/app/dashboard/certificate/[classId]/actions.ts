@@ -10,24 +10,38 @@ import type { SavedResult } from '@/app/admin/dashboard/classes/[id]/results/act
 
 
 const calculateStudentAverage = (courseModules: any[], studentResults?: SavedResult): number | null => {
-    if (!courseModules || courseModules.length === 0 || !studentResults) return null;
+    if (!courseModules || courseModules.length === 0 || !studentResults?.modules) return null;
     
     const calculateModuleAverage = (finalMark?: number, practicalMark?: number): number | null => {
         const marks = [];
-        if (finalMark !== undefined && finalMark !== null) marks.push(finalMark);
-        if (practicalMark !== undefined && practicalMark !== null) marks.push(practicalMark);
+        if (finalMark !== undefined && finalMark !== null && !isNaN(finalMark)) marks.push(finalMark);
+        if (practicalMark !== undefined && practicalMark !== null && !isNaN(practicalMark)) marks.push(practicalMark);
+
         if (marks.length === 0) return null;
+        
         const sum = marks.reduce((acc, mark) => acc + mark, 0);
         return sum / marks.length;
     };
 
     const moduleAverages = courseModules.map(module => {
         const moduleResult = studentResults.modules?.[module.id];
+        // A student must have a result for every module to get an overall average
         if (!moduleResult) return null;
-        return calculateModuleAverage(moduleResult.finalMark, moduleResult.practicalMark);
+        
+        const moduleAverage = calculateModuleAverage(moduleResult.finalMark, moduleResult.practicalMark);
+        
+        // A student must pass every individual module average
+        if (moduleAverage === null || moduleAverage < 60) return null;
+
+        return moduleAverage;
     }).filter((avg): avg is number => avg !== null);
+    
+    // If the number of passed module averages does not match the total number of modules,
+    // the student hasn't passed the whole course.
+    if (moduleAverages.length !== courseModules.length) return null;
 
     if (moduleAverages.length === 0) return null;
+
     const sum = moduleAverages.reduce((acc, avg) => acc + avg, 0);
     return sum / moduleAverages.length;
 };
