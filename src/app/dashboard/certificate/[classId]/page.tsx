@@ -35,8 +35,8 @@ export default async function CertificatePage({ params }: { params: { classId: s
     );
   }
 
-  const student = await getUserProfileByEmail(email);
-  if (!student) {
+  const studentProfile = await getUserProfileByEmail(email);
+  if (!studentProfile) {
     return (
       <div className="p-4 md:p-8 max-w-4xl mx-auto">
         <Alert variant="destructive">
@@ -48,7 +48,7 @@ export default async function CertificatePage({ params }: { params: { classId: s
     );
   }
 
-  const { classData, course, companyDetails, hasPassed } = await getStudentDashboardDataForClass(student.id, params.classId);
+  const { classData, course, companyDetails, hasPassed } = await getStudentDashboardDataForClass(studentProfile.id, params.classId);
 
   if (!classData || !course) {
     return (
@@ -75,20 +75,16 @@ export default async function CertificatePage({ params }: { params: { classId: s
       </div>
     );
   }
-
-  const enrolledStudentInfo: EnrolledStudent | undefined = classData.enrolledStudents.find(s => s.studentId === student.id);
   
-  if (!enrolledStudentInfo) {
-    return (
-        <div className="p-4 md:p-8 max-w-4xl mx-auto">
-             <Alert variant="destructive">
-              <AlertCircle className="h-4 w-4" />
-              <AlertTitle>Enrollment Error</AlertTitle>
-              <AlertDescription>You are not enrolled in this class.</AlertDescription>
-            </Alert>
-        </div>
-    )
-  }
+  // Construct the student object required by the certificate component
+  const studentForCertificate: EnrolledStudent = {
+      studentId: studentProfile.id,
+      studentName: studentProfile.name,
+      studentNumber: studentProfile.studentNumber,
+      identityNumber: studentProfile.identityNumber,
+      enrolledAt: '', // Not used on certificate, can be empty
+  };
+
 
   return (
     <div className="bg-muted/40 p-4 sm:p-8 print:bg-white">
@@ -111,7 +107,7 @@ export default async function CertificatePage({ params }: { params: { classId: s
                 </Alert>
             )}
             <CourseCertificate
-                student={enrolledStudentInfo}
+                student={studentForCertificate}
                 classData={classData}
                 course={course}
                 companyDetails={companyDetails}
