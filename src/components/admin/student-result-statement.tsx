@@ -223,13 +223,14 @@ export default function StudentResultStatement({
                         </TableBody>
                         <TableFooter>
                             <TableRow className="bg-muted/50">
-                                <TableCell colSpan={1} className="text-right font-bold text-base p-2 print:text-sm">Final Course Result:</TableCell>
-                                <TableCell colSpan={2} className={cn(
-                                    "text-left font-mono font-bold text-base p-2 print:text-sm",
+                                <TableCell className="text-right font-bold text-base p-2 print:text-sm">Final Course Result:</TableCell>
+                                <TableCell className={cn(
+                                    "text-center font-mono font-bold text-base p-2 print:text-sm",
                                     studentOverallAverage !== null && studentOverallAverage < 60 && "text-destructive"
                                 )}>
                                     {studentOverallAverage !== null ? `${studentOverallAverage.toFixed(2)}%` : 'Incomplete'}
                                 </TableCell>
+                                <TableCell></TableCell>
                             </TableRow>
                              {studentRank && totalRankedStudents && totalRankedStudents > 0 ? (
                                 <TableRow className="bg-muted/50">
