@@ -63,10 +63,6 @@ export default function CourseCertificate({ student, classData, course, companyD
         scaleContent();
         window.addEventListener('resize', scaleContent);
         
-        // Also handle cases where fonts might load slowly
-        const fontLoadObserver = new FontFaceObserver('serif');
-        fontLoadObserver.load().then(scaleContent, scaleContent);
-
         return () => window.removeEventListener('resize', scaleContent);
     }, [isLandscape]);
 
