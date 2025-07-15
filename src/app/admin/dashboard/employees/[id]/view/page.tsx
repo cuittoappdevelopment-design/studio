@@ -1,3 +1,4 @@
+
 'use server';
 
 import { getEmployeeById } from '../edit/actions';
@@ -71,7 +72,14 @@ export default async function ViewEmployeePage({ params }: { params: { id: strin
                 </Link>
             </Button>
         </div>
-        <ViewStudentDetails student={employee} />
+        <ViewStudentDetails 
+            student={employee}
+            paymentHistory={[]}
+            classHistory={[]}
+            allResults={{}}
+            coursesWithPrices={[]}
+            viewMode="admin"
+        />
       </div>
     </div>
   );
