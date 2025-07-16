@@ -14,14 +14,14 @@ import type { UserData } from '@/app/admin/dashboard/actions';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '../ui/skeleton';
 import { Separator } from '../ui/separator';
-import { format, parseISO, isAfter } from 'date-fns';
+import { format, parseISO, isAfter, endOfDay } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 
-function SubmitButton() {
+function SubmitButton({ disabled }: { disabled?: boolean }) {
   const { pending } = useFormStatus();
 
   return (
-    <Button type="submit" disabled={pending}>
+    <Button type="submit" disabled={pending || disabled}>
       {pending ? (
         <>
           <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -56,6 +56,7 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
     const [enrolledCourseIds, setEnrolledCourseIds] = useState<Set<string>>(new Set());
     const [enrolledClasses, setEnrolledClasses] = useState<ClassData[]>([]);
     const [isLoadingClasses, setIsLoadingClasses] = useState(false);
+    const [hasActiveEnrollment, setHasActiveEnrollment] = useState(false);
     
     const [classesToEnroll, setClassesToEnroll] = useState<(ClassData & { price?: number; courseCode?: string | null })[]>([]);
     const [classToAdd, setClassToAdd] = useState<string>('');
@@ -74,6 +75,7 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
         if (!studentId) {
             setEnrolledCourseIds(new Set());
             setEnrolledClasses([]);
+            setHasActiveEnrollment(false);
             return;
         }
         setIsLoadingClasses(true);
@@ -81,6 +83,11 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
         setEnrolledClasses(fetchedEnrolledClasses);
         const courseIds = new Set(fetchedEnrolledClasses.map(c => c.courseId));
         setEnrolledCourseIds(courseIds);
+        
+        const now = new Date();
+        const activeEnrollment = fetchedEnrolledClasses.some(cls => !isAfter(now, endOfDay(parseISO(cls.endDate))));
+        setHasActiveEnrollment(activeEnrollment);
+
         setIsLoadingClasses(false);
     };
 
@@ -154,25 +161,6 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
                         description: `Student is already enrolled in a Grade ${newCourseCode} course.`,
                     });
                     return;
-                }
-
-                const targetIndex = gradeSequence.indexOf(newCourseCode);
-
-                // NEW RULE: Check if enrolling in a lower grade
-                const studentGradeIndexes = Array.from(allStudentCourseCodes)
-                    .map(code => gradeSequence.indexOf(code))
-                    .filter(index => index !== -1);
-                
-                if (studentGradeIndexes.length > 0) {
-                    const highestGradeIndex = Math.max(...studentGradeIndexes);
-                    if (targetIndex < highestGradeIndex) {
-                        toast({
-                            variant: 'destructive',
-                            title: 'Invalid Progression',
-                            description: `Student has already completed a higher grade and cannot enroll in Grade ${newCourseCode}.`,
-                        });
-                        return;
-                    }
                 }
 
                 // If the target course is part of the sequence and is not the first one (Grade E)
@@ -251,7 +239,17 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
                                     <Skeleton className="h-24 w-full" />
                                 </div>
                             ) : (
-                                enrolledClasses.length > 0 && (
+                                <>
+                                {hasActiveEnrollment && (
+                                     <Alert variant="destructive">
+                                        <AlertCircle className="h-4 w-4" />
+                                        <AlertTitle>Active Enrollment Found</AlertTitle>
+                                        <AlertDescription>
+                                            This student has active or upcoming classes and cannot be enrolled in new ones until they are completed.
+                                        </AlertDescription>
+                                    </Alert>
+                                )}
+                                {enrolledClasses.length > 0 && (
                                     <div className="space-y-2">
                                         <Label>Enrollment History</Label>
                                         <div className="border rounded-md p-4 space-y-3 max-h-48 overflow-y-auto">
@@ -265,7 +263,8 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
                                             ))}
                                         </div>
                                     </div>
-                                )
+                                )}
+                                </>
                             )}
                             <Separator />
                             <div className="space-y-4">
@@ -273,7 +272,7 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
                                     <div className="space-y-2">
                                         <Label>Select Classes to Add</Label>
                                         <div className="flex items-start sm:items-center gap-2 flex-col sm:flex-row">
-                                            <Select value={classToAdd} onValueChange={setClassToAdd}>
+                                            <Select value={classToAdd} onValueChange={setClassToAdd} disabled={hasActiveEnrollment}>
                                                 <SelectTrigger>
                                                     <SelectValue placeholder="Select a class to add..." />
                                                 </SelectTrigger>
@@ -285,7 +284,7 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
                                                     )) : <div className="p-4 text-sm text-muted-foreground">No available classes with a valid price.</div>}
                                                 </SelectContent>
                                             </Select>
-                                            <Button type="button" onClick={handleAddClass} disabled={!classToAdd} className="w-full sm:w-auto">
+                                            <Button type="button" onClick={handleAddClass} disabled={!classToAdd || hasActiveEnrollment} className="w-full sm:w-auto">
                                                 <PlusCircle className="mr-2 h-4 w-4" /> Add Class
                                             </Button>
                                         </div>
@@ -331,7 +330,7 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
                 </CardContent>
                 {selectedStudentId && sortedClassesToEnroll.length > 0 && (
                     <CardFooter>
-                        <SubmitButton />
+                        <SubmitButton disabled={hasActiveEnrollment} />
                     </CardFooter>
                 )}
             </form>
