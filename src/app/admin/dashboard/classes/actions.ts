@@ -401,13 +401,6 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
         const enrolledClasses = await getClassesForStudent(studentId);
         const enrolledCourseIds = new Set(enrolledClasses.map(c => c.courseId));
 
-        // Check if student has any active or upcoming classes
-        const now = new Date();
-        const hasActiveEnrollment = enrolledClasses.some(cls => !isAfter(now, endOfDay(parseISO(cls.endDate))));
-        if (hasActiveEnrollment) {
-            return { error: 'This student has active or upcoming enrollments and cannot be enrolled in new classes until they are completed.' };
-        }
-
         const batch = writeBatch(firestore);
         const successMessages: string[] = [];
         const errorMessages: string[] = [];
