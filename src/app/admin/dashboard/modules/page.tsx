@@ -3,7 +3,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { seedModules, getModules, type MasterModule, deleteModule, deactivateAllModules } from './actions';
+import { seedModules, getModules, type MasterModule, deleteModule, deactivateAllModules, activateAllModules } from './actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
   Table,
@@ -97,6 +97,23 @@ export default function ModuleManagementPage() {
         fetchAllModules(); // Refresh the list
     }
   }
+
+  const handleActivateAll = async () => {
+    const result = await activateAllModules();
+    if (result.error) {
+        toast({
+            variant: 'destructive',
+            title: 'Action Failed',
+            description: result.error
+        });
+    } else {
+        toast({
+            title: 'Success',
+            description: result.message
+        });
+        fetchAllModules(); // Refresh the list
+    }
+  }
   
   const sortedModules = [...modules].sort((a, b) => {
     const courseCodeCompare = a.courseCode.localeCompare(b.courseCode);
@@ -154,6 +171,24 @@ export default function ModuleManagementPage() {
                 </p>
             </div>
             <div className="flex items-center gap-2">
+                 <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                        <Button variant="secondary">Activate All</Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                        <AlertDialogHeader>
+                            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                                This action will set ALL master modules to 'active'.
+                                This cannot be undone.
+                            </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                            <AlertDialogAction onClick={handleActivateAll}>Yes, activate all</AlertDialogAction>
+                        </AlertDialogFooter>
+                    </AlertDialogContent>
+                </AlertDialog>
                  <AlertDialog>
                     <AlertDialogTrigger asChild>
                         <Button variant="destructive">Deactivate All</Button>
