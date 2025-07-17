@@ -1,8 +1,9 @@
+
 'use server';
 
 import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
-import { collection, addDoc, getDocs, doc, getDoc, writeBatch, updateDoc, deleteDoc } from 'firebase/firestore';
+import { collection, addDoc, getDocs, doc, getDoc, writeBatch, updateDoc, deleteDoc, query, where } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
 
 const MasterModuleSchema = z.object({
@@ -49,8 +50,25 @@ export async function addModule(prevState: ModuleAddState, formData: FormData): 
     }
 
     try {
+        const { courseCode, description, active } = validatedFields.data;
+
+        // Check for duplicates before adding
+        const modulesRef = collection(firestore, 'modules');
+        const q = query(
+            modulesRef, 
+            where('courseCode', '==', courseCode),
+            where('description', '==', description)
+        );
+        const querySnapshot = await getDocs(q);
+
+        if (!querySnapshot.empty) {
+            return { error: 'A module with this description already exists for this course code.' };
+        }
+
         const moduleData = {
-            ...validatedFields.data,
+            courseCode,
+            description,
+            active,
             createdAt: new Date().toISOString(),
         };
         await addDoc(collection(firestore, 'modules'), moduleData);
