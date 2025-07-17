@@ -410,20 +410,22 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
         }
         const studentData = studentSnap.data() as UserData;
 
-        // Fetch details for the new classes to be enrolled
+        // --- SEQUENTIAL VALIDATION ---
+        const gradeSequence = ['E', 'D', 'C', 'B', 'A', 'AR'];
+
+        // 1. Fetch historical and new classes
+        const enrolledClasses = await getClassesForStudent(studentId);
         const newClassesSnapshots = await Promise.all(classIds.map(id => getDoc(doc(firestore, 'classes', id))));
         const newClassesData = newClassesSnapshots
             .map(snap => snap.exists() ? { id: snap.id, ...snap.data() } as ClassData : null)
             .filter((c): c is ClassData => c !== null)
             .sort((a, b) => parseISO(a.startDate).getTime() - parseISO(b.startDate).getTime());
-
+        
         if (newClassesData.length !== classIds.length) {
             return { error: 'One or more selected classes could not be found.' };
         }
 
-        // --- SEQUENTIAL VALIDATION ---
-        const gradeSequence = ['E', 'D', 'C', 'B', 'A', 'AR'];
-        const enrolledClasses = await getClassesForStudent(studentId);
+        // 2. Initialize state from historical data
         const enrolledCourseIds = new Set(enrolledClasses.map(c => c.courseId));
         
         let highestGradeIndex = enrolledClasses.reduce((maxIndex, cls) => {
@@ -437,6 +439,7 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
             return endDate > latest ? endDate : latest;
         }, new Date(0));
 
+        // 3. Loop through new classes and validate sequentially
         for (const classToEnroll of newClassesData) {
             // Check for duplicate course enrollment
             if (enrolledCourseIds.has(classToEnroll.courseId)) {
@@ -447,7 +450,7 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
             const classGradeCode = classToEnroll.courseCode?.toUpperCase() || '';
             const classGradeIndex = gradeSequence.indexOf(classGradeCode);
             if (classGradeIndex !== -1 && classGradeIndex <= highestGradeIndex) {
-                 return { error: `Cannot enroll in Grade ${classGradeCode}. Student has already completed Grade ${gradeSequence[highestGradeIndex]} or higher.` };
+                 return { error: `Cannot enroll in Grade ${classGradeCode}. Student's highest completed grade is ${gradeSequence[highestGradeIndex]}.` };
             }
 
             // Check date progression
@@ -464,7 +467,7 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
                 return { error: `Student is already in class '${classToEnroll.classCode}'.` };
             }
 
-            // If valid, update highest grade and latest date for the next iteration
+            // If valid, update state for the next iteration
             if (classGradeIndex > highestGradeIndex) {
                 highestGradeIndex = classGradeIndex;
             }
@@ -506,4 +509,5 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
         return { error: 'An unexpected error occurred.' };
     }
 }
+
 
