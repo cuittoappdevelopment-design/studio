@@ -6,6 +6,10 @@ import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
 import { collection, query, where, getDocs, addDoc, updateDoc, orderBy, limit, writeBatch, deleteField, doc, deleteDoc, getDoc } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
+import { getCourses } from './courses/actions';
+import { getClasses } from './classes/actions';
+import { isBefore, isAfter, parseISO, endOfDay } from 'date-fns';
+
 
 const userSchema = z.object({
     firstName: z.string().min(2, { message: 'First name must be at least 2 characters.' }),
@@ -544,5 +548,49 @@ export async function clearCompanyData(prevState: DataClearState, formData: Form
             return { error: 'Database permission denied. Please check your Firestore security rules.' };
         }
         return { error: 'An unexpected error occurred while clearing company data.' };
+    }
+}
+
+export type DashboardStats = {
+    totalStudents: number;
+    totalEmployees: number;
+    totalCourses: number;
+    activeClasses: number;
+};
+
+export async function getDashboardStats(): Promise<DashboardStats> {
+    try {
+        const [allUsers, courses, classes] = await Promise.all([
+            getUsers(),
+            getCourses(),
+            getClasses(),
+        ]);
+
+        const totalStudents = allUsers.filter(u => u.roles.includes('student')).length;
+        const totalEmployees = allUsers.filter(u => u.roles.includes('employee')).length;
+        const totalCourses = courses.length;
+        const activeClasses = classes.filter(c => {
+            const now = new Date();
+            if (!c.startDate || !c.endDate) return false;
+            const start = parseISO(c.startDate);
+            const end = endOfDay(parseISO(c.endDate));
+            return !isBefore(now, start) && !isAfter(now, end);
+        }).length;
+
+        return {
+            totalStudents,
+            totalEmployees,
+            totalCourses,
+            activeClasses,
+        };
+    } catch (e) {
+        console.error("Error fetching dashboard stats:", e);
+        // In case of permissions error on any of the fetches, return zeros
+        return {
+            totalStudents: 0,
+            totalEmployees: 0,
+            totalCourses: 0,
+            activeClasses: 0,
+        };
     }
 }
