@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useActionState, useState } from 'react';
@@ -17,7 +18,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { clearStudentAndEmployeeData, clearFinanceData, clearClassData, clearCourseManagementData, clearCompanyData, type DataClearState } from '@/app/admin/dashboard/actions';
+import { clearStudentAndEmployeeData, clearFinanceData, clearClassData, clearCourseManagementData, clearCompanyData, clearGeneralUsers, type DataClearState } from '@/app/admin/dashboard/actions';
 
 function ClearStudentDataSubmitButton() {
   const { pending } = useFormStatus();
@@ -39,6 +40,33 @@ function ClearStudentDataSubmitButton() {
             <>
             <Trash2 className="mr-2 h-4 w-4" />
             Yes, clear user data
+            </>
+        )}
+        </Button>
+    </AlertDialogAction>
+  );
+}
+
+function ClearGeneralUsersSubmitButton() {
+  const { pending } = useFormStatus();
+
+  return (
+    <AlertDialogAction asChild>
+        <Button
+            type="submit"
+            variant="destructive"
+            disabled={pending}
+            className="w-full sm:w-auto"
+        >
+        {pending ? (
+            <>
+            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            Clearing Data...
+            </>
+        ) : (
+            <>
+            <Trash2 className="mr-2 h-4 w-4" />
+            Yes, clear general users
             </>
         )}
         </Button>
@@ -169,6 +197,9 @@ export default function SettingsPage({ isAdmin }: SettingsPageProps) {
   const [studentDataState, studentDataFormAction] = useActionState(clearStudentAndEmployeeData, initialState);
   const [isStudentDialogOpen, setIsStudentDialogOpen] = useState(false);
   
+  const [generalUsersState, generalUsersFormAction] = useActionState(clearGeneralUsers, initialState);
+  const [isGeneralUsersDialogOpen, setIsGeneralUsersDialogOpen] = useState(false);
+
   const [financeDataState, financeDataFormAction] = useActionState(clearFinanceData, initialState);
   const [isFinanceDialogOpen, setIsFinanceDialogOpen] = useState(false);
 
@@ -236,6 +267,20 @@ export default function SettingsPage({ isAdmin }: SettingsPageProps) {
               <CheckCircle className="h-4 w-4" />
               <AlertTitle>Success</AlertTitle>
               <AlertDescription>{studentDataState.message}</AlertDescription>
+            </Alert>
+        )}
+        {generalUsersState?.error && (
+            <Alert variant="destructive">
+              <AlertCircle className="h-4 w-4" />
+              <AlertTitle>Error</AlertTitle>
+              <AlertDescription>{generalUsersState.error}</AlertDescription>
+            </Alert>
+          )}
+        {generalUsersState?.message && (
+            <Alert variant="default" className="bg-green-50 border-green-200 text-green-800 dark:bg-green-950 dark:border-green-800 dark:text-green-200 [&>svg]:text-green-600">
+              <CheckCircle className="h-4 w-4" />
+              <AlertTitle>Success</AlertTitle>
+              <AlertDescription>{generalUsersState.message}</AlertDescription>
             </Alert>
         )}
         {financeDataState?.error && (
@@ -323,6 +368,40 @@ export default function SettingsPage({ isAdmin }: SettingsPageProps) {
                     <AlertDialogFooter>
                     <AlertDialogCancel>Cancel</AlertDialogCancel>
                     <ClearStudentDataSubmitButton />
+                    </AlertDialogFooter>
+                </form>
+              </AlertDialogContent>
+            </AlertDialog>
+        </div>
+
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between rounded-lg border border-border p-4">
+            <div>
+                <h3 className="font-semibold">Clear General Users</h3>
+                <p className="text-sm text-muted-foreground">
+                    This will permanently delete all users who signed up but are not students or employees. Admin users will be preserved.
+                </p>
+            </div>
+            
+            <AlertDialog open={isGeneralUsersDialogOpen} onOpenChange={setIsGeneralUsersDialogOpen}>
+              <AlertDialogTrigger asChild>
+                <Button variant="destructive" className="mt-2 sm:mt-0 sm:ml-4 flex-shrink-0">
+                    <Trash2 className="mr-2 h-4 w-4" />
+                    Clear General Users
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <form action={(formData) => {
+                    generalUsersFormAction(formData);
+                }}>
+                    <AlertDialogHeader>
+                    <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        This action is irreversible. This will permanently delete all general user accounts from the database.
+                    </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <ClearGeneralUsersSubmitButton />
                     </AlertDialogFooter>
                 </form>
               </AlertDialogContent>

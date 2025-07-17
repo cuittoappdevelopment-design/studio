@@ -1,9 +1,10 @@
+
 'use server';
 
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
-import { collection, query, where, getDocs, addDoc, updateDoc, orderBy, limit, writeBatch, deleteField, doc, deleteDoc } from 'firebase/firestore';
+import { collection, query, where, getDocs, addDoc, updateDoc, orderBy, limit, writeBatch, deleteField, doc, deleteDoc, getDoc } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
 
 const userSchema = z.object({
@@ -378,6 +379,45 @@ export async function clearStudentAndEmployeeData(prevState: DataClearState, for
             return { error: 'Database permission denied. Please check your Firestore security rules.' };
         }
         return { error: 'An unexpected error occurred while clearing data.' };
+    }
+}
+
+export async function clearGeneralUsers(prevState: DataClearState, formData: FormData): Promise<DataClearState> {
+    try {
+        const usersRef = collection(firestore, 'users');
+        const querySnapshot = await getDocs(usersRef);
+
+        const batch = writeBatch(firestore);
+        let usersDeleted = 0;
+
+        for (const doc of querySnapshot.docs) {
+            const userData = doc.data();
+            const roles: string[] = userData.roles || [];
+
+            // A "general user" has the 'user' role but is NOT an admin, student, or employee.
+            const isGeneralUser = roles.length === 1 && roles.includes('user');
+            
+            if (isGeneralUser) {
+                batch.delete(doc.ref);
+                usersDeleted++;
+            }
+        }
+
+        if (usersDeleted === 0) {
+            return { message: 'No general users found to clear.' };
+        }
+
+        await batch.commit();
+
+        revalidatePath('/admin/dashboard/users');
+        
+        return { message: `Successfully cleared ${usersDeleted} general user(s).` };
+    } catch (e) {
+        console.error('Error clearing general users: ', e);
+        if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
+            return { error: 'Database permission denied. Please check your Firestore security rules.' };
+        }
+        return { error: 'An unexpected error occurred while clearing general users.' };
     }
 }
 
