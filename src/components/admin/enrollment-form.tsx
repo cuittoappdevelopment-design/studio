@@ -101,7 +101,8 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
             // Student has no history, they can enroll in anything (typically Grade E)
              return allAvailableClasses.filter(cls => {
                 const isAlreadySelected = combinedEnrollments.some(c => c.id === cls.id);
-                return !isAlreadySelected && cls.price !== undefined && cls.price > 0 && cls.enrolledCount < cls.classCapacity;
+                const isGradeE = (cls.courseCode?.toUpperCase() || '') === 'E';
+                return !isAlreadySelected && isGradeE && cls.price !== undefined && cls.price > 0 && cls.enrolledCount < cls.classCapacity;
             });
         }
         
@@ -120,6 +121,8 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
             }
         });
 
+        const nextGrade = gradeSequence[highestGradeIndex + 1];
+
         return allAvailableClasses.filter(cls => {
             const isAlreadySelected = combinedEnrollments.some(c => c.id === cls.id);
             if (isAlreadySelected) return false;
@@ -129,16 +132,15 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
             
             const startsAfter = isAfter(parseISO(cls.startDate), latestEndDate);
             
-            const gradeIndex = gradeSequence.indexOf(cls.courseCode?.toUpperCase() || '');
-            const isHigherGrade = gradeIndex > highestGradeIndex;
+            const currentGradeCode = cls.courseCode?.toUpperCase() || '';
+            const isNextSequentialGrade = nextGrade ? currentGradeCode === nextGrade : false;
             
-            // If the student's highest grade is not in the sequence (e.g., a special course),
-            // we only check for date conflicts. Otherwise, both must be true.
-            if (highestGradeIndex === -1) {
-                return startsAfter;
+            // For special courses not in the sequence (e.g., AR after A), we can have a different logic
+            if (highestGradeIndex === gradeSequence.indexOf('A') && currentGradeCode === 'AR') {
+                 return startsAfter;
             }
-
-            return startsAfter && isHigherGrade;
+            
+            return startsAfter && isNextSequentialGrade;
         });
 
     }, [selectedStudentId, allAvailableClasses, enrolledClasses, classesToEnroll]);
