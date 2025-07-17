@@ -98,8 +98,7 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
         const combinedEnrollments = [...enrolledClasses, ...classesToEnroll];
         
         if (combinedEnrollments.length === 0) {
-            // Student has no history, they can enroll in any grade to start.
-             return allAvailableClasses.filter(cls => {
+            return allAvailableClasses.filter(cls => {
                 const isAlreadySelected = combinedEnrollments.some(c => c.id === cls.id);
                 return !isAlreadySelected && cls.price !== undefined && cls.price > 0 && cls.enrolledCount < cls.classCapacity;
             });
@@ -113,13 +112,17 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
             if (isAfter(endDate, latestEndDate)) {
                 latestEndDate = endDate;
             }
-            const gradeIndex = gradeSequence.indexOf(cls.courseCode?.toUpperCase() || '');
-            if (gradeIndex > highestGradeIndex) {
-                highestGradeIndex = gradeIndex;
+            // Safely get the grade code, ignoring classes without one (old data)
+            const gradeCode = cls.courseCode?.toUpperCase();
+            if (gradeCode) {
+                const gradeIndex = gradeSequence.indexOf(gradeCode);
+                if (gradeIndex > highestGradeIndex) {
+                    highestGradeIndex = gradeIndex;
+                }
             }
         });
         
-        const nextGradeCode = gradeSequence[highestGradeIndex + 1];
+        const nextGradeCode = highestGradeIndex !== -1 ? gradeSequence[highestGradeIndex + 1] : null;
         
         return allAvailableClasses.filter(cls => {
             const isAlreadySelected = combinedEnrollments.some(c => c.id === cls.id);
@@ -130,10 +133,19 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
             
             const startsAfter = isAfter(parseISO(cls.startDate), latestEndDate);
             
-            const currentGradeCode = cls.courseCode?.toUpperCase() || '';
-            const isNextSequentialGrade = nextGradeCode ? currentGradeCode === nextGradeCode : false;
+            // If there's a next required grade, only allow that grade. Otherwise (if student is at highest grade or history is invalid), no new grades are available sequentially.
+            if (nextGradeCode) {
+                const currentGradeCode = cls.courseCode?.toUpperCase();
+                const isNextSequentialGrade = currentGradeCode === nextGradeCode;
+                return startsAfter && isNextSequentialGrade;
+            }
+            
+            // If a student has no valid history with course codes, allow them to enroll in any course to start
+            if (highestGradeIndex === -1) {
+                return startsAfter;
+            }
 
-            return startsAfter && isNextSequentialGrade;
+            return false; // No more sequential grades available
         });
 
     }, [selectedStudentId, allAvailableClasses, enrolledClasses, classesToEnroll]);

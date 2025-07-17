@@ -422,16 +422,13 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
         if (newClassesData.length !== classIds.length) {
             return { error: 'One or more selected classes could not be found.' };
         }
-
-        // 2. Combine history and new selections, then sort chronologically by start date
+        
         const fullEnrollmentPlan = [...enrolledClasses, ...newClassesData]
             .sort((a, b) => parseISO(a.startDate).getTime() - parseISO(b.startDate).getTime());
         
-        // 3. Loop through the *entire sorted plan* and validate sequentially
         for (let i = 0; i < fullEnrollmentPlan.length; i++) {
             const currentClass = fullEnrollmentPlan[i];
             
-            // Initial checks for NEW classes being added
             if (newClassesData.some(nc => nc.id === currentClass.id)) {
                  if ((currentClass.enrolledStudents?.length || 0) >= currentClass.classCapacity) {
                     return { error: `Class '${currentClass.courseName}' (${currentClass.classCode}) is at full capacity.` };
@@ -442,27 +439,25 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
                 }
             }
             
-            // Sequential checks against the PREVIOUS class in the timeline
             if (i > 0) {
                 const previousClass = fullEnrollmentPlan[i - 1];
 
-                // a. Check for date overlaps
                 if (isAfter(parseISO(previousClass.endDate), parseISO(currentClass.startDate))) {
                     return { error: `Scheduling conflict: '${currentClass.courseName}' starts before '${previousClass.courseName}' ends.` };
                 }
 
-                // b. Check grade progression
-                const previousGradeCode = previousClass.courseCode?.toUpperCase() || '';
-                const currentGradeCode = currentClass.courseCode?.toUpperCase() || '';
+                // Make these checks robust against missing courseCode on older data
+                const previousGradeCode = previousClass.courseCode?.toUpperCase();
+                const currentGradeCode = currentClass.courseCode?.toUpperCase();
                 
-                const previousGradeIndex = gradeSequence.indexOf(previousGradeCode);
-                const currentGradeIndex = gradeSequence.indexOf(currentGradeCode);
+                if (previousGradeCode && currentGradeCode) {
+                    const previousGradeIndex = gradeSequence.indexOf(previousGradeCode);
+                    const currentGradeIndex = gradeSequence.indexOf(currentGradeCode);
 
-                // If both grades are part of the standard sequence, validate them.
-                if (previousGradeIndex !== -1 && currentGradeIndex !== -1) {
-                    // This is the key logic: current grade must be exactly one level higher than previous.
-                    if (currentGradeIndex !== previousGradeIndex + 1) {
-                         return { error: `Invalid grade progression: Cannot enroll in Grade '${currentGradeCode}' after Grade '${previousGradeCode}'. Must be sequential.` };
+                    if (previousGradeIndex !== -1 && currentGradeIndex !== -1) {
+                        if (currentGradeIndex <= previousGradeIndex) {
+                             return { error: `Invalid grade progression: Cannot enroll in Grade '${currentGradeCode}' after Grade '${previousGradeCode}'.` };
+                        }
                     }
                 }
             }
