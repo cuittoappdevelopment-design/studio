@@ -1,4 +1,5 @@
 
+
 'use server';
 
 import { z } from 'zod';
@@ -390,5 +391,37 @@ export async function deleteModule(moduleId: string): Promise<ModuleDeleteState>
             return { error: 'Database permission denied. Please check your Firestore security rules.' };
         }
         return { error: 'An unexpected error occurred while deleting the module.' };
+    }
+}
+
+export type DeactivateAllState = {
+    message?: string | null;
+    error?: string | null;
+};
+
+export async function deactivateAllModules(): Promise<DeactivateAllState> {
+    try {
+        const modulesRef = collection(firestore, 'modules');
+        const querySnapshot = await getDocs(modulesRef);
+
+        if (querySnapshot.empty) {
+            return { message: 'No modules to deactivate.' };
+        }
+
+        const batch = writeBatch(firestore);
+        querySnapshot.forEach(doc => {
+            batch.update(doc.ref, { active: false });
+        });
+
+        await batch.commit();
+
+        revalidatePath('/admin/dashboard/modules');
+        return { message: 'All modules have been deactivated successfully.' };
+    } catch (e) {
+        console.error('Error deactivating all modules:', e);
+        if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
+            return { error: 'Database permission denied. Please check your Firestore security rules.' };
+        }
+        return { error: 'An unexpected error occurred while deactivating modules.' };
     }
 }

@@ -1,8 +1,9 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { seedModules, getModules, type MasterModule, deleteModule } from './actions';
+import { seedModules, getModules, type MasterModule, deleteModule, deactivateAllModules } from './actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
   Table,
@@ -43,21 +44,21 @@ export default function ModuleManagementPage() {
   const [role, setRole] = useState<string | null>(null);
   const { toast } = useToast();
 
+  const fetchAllModules = async () => {
+    let fetchedModules = await getModules();
+    if (fetchedModules.length === 0) {
+      console.log('No modules found. Seeding database...');
+      await seedModules();
+      fetchedModules = await getModules(); // Refetch after seeding
+    }
+    setModules(fetchedModules);
+    setLoading(false);
+  }
+
   useEffect(() => {
     const userRole = localStorage.getItem('loggedInUserRole');
     setRole(userRole);
-
-    async function fetchData() {
-      let fetchedModules = await getModules();
-      if (fetchedModules.length === 0) {
-        console.log('No modules found. Seeding database...');
-        await seedModules();
-        fetchedModules = await getModules(); // Refetch after seeding
-      }
-      setModules(fetchedModules);
-      setLoading(false);
-    }
-    fetchData();
+    fetchAllModules();
   }, []);
 
   const canDelete = role === 'admin';
@@ -80,6 +81,23 @@ export default function ModuleManagementPage() {
     }
   };
 
+  const handleDeactivateAll = async () => {
+    const result = await deactivateAllModules();
+    if (result.error) {
+        toast({
+            variant: 'destructive',
+            title: 'Action Failed',
+            description: result.error
+        });
+    } else {
+        toast({
+            title: 'Success',
+            description: result.message
+        });
+        fetchAllModules(); // Refresh the list
+    }
+  }
+  
   const sortedModules = [...modules].sort((a, b) => {
     const courseCodeCompare = a.courseCode.localeCompare(b.courseCode);
     if (courseCodeCompare !== 0) {
@@ -135,12 +153,33 @@ export default function ModuleManagementPage() {
                     A master list of all available modules in the system.
                 </p>
             </div>
-            <Button asChild>
-                <Link href="/admin/dashboard/modules/new">
-                    <PlusCircle className="mr-2 h-4 w-4" />
-                    Add New Module
-                </Link>
-            </Button>
+            <div className="flex items-center gap-2">
+                 <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                        <Button variant="destructive">Deactivate All</Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                        <AlertDialogHeader>
+                            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                                This action will set ALL master modules to 'inactive'.
+                                You will need to manually reactivate them one by one.
+                                This cannot be undone.
+                            </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                            <AlertDialogAction onClick={handleDeactivateAll}>Yes, deactivate all</AlertDialogAction>
+                        </AlertDialogFooter>
+                    </AlertDialogContent>
+                </AlertDialog>
+                <Button asChild>
+                    <Link href="/admin/dashboard/modules/new">
+                        <PlusCircle className="mr-2 h-4 w-4" />
+                        Add New Module
+                    </Link>
+                </Button>
+            </div>
         </div>
 
         <Card>
