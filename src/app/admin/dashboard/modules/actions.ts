@@ -452,3 +452,44 @@ export async function activateAllModules(): Promise<BulkActionState> {
         return { error: 'An unexpected error occurred while activating modules.' };
     }
 }
+
+async function updateModulesByCourseCode(courseCode: string, active: boolean): Promise<BulkActionState> {
+    if (!courseCode) {
+        return { error: 'Course code is required.' };
+    }
+
+    try {
+        const modulesRef = collection(firestore, 'modules');
+        const q = query(modulesRef, where('courseCode', '==', courseCode));
+        const querySnapshot = await getDocs(q);
+
+        if (querySnapshot.empty) {
+            return { message: `No modules found for course code '${courseCode}'.` };
+        }
+
+        const batch = writeBatch(firestore);
+        querySnapshot.forEach(doc => {
+            batch.update(doc.ref, { active });
+        });
+
+        await batch.commit();
+
+        revalidatePath('/admin/dashboard/modules');
+        const action = active ? 'activated' : 'deactivated';
+        return { message: `All modules for course code '${courseCode}' have been ${action} successfully.` };
+    } catch (e) {
+        console.error(`Error updating modules for ${courseCode}:`, e);
+        if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
+            return { error: 'Database permission denied.' };
+        }
+        return { error: 'An unexpected error occurred.' };
+    }
+}
+
+export async function activateModulesByCourseCode(courseCode: string): Promise<BulkActionState> {
+    return updateModulesByCourseCode(courseCode, true);
+}
+
+export async function deactivateModulesByCourseCode(courseCode: string): Promise<BulkActionState> {
+    return updateModulesByCourseCode(courseCode, false);
+}
