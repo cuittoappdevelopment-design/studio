@@ -16,7 +16,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '../ui/skeleton';
 import { Separator } from '../ui/separator';
 import { format, parseISO, isAfter } from 'date-fns';
-import { useToast } from '@/hooks/use-toast';
 
 function SubmitButton({ disabled }: { disabled?: boolean }) {
   const { pending } = useFormStatus();
@@ -48,10 +47,7 @@ type EnrollmentFormProps = {
     allAvailableClasses: (ClassData & { enrolledCount: number; price?: number; courseCode?: string | null })[];
 };
 
-const gradeSequence = ['E', 'D', 'C', 'B', 'A', 'AR'];
-
 export default function EnrollmentForm({ students, allAvailableClasses }: EnrollmentFormProps) {
-    const { toast } = useToast();
     const [state, formAction] = useActionState(enrollStudentInClasses, initialState);
     const formRef = useRef<HTMLFormElement>(null);
 
@@ -64,9 +60,7 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
 
     useEffect(() => {
         if (state?.message || state?.error) {
-            // Refetch enrolled courses for the student to update the list
             fetchEnrolledCourses(selectedStudentId);
-            // Clear selections on successful/failed submission
             setClassesToEnroll([]);
         }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -85,7 +79,7 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
 
     const handleStudentChange = (studentId: string) => {
         setSelectedStudentId(studentId);
-        setClassesToEnroll([]); // Reset selections when student changes
+        setClassesToEnroll([]); 
         startTransition(() => {
             fetchEnrolledCourses(studentId);
         });
@@ -100,77 +94,20 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
     const availableClassesForDropdown = useMemo(() => {
         if (!selectedStudentId) return [];
 
-        const selectedClassIds = new Set(classesToEnroll.map(c => c.id));
-        
-        // Combine history and newly selected classes for validation
         const combinedEnrollments = [...enrolledClasses, ...classesToEnroll];
         const enrolledCourseIds = new Set(combinedEnrollments.map(c => c.courseId));
         
-        const highestGradeIndex = combinedEnrollments.reduce((maxIndex, cls) => {
-            const code = cls.courseCode?.toUpperCase() || '';
-            const index = gradeSequence.indexOf(code);
-            return index > maxIndex ? index : maxIndex;
-        }, -1);
-
-        const latestEndDate = combinedEnrollments.reduce((latest, cls) => {
-            const endDate = parseISO(cls.endDate);
-            return isAfter(endDate, latest) ? endDate : latest;
-        }, new Date(0));
-
-        const sorted = [...allAvailableClasses].sort((a,b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime());
-        
-        return sorted.filter(cls => {
-            const classGradeCode = cls.courseCode?.toUpperCase() || '';
-            const classGradeIndex = gradeSequence.indexOf(classGradeCode);
-            
+        return allAvailableClasses.filter(cls => {
             return cls.price !== undefined && 
                    cls.price > 0 &&
-                   !enrolledCourseIds.has(cls.courseId) &&
-                   !selectedClassIds.has(cls.id) &&
-                   classGradeIndex > highestGradeIndex &&
-                   isAfter(parseISO(cls.startDate), latestEndDate);
+                   !enrolledCourseIds.has(cls.courseId);
         });
     }, [selectedStudentId, allAvailableClasses, enrolledClasses, classesToEnroll]);
     
     const handleAddClass = () => {
         if (!classToAdd) return;
         const newClass = allAvailableClasses.find(c => c.id === classToAdd);
-
-        if (newClass) {
-            const combinedEnrollments = [...enrolledClasses, ...classesToEnroll];
-
-            const highestGradeIndex = combinedEnrollments.reduce((maxIndex, cls) => {
-                const code = cls.courseCode?.toUpperCase() || '';
-                const index = gradeSequence.indexOf(code);
-                return index > maxIndex ? index : maxIndex;
-            }, -1);
-
-            const latestEndDate = combinedEnrollments.reduce((latest, cls) => {
-                const endDate = parseISO(cls.endDate);
-                return isAfter(endDate, latest) ? endDate : latest;
-            }, new Date(0));
-
-            const classGradeCode = newClass.courseCode?.toUpperCase() || '';
-            const classGradeIndex = gradeSequence.indexOf(classGradeCode);
-
-            if (classGradeIndex !== -1 && classGradeIndex <= highestGradeIndex) {
-                toast({
-                    variant: 'destructive',
-                    title: 'Invalid Grade Progression',
-                    description: `Cannot add Grade ${classGradeCode}. Student's highest grade is ${gradeSequence[highestGradeIndex] || 'none'}.`,
-                });
-                return;
-            }
-
-            if (isAfter(latestEndDate, parseISO(newClass.startDate))) {
-                toast({
-                    variant: 'destructive',
-                    title: 'Invalid Date',
-                    description: `The selected class starts before a previously selected class ends.`,
-                });
-                return;
-            }
-
+        if (newClass && !classesToEnroll.some(c => c.id === newClass.id)) {
             setClassesToEnroll(prev => [...prev, newClass]);
         }
         setClassToAdd('');
@@ -237,7 +174,7 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
                                     <div className="space-y-2">
                                         <Label>Enrollment History</Label>
                                         <div className="border rounded-md p-4 space-y-3 max-h-48 overflow-y-auto">
-                                            {enrolledClasses.map(cls => (
+                                            {enrolledClasses.sort((a,b) => parseISO(a.startDate).getTime() - parseISO(b.startDate).getTime()).map(cls => (
                                                 <div key={cls.id} className="text-sm">
                                                     <p className="font-medium">{cls.courseName} <span className="text-muted-foreground">({cls.classCode})</span></p>
                                                     <p className="text-muted-foreground">
@@ -257,7 +194,7 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
                                         <div className="flex items-start sm:items-center gap-2 flex-col sm:flex-row">
                                             <Select value={classToAdd} onValueChange={setClassToAdd}>
                                                 <SelectTrigger>
-                                                    <SelectValue placeholder="Select a class to add..." />
+                                                    <SelectValue placeholder="Select an available class..." />
                                                 </SelectTrigger>
                                                 <SelectContent>
                                                     {availableClassesForDropdown.length > 0 ? availableClassesForDropdown.map(cls => (

@@ -409,7 +409,6 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
         }
         const studentData = studentSnap.data() as UserData;
         
-        // --- SEQUENTIAL VALIDATION (REWRITTEN) ---
         const gradeSequence = ['E', 'D', 'C', 'B', 'A', 'AR'];
 
         // 1. Fetch historical and new classes together
@@ -424,7 +423,7 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
             return { error: 'One or more selected classes could not be found.' };
         }
 
-        // 2. Combine history and new selections, then sort chronologically
+        // 2. Combine history and new selections, then sort chronologically by start date
         const fullEnrollmentPlan = [...enrolledClasses, ...newClassesData]
             .sort((a, b) => parseISO(a.startDate).getTime() - parseISO(b.startDate).getTime());
         
@@ -432,11 +431,12 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
         for (let i = 0; i < fullEnrollmentPlan.length; i++) {
             const currentClass = fullEnrollmentPlan[i];
             
-            // Initial checks for the new classes being added
-            if (classIds.includes(currentClass.id)) {
-                if ((currentClass.enrolledStudents?.length || 0) >= currentClass.classCapacity) {
+            // Initial checks for the new classes being added (only check original new classes)
+            if (newClassesData.some(nc => nc.id === currentClass.id)) {
+                 if ((currentClass.enrolledStudents?.length || 0) >= currentClass.classCapacity) {
                     return { error: `Class '${currentClass.classCode}' is at full capacity.` };
                 }
+                // Check if student is already enrolled in a class for that course
                 if (enrolledClasses.some(ec => ec.courseId === currentClass.courseId)) {
                     return { error: `Student is already enrolled in a course for '${currentClass.courseName}'.` };
                 }
@@ -465,7 +465,6 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
                 }
             }
         }
-        // --- END VALIDATION ---
 
         const batch = writeBatch(firestore);
         const successMessages: string[] = [];
