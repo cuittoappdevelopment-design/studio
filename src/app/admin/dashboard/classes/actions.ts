@@ -410,72 +410,66 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
         }
         const studentData = studentSnap.data() as UserData;
 
-        // --- SEQUENTIAL VALIDATION ---
+        // --- SEQUENTIAL VALIDATION (CORRECTED) ---
         const gradeSequence = ['E', 'D', 'C', 'B', 'A', 'AR'];
 
-        // 1. Fetch historical and new classes
+        // 1. Fetch historical and new classes together
         const enrolledClasses = await getClassesForStudent(studentId);
         const newClassesSnapshots = await Promise.all(classIds.map(id => getDoc(doc(firestore, 'classes', id))));
+        
         const newClassesData = newClassesSnapshots
             .map(snap => snap.exists() ? { id: snap.id, ...snap.data() } as ClassData : null)
-            .filter((c): c is ClassData => c !== null)
-            .sort((a, b) => parseISO(a.startDate).getTime() - parseISO(b.startDate).getTime());
+            .filter((c): c is ClassData => c !== null);
         
         if (newClassesData.length !== classIds.length) {
             return { error: 'One or more selected classes could not be found.' };
         }
-
-        // 2. Initialize state from historical data
-        const enrolledCourseIds = new Set(enrolledClasses.map(c => c.courseId));
         
-        let highestGradeIndex = enrolledClasses.reduce((maxIndex, cls) => {
-            const code = cls.courseCode?.toUpperCase() || '';
-            const index = gradeSequence.indexOf(code);
-            return index > maxIndex ? index : maxIndex;
-        }, -1);
+        // 2. Combine and sort all classes (historical + new) to check the full sequence
+        const fullEnrollmentPlan = [...enrolledClasses, ...newClassesData]
+            .sort((a, b) => parseISO(a.startDate).getTime() - parseISO(b.startDate).getTime());
+        
+        const seenCourseIds = new Set<string>();
+        let highestGradeIndex = -1;
+        let latestEndDate = new Date(0);
 
-        let latestEndDate = enrolledClasses.reduce((latest, cls) => {
-            const endDate = parseISO(cls.endDate);
-            return endDate > latest ? endDate : latest;
-        }, new Date(0));
-
-        // 3. Loop through new classes and validate sequentially
-        for (const classToEnroll of newClassesData) {
+        // 3. Loop through the *entire sorted plan* and validate sequentially
+        for (const currentClass of fullEnrollmentPlan) {
             // Check for duplicate course enrollment
-            if (enrolledCourseIds.has(classToEnroll.courseId)) {
-                return { error: `Student is already enrolled in a version of course '${classToEnroll.courseName}'.` };
+            if (seenCourseIds.has(currentClass.courseId)) {
+                return { error: `Cannot enroll in '${currentClass.courseName}' multiple times.` };
+            }
+            seenCourseIds.add(currentClass.courseId);
+
+            // Check for date overlaps
+            if (isAfter(latestEndDate, parseISO(currentClass.startDate))) {
+                return { error: `Class '${currentClass.classCode}' starts before a previous class ends.` };
             }
 
             // Check grade progression
-            const classGradeCode = classToEnroll.courseCode?.toUpperCase() || '';
-            const classGradeIndex = gradeSequence.indexOf(classGradeCode);
-            if (classGradeIndex !== -1 && classGradeIndex <= highestGradeIndex) {
-                 return { error: `Cannot enroll in Grade ${classGradeCode}. Student's highest completed grade is ${gradeSequence[highestGradeIndex]}.` };
+            const currentGradeCode = currentClass.courseCode?.toUpperCase() || '';
+            const currentGradeIndex = gradeSequence.indexOf(currentGradeCode);
+            if (currentGradeIndex !== -1) { // Only check grades if the course has a valid grade code
+                if (currentGradeIndex < highestGradeIndex) {
+                    return { error: `Cannot enroll in lower Grade '${currentGradeCode}' after completing a higher grade.` };
+                }
+                highestGradeIndex = currentGradeIndex;
             }
-
-            // Check date progression
-            const classStartDate = parseISO(classToEnroll.startDate);
-            if (isAfter(latestEndDate, classStartDate)) {
-                 return { error: `Class '${classToEnroll.classCode}' starts on ${format(classStartDate, 'PPP')}, which is before the previous class ends on ${format(latestEndDate, 'PPP')}.` };
+            
+            // Check for full capacity in the *new* classes being added
+            if (classIds.includes(currentClass.id)) {
+                 if ((currentClass.enrolledStudents?.length || 0) >= currentClass.classCapacity) {
+                    return { error: `Class '${currentClass.classCode}' is at full capacity.` };
+                }
+                if (currentClass.enrolledStudents?.some(s => s.studentId === studentId)) {
+                    return { error: `Student is already in class '${currentClass.classCode}'.` };
+                }
             }
-
-            // Check for full capacity
-            if ((classToEnroll.enrolledStudents?.length || 0) >= classToEnroll.classCapacity) {
-                return { error: `Class '${classToEnroll.classCode}' is at full capacity.` };
-            }
-            if (classToEnroll.enrolledStudents?.some(s => s.studentId === studentId)) {
-                return { error: `Student is already in class '${classToEnroll.classCode}'.` };
-            }
-
-            // If valid, update state for the next iteration
-            if (classGradeIndex > highestGradeIndex) {
-                highestGradeIndex = classGradeIndex;
-            }
-            latestEndDate = parseISO(classToEnroll.endDate);
-            enrolledCourseIds.add(classToEnroll.courseId); // Prevent duplicate enrollment within the same batch
+            
+            // Update state for the next iteration
+            latestEndDate = parseISO(currentClass.endDate);
         }
         // --- END VALIDATION ---
-
 
         const batch = writeBatch(firestore);
         const successMessages: string[] = [];
@@ -509,5 +503,3 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
         return { error: 'An unexpected error occurred.' };
     }
 }
-
-
