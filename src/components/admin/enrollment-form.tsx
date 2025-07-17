@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useActionState, useEffect, useState, useMemo, startTransition, useRef } from 'react';
@@ -14,7 +15,8 @@ import type { UserData } from '@/app/admin/dashboard/actions';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '../ui/skeleton';
 import { Separator } from '../ui/separator';
-import { format, parseISO } from 'date-fns';
+import { format, parseISO, isAfter } from 'date-fns';
+import { useToast } from '@/hooks/use-toast';
 
 function SubmitButton({ disabled }: { disabled?: boolean }) {
   const { pending } = useFormStatus();
@@ -49,6 +51,7 @@ type EnrollmentFormProps = {
 const gradeSequence = ['E', 'D', 'C', 'B', 'A', 'AR'];
 
 export default function EnrollmentForm({ students, allAvailableClasses }: EnrollmentFormProps) {
+    const { toast } = useToast();
     const [state, formAction] = useActionState(enrollStudentInClasses, initialState);
     const formRef = useRef<HTMLFormElement>(null);
 
@@ -98,13 +101,21 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
         if (!selectedStudentId) return [];
 
         const selectedClassIds = new Set(classesToEnroll.map(c => c.id));
-        const enrolledCourseIds = new Set(enrolledClasses.map(c => c.courseId));
         
-        const highestGradeIndex = enrolledClasses.reduce((maxIndex, cls) => {
+        // Combine history and newly selected classes for validation
+        const combinedEnrollments = [...enrolledClasses, ...classesToEnroll];
+        const enrolledCourseIds = new Set(combinedEnrollments.map(c => c.courseId));
+        
+        const highestGradeIndex = combinedEnrollments.reduce((maxIndex, cls) => {
             const code = cls.courseCode?.toUpperCase() || '';
             const index = gradeSequence.indexOf(code);
             return index > maxIndex ? index : maxIndex;
         }, -1);
+
+        const latestEndDate = combinedEnrollments.reduce((latest, cls) => {
+            const endDate = parseISO(cls.endDate);
+            return isAfter(endDate, latest) ? endDate : latest;
+        }, new Date(0));
 
         const sorted = [...allAvailableClasses].sort((a,b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime());
         
@@ -112,21 +123,54 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
             const classGradeCode = cls.courseCode?.toUpperCase() || '';
             const classGradeIndex = gradeSequence.indexOf(classGradeCode);
             
-            // A class is only available if its grade is higher than the student's highest achieved grade.
-            const isGradeHigher = classGradeIndex > highestGradeIndex;
-            
             return cls.price !== undefined && 
                    cls.price > 0 &&
                    !enrolledCourseIds.has(cls.courseId) &&
                    !selectedClassIds.has(cls.id) &&
-                   isGradeHigher;
+                   classGradeIndex > highestGradeIndex &&
+                   isAfter(parseISO(cls.startDate), latestEndDate);
         });
     }, [selectedStudentId, allAvailableClasses, enrolledClasses, classesToEnroll]);
-
+    
     const handleAddClass = () => {
         if (!classToAdd) return;
         const newClass = allAvailableClasses.find(c => c.id === classToAdd);
+
         if (newClass) {
+            const combinedEnrollments = [...enrolledClasses, ...classesToEnroll];
+
+            const highestGradeIndex = combinedEnrollments.reduce((maxIndex, cls) => {
+                const code = cls.courseCode?.toUpperCase() || '';
+                const index = gradeSequence.indexOf(code);
+                return index > maxIndex ? index : maxIndex;
+            }, -1);
+
+            const latestEndDate = combinedEnrollments.reduce((latest, cls) => {
+                const endDate = parseISO(cls.endDate);
+                return isAfter(endDate, latest) ? endDate : latest;
+            }, new Date(0));
+
+            const classGradeCode = newClass.courseCode?.toUpperCase() || '';
+            const classGradeIndex = gradeSequence.indexOf(classGradeCode);
+
+            if (classGradeIndex !== -1 && classGradeIndex <= highestGradeIndex) {
+                toast({
+                    variant: 'destructive',
+                    title: 'Invalid Grade Progression',
+                    description: `Cannot add Grade ${classGradeCode}. Student's highest grade is ${gradeSequence[highestGradeIndex] || 'none'}.`,
+                });
+                return;
+            }
+
+            if (isAfter(latestEndDate, parseISO(newClass.startDate))) {
+                toast({
+                    variant: 'destructive',
+                    title: 'Invalid Date',
+                    description: `The selected class starts before a previously selected class ends.`,
+                });
+                return;
+            }
+
             setClassesToEnroll(prev => [...prev, newClass]);
         }
         setClassToAdd('');
