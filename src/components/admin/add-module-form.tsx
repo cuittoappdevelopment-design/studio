@@ -1,13 +1,13 @@
 'use client';
 
-import { useActionState, useEffect, useRef } from 'react';
+import { useActionState, useEffect, useRef, useMemo } from 'react';
 import { useFormStatus } from 'react-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Loader2, PlusCircle, AlertCircle, CheckCircle } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { addModuleToCourse, type ManageCourseActionState } from '@/app/admin/dashboard/courses/actions';
+import { addModuleToCourse, type ManageCourseActionState, type Module } from '@/app/admin/dashboard/courses/actions';
 import type { MasterModule } from '@/app/admin/dashboard/modules/actions';
 import {
   Select,
@@ -43,7 +43,7 @@ const initialState: ManageCourseActionState = {
   errors: {},
 };
 
-export default function AddModuleForm({ courseId, activeModules }: { courseId: string, activeModules: MasterModule[] }) {
+export default function AddModuleForm({ courseId, activeModules, existingModules }: { courseId: string, activeModules: MasterModule[], existingModules: Module[] }) {
     const formRef = useRef<HTMLFormElement>(null);
     const addModuleAction = addModuleToCourse.bind(null, courseId);
     const [state, formAction] = useActionState(addModuleAction, initialState);
@@ -53,6 +53,11 @@ export default function AddModuleForm({ courseId, activeModules }: { courseId: s
             formRef.current?.reset();
         }
     }, [state]);
+
+    const availableModules = useMemo(() => {
+        const existingMasterModuleIds = new Set(existingModules.map(m => m.masterModuleId));
+        return activeModules.filter(m => !existingMasterModuleIds.has(m.id));
+    }, [activeModules, existingModules]);
 
     return (
         <Card>
@@ -83,11 +88,15 @@ export default function AddModuleForm({ courseId, activeModules }: { courseId: s
                                 <SelectValue placeholder="Select an active module" />
                             </SelectTrigger>
                             <SelectContent>
-                                {activeModules.map((mod) => (
-                                    <SelectItem key={mod.id} value={mod.id}>
-                                        {mod.courseCode} - {mod.description}
-                                    </SelectItem>
-                                ))}
+                                {availableModules.length > 0 ? (
+                                    availableModules.map((mod) => (
+                                        <SelectItem key={mod.id} value={mod.id}>
+                                            {mod.courseCode} - {mod.description}
+                                        </SelectItem>
+                                    ))
+                                ) : (
+                                    <div className="p-4 text-center text-sm text-muted-foreground">No new modules available to add.</div>
+                                )}
                             </SelectContent>
                         </Select>
                         {state.errors?.moduleId && <p className="text-sm font-medium text-destructive">{state.errors.moduleId[0]}</p>}

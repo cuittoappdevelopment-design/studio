@@ -86,7 +86,11 @@ export default async function ManageCoursePage({ params }: { params: { id: strin
                                <CourseModulesList courseId={course.id} modules={course.modules || []} />
                             </CardContent>
                         </Card>
-                        <AddModuleForm courseId={course.id} activeModules={relevantModules} />
+                        <AddModuleForm 
+                            courseId={course.id} 
+                            activeModules={relevantModules} 
+                            existingModules={course.modules || []}
+                        />
                     </div>
 
                     {/* Assignments Section */}
