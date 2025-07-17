@@ -411,7 +411,7 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
         
         const gradeSequence = ['E', 'D', 'C', 'B', 'A', 'AR'];
 
-        // 1. Fetch historical and new classes together
+        // 1. Fetch student's existing classes and the details of the newly selected classes
         const enrolledClasses = await getClassesForStudent(studentId);
         const newClassesSnapshots = await Promise.all(classIds.map(id => getDoc(doc(firestore, 'classes', id))));
         
@@ -423,15 +423,15 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
             return { error: 'One or more selected classes could not be found.' };
         }
 
-        // Combine history and new selections, then sort chronologically by start date
+        // 2. Combine history and new selections, then sort chronologically by start date
         const fullEnrollmentPlan = [...enrolledClasses, ...newClassesData]
             .sort((a, b) => parseISO(a.startDate).getTime() - parseISO(b.startDate).getTime());
         
-        // Loop through the *entire sorted plan* and validate sequentially
+        // 3. Loop through the *entire sorted plan* and validate sequentially
         for (let i = 0; i < fullEnrollmentPlan.length; i++) {
             const currentClass = fullEnrollmentPlan[i];
-
-            // Perform initial capacity and duplicate course checks ONLY for the new classes
+            
+            // Initial checks for NEW classes being added
             if (newClassesData.some(nc => nc.id === currentClass.id)) {
                  if ((currentClass.enrolledStudents?.length || 0) >= currentClass.classCapacity) {
                     return { error: `Class '${currentClass.courseName}' (${currentClass.classCode}) is at full capacity.` };
@@ -442,7 +442,7 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
                 }
             }
             
-            // Sequential checks against the previous class in the timeline
+            // Sequential checks against the PREVIOUS class in the timeline
             if (i > 0) {
                 const previousClass = fullEnrollmentPlan[i - 1];
 
@@ -460,8 +460,11 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
 
                 // If both grades are part of the standard sequence, validate them.
                 if (previousGradeIndex !== -1 && currentGradeIndex !== -1) {
-                    if (currentGradeIndex !== previousGradeIndex + 1) {
-                         return { error: `Invalid grade progression: Cannot enroll in Grade '${currentGradeCode}' after completing Grade '${previousGradeCode}'. The next grade must be ${gradeSequence[previousGradeIndex + 1] || 'a higher course'}.` };
+                    if (currentGradeIndex < previousGradeIndex) {
+                        return { error: `Invalid grade progression: Cannot enroll in lower Grade '${currentGradeCode}' after completing Grade '${previousGradeCode}'.` };
+                    }
+                    if (currentGradeIndex === previousGradeIndex) {
+                         return { error: `Invalid grade progression: Cannot enroll in the same Grade '${currentGradeCode}' twice.` };
                     }
                 }
             }

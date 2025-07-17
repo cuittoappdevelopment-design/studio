@@ -96,9 +96,9 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
 
         const gradeSequence = ['E', 'D', 'C', 'B', 'A', 'AR'];
         const combinedEnrollments = [...enrolledClasses, ...classesToEnroll];
-
+        
         if (combinedEnrollments.length === 0) {
-            // Student has no history, they can enroll in anything (typically Grade E)
+            // Student has no history, they can only enroll in Grade E
              return allAvailableClasses.filter(cls => {
                 const isAlreadySelected = combinedEnrollments.some(c => c.id === cls.id);
                 const isGradeE = (cls.courseCode?.toUpperCase() || '') === 'E';
@@ -106,7 +106,6 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
             });
         }
         
-        // Find the latest end date and highest grade from combined enrollments
         let latestEndDate = new Date(0);
         let highestGradeIndex = -1;
 
@@ -120,9 +119,12 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
                 highestGradeIndex = gradeIndex;
             }
         });
-
-        const nextGrade = gradeSequence[highestGradeIndex + 1];
-
+        
+        const nextGradeCode = gradeSequence[highestGradeIndex + 1];
+        
+        // If highest grade is 'A', the next can be 'AR'.
+        // This is a special case handled by the nextGradeCode logic.
+        
         return allAvailableClasses.filter(cls => {
             const isAlreadySelected = combinedEnrollments.some(c => c.id === cls.id);
             if (isAlreadySelected) return false;
@@ -133,13 +135,8 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
             const startsAfter = isAfter(parseISO(cls.startDate), latestEndDate);
             
             const currentGradeCode = cls.courseCode?.toUpperCase() || '';
-            const isNextSequentialGrade = nextGrade ? currentGradeCode === nextGrade : false;
-            
-            // For special courses not in the sequence (e.g., AR after A), we can have a different logic
-            if (highestGradeIndex === gradeSequence.indexOf('A') && currentGradeCode === 'AR') {
-                 return startsAfter;
-            }
-            
+            const isNextSequentialGrade = nextGradeCode ? currentGradeCode === nextGradeCode : false;
+
             return startsAfter && isNextSequentialGrade;
         });
 
