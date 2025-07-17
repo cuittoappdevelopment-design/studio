@@ -197,7 +197,6 @@ export async function getClasses(): Promise<Array<ClassData & { enrolledCount: n
                 classIdNumber: data.classIdNumber ?? 0,
                 enrolledCount: data.enrolledStudents?.length || 0,
                 durationWeeks: data.durationWeeks ?? data.duration ?? 0,
-                durationDays: data.durationDays ?? 0,
                 dayType: data.dayType ?? 'consecutive'
             } as ClassData & { enrolledCount: number };
         });
@@ -409,8 +408,8 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
           return { error: 'Selected student not found.' };
         }
         const studentData = studentSnap.data() as UserData;
-
-        // --- SEQUENTIAL VALIDATION (CORRECTED) ---
+        
+        // --- SEQUENTIAL VALIDATION (REWRITTEN) ---
         const gradeSequence = ['E', 'D', 'C', 'B', 'A', 'AR'];
 
         // 1. Fetch historical and new classes together
@@ -424,50 +423,47 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
         if (newClassesData.length !== classIds.length) {
             return { error: 'One or more selected classes could not be found.' };
         }
-        
-        // 2. Combine and sort all classes (historical + new) to check the full sequence
+
+        // 2. Combine history and new selections, then sort chronologically
         const fullEnrollmentPlan = [...enrolledClasses, ...newClassesData]
             .sort((a, b) => parseISO(a.startDate).getTime() - parseISO(b.startDate).getTime());
         
-        const seenCourseIds = new Set<string>();
-        let highestGradeIndex = -1;
-        let latestEndDate = new Date(0);
-
         // 3. Loop through the *entire sorted plan* and validate sequentially
-        for (const currentClass of fullEnrollmentPlan) {
-            // Check for duplicate course enrollment
-            if (seenCourseIds.has(currentClass.courseId)) {
-                return { error: `Cannot enroll in '${currentClass.courseName}' multiple times.` };
-            }
-            seenCourseIds.add(currentClass.courseId);
-
-            // Check for date overlaps
-            if (isAfter(latestEndDate, parseISO(currentClass.startDate))) {
-                return { error: `Class '${currentClass.classCode}' starts before a previous class ends.` };
-            }
-
-            // Check grade progression
-            const currentGradeCode = currentClass.courseCode?.toUpperCase() || '';
-            const currentGradeIndex = gradeSequence.indexOf(currentGradeCode);
-            if (currentGradeIndex !== -1) { // Only check grades if the course has a valid grade code
-                if (currentGradeIndex < highestGradeIndex) {
-                    return { error: `Cannot enroll in lower Grade '${currentGradeCode}' after completing a higher grade.` };
-                }
-                highestGradeIndex = currentGradeIndex;
-            }
+        for (let i = 0; i < fullEnrollmentPlan.length; i++) {
+            const currentClass = fullEnrollmentPlan[i];
             
-            // Check for full capacity in the *new* classes being added
+            // Initial checks for the new classes being added
             if (classIds.includes(currentClass.id)) {
-                 if ((currentClass.enrolledStudents?.length || 0) >= currentClass.classCapacity) {
+                if ((currentClass.enrolledStudents?.length || 0) >= currentClass.classCapacity) {
                     return { error: `Class '${currentClass.classCode}' is at full capacity.` };
                 }
-                if (currentClass.enrolledStudents?.some(s => s.studentId === studentId)) {
-                    return { error: `Student is already in class '${currentClass.classCode}'.` };
+                if (enrolledClasses.some(ec => ec.courseId === currentClass.courseId)) {
+                    return { error: `Student is already enrolled in a course for '${currentClass.courseName}'.` };
                 }
             }
-            
-            // Update state for the next iteration
-            latestEndDate = parseISO(currentClass.endDate);
+
+            // Sequential checks against the previous class in the timeline
+            if (i > 0) {
+                const previousClass = fullEnrollmentPlan[i - 1];
+
+                // a. Check for date overlaps
+                if (isAfter(parseISO(previousClass.endDate), parseISO(currentClass.startDate))) {
+                    return { error: `Scheduling conflict: '${currentClass.courseName}' starts before '${previousClass.courseName}' ends.` };
+                }
+
+                // b. Check grade progression
+                const previousGradeCode = previousClass.courseCode?.toUpperCase() || '';
+                const currentGradeCode = currentClass.courseCode?.toUpperCase() || '';
+                
+                const previousGradeIndex = gradeSequence.indexOf(previousGradeCode);
+                const currentGradeIndex = gradeSequence.indexOf(currentGradeCode);
+
+                if (previousGradeIndex !== -1 && currentGradeIndex !== -1) {
+                    if (currentGradeIndex <= previousGradeIndex) {
+                        return { error: `Invalid grade progression: Cannot enroll in Grade '${currentGradeCode}' after completing Grade '${previousGradeCode}'.` };
+                    }
+                }
+            }
         }
         // --- END VALIDATION ---
 
