@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
 import { collection, addDoc, getDocs, doc, getDoc, updateDoc, arrayUnion, query, where, deleteDoc } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
-import { getModuleById as getMasterModuleById } from '../modules/actions';
+import { getModuleById as getMasterModuleById, type MasterModule } from '../modules/actions';
 import { getAssignmentById as getMasterAssignmentById } from '../assignments/actions';
 
 // --- Course Schema and Type ---
@@ -26,6 +26,10 @@ export type Course = z.infer<typeof CourseSchema> & {
 // --- Module Schema and Type ---
 const AddModuleSchema = z.object({
     moduleId: z.string().min(1, 'Please select a module.'),
+});
+
+const AddAllModulesSchema = z.object({
+    moduleIds: z.array(z.string()).min(1, 'No available modules to add.'),
 });
 
 export type Module = { 
@@ -252,6 +256,79 @@ export async function addModuleToCourse(courseId: string, prevState: ManageCours
         }
         return { error: 'An unexpected error occurred while adding the module.' };
     }
+}
+
+/**
+ * Adds all available modules to a course.
+ */
+export async function addAllAvailableModulesToCourse(
+  courseId: string,
+  prevState: ManageCourseActionState,
+  formData: FormData
+): Promise<ManageCourseActionState> {
+  const moduleIds = formData.getAll('moduleIds');
+  const validatedFields = AddAllModulesSchema.safeParse({ moduleIds });
+
+  if (!validatedFields.success) {
+    return {
+      error: 'Invalid module data.',
+      errors: validatedFields.error.flatten().fieldErrors,
+    };
+  }
+
+  try {
+    const courseRef = doc(firestore, 'courses', courseId);
+    const courseSnap = await getDoc(courseRef);
+
+    if (!courseSnap.exists()) {
+      return { error: 'Course not found.' };
+    }
+
+    const courseData = courseSnap.data() as Course;
+    const existingMasterModuleIds = new Set(
+      (courseData.modules || []).map((m) => m.masterModuleId)
+    );
+
+    const modulesToAdd: MasterModule[] = (
+      await Promise.all(
+        validatedFields.data.moduleIds
+          .filter((id) => !existingMasterModuleIds.has(id))
+          .map((id) => getMasterModuleById(id))
+      )
+    ).filter((m): m is MasterModule => m !== null);
+    
+    if (modulesToAdd.length === 0) {
+        return { message: 'No new modules to add. Course is already up to date.' };
+    }
+
+    const newModules: Module[] = modulesToAdd.map((masterModule, index) => ({
+      id: `mod_${Date.now()}_${index}`,
+      masterModuleId: masterModule.id,
+      name: masterModule.description,
+      description: masterModule.description,
+      status: 'Pending',
+      date: new Date().toISOString(),
+    }));
+
+    await updateDoc(courseRef, {
+      modules: arrayUnion(...newModules),
+    });
+
+    revalidatePath(`/admin/dashboard/courses/${courseId}`);
+    return { message: `Successfully added ${newModules.length} module(s).` };
+  } catch (e) {
+    console.error('Error adding all modules:', e);
+    if (
+      e instanceof Error &&
+      (e.message.includes('permission-denied') ||
+        e.message.includes('insufficient permissions'))
+    ) {
+      return {
+        error: 'Database permission denied. Please check your Firestore security rules.',
+      };
+    }
+    return { error: 'An unexpected error occurred while adding modules.' };
+  }
 }
 
 /**
