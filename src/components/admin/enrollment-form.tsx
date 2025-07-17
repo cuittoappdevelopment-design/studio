@@ -14,8 +14,7 @@ import type { UserData } from '@/app/admin/dashboard/actions';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '../ui/skeleton';
 import { Separator } from '../ui/separator';
-import { format, parseISO, isAfter } from 'date-fns';
-import { useToast } from '@/hooks/use-toast';
+import { format, parseISO } from 'date-fns';
 
 function SubmitButton({ disabled }: { disabled?: boolean }) {
   const { pending } = useFormStatus();
@@ -47,13 +46,13 @@ type EnrollmentFormProps = {
     allAvailableClasses: (ClassData & { enrolledCount: number; price?: number; courseCode?: string | null })[];
 };
 
+const gradeSequence = ['E', 'D', 'C', 'B', 'A', 'AR'];
+
 export default function EnrollmentForm({ students, allAvailableClasses }: EnrollmentFormProps) {
     const [state, formAction] = useActionState(enrollStudentInClasses, initialState);
     const formRef = useRef<HTMLFormElement>(null);
-    const { toast } = useToast();
 
     const [selectedStudentId, setSelectedStudentId] = useState<string>('');
-    const [enrolledCourseIds, setEnrolledCourseIds] = useState<Set<string>>(new Set());
     const [enrolledClasses, setEnrolledClasses] = useState<ClassData[]>([]);
     const [isLoadingClasses, setIsLoadingClasses] = useState(false);
     
@@ -72,15 +71,12 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
 
     const fetchEnrolledCourses = async (studentId: string) => {
         if (!studentId) {
-            setEnrolledCourseIds(new Set());
             setEnrolledClasses([]);
             return;
         }
         setIsLoadingClasses(true);
         const fetchedEnrolledClasses = await getClassesForStudent(studentId);
         setEnrolledClasses(fetchedEnrolledClasses);
-        const courseIds = new Set(fetchedEnrolledClasses.map(c => c.courseId));
-        setEnrolledCourseIds(courseIds);
         setIsLoadingClasses(false);
     };
 
@@ -100,80 +96,39 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
 
     const availableClassesForDropdown = useMemo(() => {
         if (!selectedStudentId) return [];
-        
+
         const selectedClassIds = new Set(classesToEnroll.map(c => c.id));
+        const enrolledCourseIds = new Set(enrolledClasses.map(c => c.courseId));
+        
+        const highestGradeIndex = enrolledClasses.reduce((maxIndex, cls) => {
+            const code = cls.courseCode?.toUpperCase() || '';
+            const index = gradeSequence.indexOf(code);
+            return index > maxIndex ? index : maxIndex;
+        }, -1);
 
         const sorted = [...allAvailableClasses].sort((a,b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime());
         
-        return sorted.filter(cls =>
-            cls.price !== undefined && 
-             cls.price > 0 &&
-            !enrolledCourseIds.has(cls.courseId) && 
-            !selectedClassIds.has(cls.id)
-        );
-    }, [selectedStudentId, allAvailableClasses, enrolledCourseIds, classesToEnroll]);
+        return sorted.filter(cls => {
+            const classGradeCode = cls.courseCode?.toUpperCase() || '';
+            const classGradeIndex = gradeSequence.indexOf(classGradeCode);
+            
+            // A class is only available if its grade is higher than the student's highest achieved grade.
+            const isGradeHigher = classGradeIndex > highestGradeIndex;
+            
+            return cls.price !== undefined && 
+                   cls.price > 0 &&
+                   !enrolledCourseIds.has(cls.courseId) &&
+                   !selectedClassIds.has(cls.id) &&
+                   isGradeHigher;
+        });
+    }, [selectedStudentId, allAvailableClasses, enrolledClasses, classesToEnroll]);
 
     const handleAddClass = () => {
         if (!classToAdd) return;
         const newClass = allAvailableClasses.find(c => c.id === classToAdd);
-        if (!newClass) return;
-
-        const proposedSequence = [...classesToEnroll, newClass].sort((a, b) => 
-            parseISO(a.startDate).getTime() - parseISO(b.startDate).getTime()
-        );
-        
-        // Rule 1: Date Overlap Check
-        for (let i = 0; i < proposedSequence.length - 1; i++) {
-            const currentClass = proposedSequence[i];
-            const nextClass = proposedSequence[i + 1];
-            if (!isAfter(parseISO(nextClass.startDate), parseISO(currentClass.endDate))) {
-                toast({
-                    variant: 'destructive',
-                    title: 'Invalid Date Sequence',
-                    description: `"${nextClass.courseName}" must start after "${currentClass.courseName}" ends.`,
-                });
-                return;
-            }
+        if (newClass) {
+            setClassesToEnroll(prev => [...prev, newClass]);
         }
-
-        // Rule 2: Grade Progression Check
-        const allStudentCourses = [...enrolledClasses, ...classesToEnroll];
-        
-        // Progression is only enforced if the student already has at least one grade.
-        if (allStudentCourses.length > 0) {
-            const gradeSequence = ['E', 'D', 'C', 'B', 'A'];
-            const allStudentCourseCodes = new Set(allStudentCourses.map(c => c.courseCode?.toUpperCase()).filter(Boolean));
-            const newCourseCode = newClass.courseCode?.toUpperCase();
-
-            if (newCourseCode && gradeSequence.includes(newCourseCode)) {
-                const targetIndex = gradeSequence.indexOf(newCourseCode);
-                
-                // Check for duplicate enrollment in the same grade.
-                if (allStudentCourseCodes.has(newCourseCode)) {
-                    toast({
-                        variant: 'destructive',
-                        title: 'Already Enrolled',
-                        description: `Student is already enrolled in a Grade ${newCourseCode} course.`,
-                    });
-                    return;
-                }
-
-                // If the target course is part of the sequence and is not the first one (Grade E)
-                if (targetIndex > 0) { 
-                    const requiredPrerequisite = gradeSequence[targetIndex - 1];
-                    if (!allStudentCourseCodes.has(requiredPrerequisite)) {
-                        toast({
-                            variant: 'destructive',
-                            title: 'Prerequisite Not Met',
-                            description: `Student must complete Grade ${requiredPrerequisite} before enrolling in Grade ${newCourseCode}.`,
-                        });
-                        return;
-                    }
-                }
-            }
-        }
-        
-        setClassesToEnroll(prev => [...prev, newClass]);
         setClassToAdd('');
     };
 
@@ -265,7 +220,7 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
                                                         <SelectItem key={cls.id} value={cls.id}>
                                                             #{cls.classIdNumber} - {cls.courseName} ({cls.courseCode}) - {format(parseISO(cls.startDate), 'dd MMM yy')} - {(cls.price || 0).toFixed(2)}
                                                         </SelectItem>
-                                                    )) : <div className="p-4 text-sm text-muted-foreground">No available classes with a valid price.</div>}
+                                                    )) : <div className="p-4 text-sm text-muted-foreground">No eligible classes available.</div>}
                                                 </SelectContent>
                                             </Select>
                                             <Button type="button" onClick={handleAddClass} disabled={!classToAdd} className="w-full sm:w-auto">

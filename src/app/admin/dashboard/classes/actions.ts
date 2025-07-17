@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
 import { collection, addDoc, getDoc, doc, getDocs, updateDoc, arrayUnion, arrayRemove, deleteDoc, writeBatch, runTransaction } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
-import { add, format, parseISO, addBusinessDays, isAfter, endOfDay } from 'date-fns';
+import { add, format, parseISO, addBusinessDays } from 'date-fns';
 import type { UserData } from '../actions';
 
 // --- SCHEMAS & TYPES ---
@@ -78,6 +78,7 @@ export type ClassData = {
   trainingManagerName: string;
   createdAt: string;
   enrolledStudents: EnrolledStudent[];
+  courseCode?: string | null;
 };
 
 export type ClassActionState = {
@@ -111,7 +112,7 @@ export async function addClass(prevState: ClassActionState, formData: FormData):
     const courseRef = doc(firestore, 'courses', courseId);
     const courseSnap = await getDoc(courseRef);
     if (!courseSnap.exists()) return { error: 'Selected course not found.' };
-    const courseName = courseSnap.data().name;
+    const courseData = courseSnap.data();
 
     const instructorRef = doc(firestore, 'users', instructorId);
     const instructorSnap = await getDoc(instructorRef);
@@ -150,20 +151,31 @@ export async function addClass(prevState: ClassActionState, formData: FormData):
         return newSequence;
     });
 
-    const classData = {
+    const newClassData = {
         classIdNumber,
-        courseId, courseName, classCode, classroomNumber, startDate, 
-        durationWeeks, durationDays, dayType, classCapacity, instructorId, instructorName,
-        trainingManagerId, trainingManagerName,
+        courseId, 
+        courseName: courseData.name, 
+        courseCode: courseData.courseCode || null,
+        classCode, 
+        classroomNumber, 
+        startDate, 
+        durationWeeks, 
+        durationDays, 
+        dayType, 
+        classCapacity, 
+        instructorId, 
+        instructorName,
+        trainingManagerId, 
+        trainingManagerName,
         endDate: format(endDate, 'yyyy-MM-dd'),
         createdAt: new Date().toISOString(),
         enrolledStudents: [],
     };
 
-    await addDoc(collection(firestore, 'classes'), classData);
+    await addDoc(collection(firestore, 'classes'), newClassData);
     
     revalidatePath('/admin/dashboard/classes');
-    return { message: `Class "${courseName}" has been successfully created with ID #${classIdNumber}.` };
+    return { message: `Class "${courseData.name}" has been successfully created with ID #${classIdNumber}.` };
   } catch (e) {
       console.error('Error adding class:', e);
       if (e instanceof Error && e.message.includes('permission-denied')) {
@@ -400,6 +412,13 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
         // Get courses student is already in
         const enrolledClasses = await getClassesForStudent(studentId);
         const enrolledCourseIds = new Set(enrolledClasses.map(c => c.courseId));
+        
+        const gradeSequence = ['E', 'D', 'C', 'B', 'A', 'AR'];
+        const highestGradeIndex = enrolledClasses.reduce((maxIndex, cls) => {
+            const code = cls.courseCode?.toUpperCase() || '';
+            const index = gradeSequence.indexOf(code);
+            return index > maxIndex ? index : maxIndex;
+        }, -1);
 
         const batch = writeBatch(firestore);
         const successMessages: string[] = [];
@@ -415,7 +434,14 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
             }
 
             const classData = classSnap.data() as ClassData;
+            const classGradeCode = classData.courseCode?.toUpperCase() || '';
+            const classGradeIndex = gradeSequence.indexOf(classGradeCode);
 
+            // Validate grade progression
+            if (classGradeIndex <= highestGradeIndex) {
+                 errorMessages.push(`Student has already completed Grade ${gradeSequence[highestGradeIndex]} or higher and cannot enroll in Grade ${classGradeCode}.`);
+                continue;
+            }
             if (enrolledCourseIds.has(classData.courseId)) {
                 errorMessages.push(`Student is already enrolled in course '${classData.courseName}' (Class: ${classData.classCode}).`);
                 continue;
