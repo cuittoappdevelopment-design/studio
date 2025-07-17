@@ -98,11 +98,10 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
         const combinedEnrollments = [...enrolledClasses, ...classesToEnroll];
         
         if (combinedEnrollments.length === 0) {
-            // Student has no history, they can only enroll in Grade E
+            // Student has no history, they can enroll in any grade to start.
              return allAvailableClasses.filter(cls => {
                 const isAlreadySelected = combinedEnrollments.some(c => c.id === cls.id);
-                const isGradeE = (cls.courseCode?.toUpperCase() || '') === 'E';
-                return !isAlreadySelected && isGradeE && cls.price !== undefined && cls.price > 0 && cls.enrolledCount < cls.classCapacity;
+                return !isAlreadySelected && cls.price !== undefined && cls.price > 0 && cls.enrolledCount < cls.classCapacity;
             });
         }
         
@@ -121,9 +120,6 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
         });
         
         const nextGradeCode = gradeSequence[highestGradeIndex + 1];
-        
-        // If highest grade is 'A', the next can be 'AR'.
-        // This is a special case handled by the nextGradeCode logic.
         
         return allAvailableClasses.filter(cls => {
             const isAlreadySelected = combinedEnrollments.some(c => c.id === cls.id);

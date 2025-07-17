@@ -460,11 +460,9 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
 
                 // If both grades are part of the standard sequence, validate them.
                 if (previousGradeIndex !== -1 && currentGradeIndex !== -1) {
-                    if (currentGradeIndex < previousGradeIndex) {
-                        return { error: `Invalid grade progression: Cannot enroll in lower Grade '${currentGradeCode}' after completing Grade '${previousGradeCode}'.` };
-                    }
-                    if (currentGradeIndex === previousGradeIndex) {
-                         return { error: `Invalid grade progression: Cannot enroll in the same Grade '${currentGradeCode}' twice.` };
+                    // This is the key logic: current grade must be exactly one level higher than previous.
+                    if (currentGradeIndex !== previousGradeIndex + 1) {
+                         return { error: `Invalid grade progression: Cannot enroll in Grade '${currentGradeCode}' after Grade '${previousGradeCode}'. Must be sequential.` };
                     }
                 }
             }
