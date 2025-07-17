@@ -1,3 +1,4 @@
+
 'use server';
 
 import { z } from 'zod';
@@ -97,8 +98,7 @@ export type CourseModuleActionState = {
 // --- Server Actions ---
 
 /**
- * Adds a new course to the database, and automatically populates it with
- * relevant modules and default assignments.
+ * Adds a new course to the database. Modules and assignments can be added later.
  */
 export async function addCourse(prevState: CourseActionState, formData: FormData): Promise<CourseActionState> {
     const validatedFields = CourseSchema.safeParse({
@@ -119,7 +119,7 @@ export async function addCourse(prevState: CourseActionState, formData: FormData
     const { name, description, courseCode, price, validFrom } = validatedFields.data;
 
     try {
-        // 1. Create the initial course document
+        // 1. Create the course document with empty modules/assignments
         const courseData = {
             name,
             description: description || '',
@@ -138,64 +138,6 @@ export async function addCourse(prevState: CourseActionState, formData: FormData
         };
         await addDoc(collection(firestore, 'coursePrices'), priceData);
 
-
-        const modulesToAdd: Module[] = [];
-        const assignmentsToAdd: Assignment[] = [];
-        const currentDate = new Date().toISOString();
-
-        // 3. If courseCode is provided, fetch and add corresponding active modules
-        if (courseCode) {
-            const modulesRef = collection(firestore, 'modules');
-            const q = query(modulesRef, where('courseCode', '==', courseCode.toUpperCase()), where('active', '==', true));
-            const modulesSnapshot = await getDocs(q);
-
-            modulesSnapshot.forEach((doc) => {
-                const masterModule = doc.data();
-                const newModule: Module = {
-                    id: `mod_${Date.now()}_${doc.id}`,
-                    masterModuleId: doc.id,
-                    name: masterModule.description,
-                    description: masterModule.description,
-                    status: 'Pending',
-                    date: currentDate,
-                };
-                modulesToAdd.push(newModule);
-            });
-        }
-
-        // 4. Fetch and add default assignments
-        const requiredAssignments = ['Final Assessment', 'Practical Assessment', 'Class Test 1'];
-        const assignmentsRef = collection(firestore, 'assignments');
-        const qAssignments = query(assignmentsRef, where('name', 'in', requiredAssignments));
-        const assignmentsSnapshot = await getDocs(qAssignments);
-
-        assignmentsSnapshot.forEach((doc) => {
-            const masterAssignment = doc.data();
-            let weight = 0;
-            if (masterAssignment.name === 'Final Assessment') {
-                weight = 50;
-            } else if (masterAssignment.name === 'Practical Assessment') {
-                weight = 50;
-            }
-
-            const newAssignment: Assignment = {
-                id: `asn_${Date.now()}_${doc.id}`,
-                masterAssignmentId: doc.id,
-                name: masterAssignment.name,
-                description: masterAssignment.description || '',
-                weight: weight,
-            };
-            assignmentsToAdd.push(newAssignment);
-        });
-        
-        // 5. Update the course with the new modules and assignments
-        if (modulesToAdd.length > 0 || assignmentsToAdd.length > 0) {
-            await updateDoc(courseRef, {
-                modules: modulesToAdd,
-                assignments: assignmentsToAdd,
-            });
-        }
-
         revalidatePath('/admin/dashboard/courses');
         revalidatePath('/admin/dashboard/prices');
         return { message: `Course "${name}" and its initial price have been added successfully.` };
@@ -207,6 +149,7 @@ export async function addCourse(prevState: CourseActionState, formData: FormData
         return { error: 'An unexpected error occurred.' };
     }
 }
+
 
 /**
  * Fetches all courses from the database.
