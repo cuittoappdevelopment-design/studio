@@ -423,25 +423,25 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
             return { error: 'One or more selected classes could not be found.' };
         }
 
-        // 2. Combine history and new selections, then sort chronologically by start date
+        // Combine history and new selections, then sort chronologically by start date
         const fullEnrollmentPlan = [...enrolledClasses, ...newClassesData]
             .sort((a, b) => parseISO(a.startDate).getTime() - parseISO(b.startDate).getTime());
         
-        // 3. Loop through the *entire sorted plan* and validate sequentially
+        // Loop through the *entire sorted plan* and validate sequentially
         for (let i = 0; i < fullEnrollmentPlan.length; i++) {
             const currentClass = fullEnrollmentPlan[i];
-            
-            // Initial checks for the new classes being added (only check original new classes)
+
+            // Perform initial capacity and duplicate course checks ONLY for the new classes
             if (newClassesData.some(nc => nc.id === currentClass.id)) {
                  if ((currentClass.enrolledStudents?.length || 0) >= currentClass.classCapacity) {
-                    return { error: `Class '${currentClass.classCode}' is at full capacity.` };
+                    return { error: `Class '${currentClass.courseName}' (${currentClass.classCode}) is at full capacity.` };
                 }
-                // Check if student is already enrolled in a class for that course
-                if (enrolledClasses.some(ec => ec.courseId === currentClass.courseId)) {
-                    return { error: `Student is already enrolled in a course for '${currentClass.courseName}'.` };
+                const isDuplicateCourse = enrolledClasses.some(ec => ec.courseId === currentClass.courseId);
+                if (isDuplicateCourse) {
+                    return { error: `Student is already enrolled in a class for course '${currentClass.courseName}'.` };
                 }
             }
-
+            
             // Sequential checks against the previous class in the timeline
             if (i > 0) {
                 const previousClass = fullEnrollmentPlan[i - 1];
@@ -458,6 +458,7 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
                 const previousGradeIndex = gradeSequence.indexOf(previousGradeCode);
                 const currentGradeIndex = gradeSequence.indexOf(currentGradeCode);
 
+                // If both grades are part of the standard sequence, validate them.
                 if (previousGradeIndex !== -1 && currentGradeIndex !== -1) {
                     if (currentGradeIndex <= previousGradeIndex) {
                         return { error: `Invalid grade progression: Cannot enroll in Grade '${currentGradeCode}' after completing Grade '${previousGradeCode}'.` };
@@ -479,7 +480,7 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
                 enrolledAt: new Date().toISOString(),
             };
             batch.update(classRef, { enrolledStudents: arrayUnion(newEnrolledStudent) });
-            successMessages.push(classToEnroll.classCode);
+            successMessages.push(classToEnroll.courseName);
         }
 
         await batch.commit();
@@ -488,7 +489,7 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
         revalidatePath('/admin/dashboard/classes');
         revalidatePath(`/admin/dashboard/students/${studentId}/view`);
         
-        return { message: `Successfully enrolled student in classes: ${successMessages.join(', ')}.` };
+        return { message: `Successfully enrolled student in: ${successMessages.join(', ')}.` };
 
     } catch (e) {
         console.error('Error enrolling student in classes:', e);

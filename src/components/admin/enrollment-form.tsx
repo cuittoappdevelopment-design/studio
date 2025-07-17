@@ -58,14 +58,6 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
     const [classesToEnroll, setClassesToEnroll] = useState<(ClassData & { price?: number; courseCode?: string | null })[]>([]);
     const [classToAdd, setClassToAdd] = useState<string>('');
 
-    useEffect(() => {
-        if (state?.message || state?.error) {
-            fetchEnrolledCourses(selectedStudentId);
-            setClassesToEnroll([]);
-        }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [state]);
-
     const fetchEnrolledCourses = async (studentId: string) => {
         if (!studentId) {
             setEnrolledClasses([]);
@@ -77,6 +69,14 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
         setIsLoadingClasses(false);
     };
 
+    useEffect(() => {
+        if (state?.message) {
+            fetchEnrolledCourses(selectedStudentId);
+            setClassesToEnroll([]);
+        }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [state?.message]);
+    
     const handleStudentChange = (studentId: string) => {
         setSelectedStudentId(studentId);
         setClassesToEnroll([]); 
@@ -94,14 +94,53 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
     const availableClassesForDropdown = useMemo(() => {
         if (!selectedStudentId) return [];
 
+        const gradeSequence = ['E', 'D', 'C', 'B', 'A', 'AR'];
         const combinedEnrollments = [...enrolledClasses, ...classesToEnroll];
-        const enrolledCourseIds = new Set(combinedEnrollments.map(c => c.courseId));
+
+        if (combinedEnrollments.length === 0) {
+            // Student has no history, they can enroll in anything (typically Grade E)
+             return allAvailableClasses.filter(cls => {
+                const isAlreadySelected = combinedEnrollments.some(c => c.id === cls.id);
+                return !isAlreadySelected && cls.price !== undefined && cls.price > 0 && cls.enrolledCount < cls.classCapacity;
+            });
+        }
         
-        return allAvailableClasses.filter(cls => {
-            return cls.price !== undefined && 
-                   cls.price > 0 &&
-                   !enrolledCourseIds.has(cls.courseId);
+        // Find the latest end date and highest grade from combined enrollments
+        let latestEndDate = new Date(0);
+        let highestGradeIndex = -1;
+
+        combinedEnrollments.forEach(cls => {
+            const endDate = parseISO(cls.endDate);
+            if (isAfter(endDate, latestEndDate)) {
+                latestEndDate = endDate;
+            }
+            const gradeIndex = gradeSequence.indexOf(cls.courseCode?.toUpperCase() || '');
+            if (gradeIndex > highestGradeIndex) {
+                highestGradeIndex = gradeIndex;
+            }
         });
+
+        return allAvailableClasses.filter(cls => {
+            const isAlreadySelected = combinedEnrollments.some(c => c.id === cls.id);
+            if (isAlreadySelected) return false;
+
+            const hasPriceAndCapacity = cls.price !== undefined && cls.price > 0 && cls.enrolledCount < cls.classCapacity;
+            if (!hasPriceAndCapacity) return false;
+            
+            const startsAfter = isAfter(parseISO(cls.startDate), latestEndDate);
+            
+            const gradeIndex = gradeSequence.indexOf(cls.courseCode?.toUpperCase() || '');
+            const isHigherGrade = gradeIndex > highestGradeIndex;
+            
+            // If the student's highest grade is not in the sequence (e.g., a special course),
+            // we only check for date conflicts. Otherwise, both must be true.
+            if (highestGradeIndex === -1) {
+                return startsAfter;
+            }
+
+            return startsAfter && isHigherGrade;
+        });
+
     }, [selectedStudentId, allAvailableClasses, enrolledClasses, classesToEnroll]);
     
     const handleAddClass = () => {
