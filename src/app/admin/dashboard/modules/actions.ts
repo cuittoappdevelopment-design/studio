@@ -183,7 +183,6 @@ const modulesToSeed = [
   { courseCode: 'B', description: 'On - The - Job - Training', active: true },
   { courseCode: 'B', description: 'Supervision', active: true },
   { courseCode: 'B', description: 'Group Relations', active: true },
-  { courseCode: 'A', description: 'Handling Of Parades', active: true },
   { courseCode: 'A', description: 'Basic Principles of Investigation', active: false },
   { courseCode: 'A', description: 'Action At The Scene Of An Incident', active: false },
   { courseCode: 'A', description: 'Questioning Of Witnesses', active: false },
