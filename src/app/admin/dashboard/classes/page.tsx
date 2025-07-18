@@ -1,19 +1,21 @@
 
-'use server';
+'use client';
 
+import { useState, useEffect } from 'react';
 import AddClassForm from '@/components/admin/add-class-form';
-import { getCourses } from '../courses/actions';
-import { getUsers } from '../actions';
+import { getCourses, type Course } from '../courses/actions';
+import { getUsers, type UserData } from '../actions';
 import { getClasses, type ClassData } from './actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { format, parseISO, isBefore, isAfter, endOfDay } from 'date-fns';
-import { Clock, CheckCircle, Users, ArrowRight } from 'lucide-react';
+import { Clock, CheckCircle, ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import DeleteClassButton from '@/components/admin/delete-class-button';
 import { getAllClassResults, type AllClassResults } from '../classes/[id]/results/actions';
+import { Skeleton } from '@/components/ui/skeleton';
 
 function formatDuration(cls: ClassData): string {
     const parts = [];
@@ -163,13 +165,63 @@ function ClassList({ classes, allResults }: { classes: Array<ClassData & { enrol
     );
 }
 
-export default async function ClassManagementPage() {
-    const courses = await getCourses();
-    const allUsers = await getUsers();
-    const instructors = allUsers.filter(user => user.roles.includes('employee') && user.isInstructor);
-    const trainingManagers = allUsers.filter(user => user.roles.includes('employee') && user.isTrainingManager);
-    const classes = await getClasses();
-    const allResults = await getAllClassResults();
+
+function PageSkeleton() {
+    return (
+        <div className="space-y-8">
+            <div>
+                <Skeleton className="h-9 w-1/2" />
+                <Skeleton className="h-5 w-3/4 mt-2" />
+            </div>
+            <Skeleton className="h-48 w-full" />
+            <Skeleton className="h-64 w-full" />
+        </div>
+    )
+}
+
+export default function ClassManagementPage() {
+    const [courses, setCourses] = useState<Course[]>([]);
+    const [instructors, setInstructors] = useState<UserData[]>([]);
+    const [trainingManagers, setTrainingManagers] = useState<UserData[]>([]);
+    const [classes, setClasses] = useState<(ClassData & { enrolledCount: number })[]>([]);
+    const [allResults, setAllResults] = useState<AllClassResults>({});
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        async function fetchData() {
+            setLoading(true);
+            try {
+                const [fetchedCourses, allUsers, fetchedClasses, fetchedResults] = await Promise.all([
+                    getCourses(),
+                    getUsers(),
+                    getClasses(),
+                    getAllClassResults(),
+                ]);
+                
+                setCourses(fetchedCourses);
+                setInstructors(allUsers.filter(user => user.roles.includes('employee') && user.isInstructor));
+                setTrainingManagers(allUsers.filter(user => user.roles.includes('employee') && user.isTrainingManager));
+                setClasses(fetchedClasses);
+                setAllResults(fetchedResults);
+
+            } catch (error) {
+                console.error("Failed to fetch class management data:", error);
+            } finally {
+                setLoading(false);
+            }
+        }
+        fetchData();
+    }, []);
+
+    if (loading) {
+        return (
+            <div className="p-4 md:p-8">
+                <div className="max-w-6xl mx-auto">
+                    <PageSkeleton />
+                </div>
+            </div>
+        )
+    }
 
     return (
         <div className="p-4 md:p-8">
