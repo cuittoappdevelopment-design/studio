@@ -1,41 +1,112 @@
+
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
     
-    // Helper function to check if a user has an admin-level role.
-    function isAdmin() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.roles.hasAny(['admin']);
-    }
-
-    match /users/{userId} {
-      // Anyone can create a user for signup purposes.
-      allow create: if true;
-      
-      // An admin can read any user's data. A logged-in user can read their own data.
-      allow read: if request.auth != null && (request.auth.uid == userId || isAdmin());
-      
-      // An admin can update any user's data. A logged-in user can update their own data.
-      allow update: if request.auth != null && (request.auth.uid == userId || isAdmin());
-      
-      // Only admins can delete user documents.
-      allow delete: if request.auth != null && isAdmin();
-
-      // This rule allows the login actions to query the users collection by email.
-      // It is secure because it only allows queries that are filtering by 'email',
-      // preventing anyone from listing all users.
-      allow list: if request.query.keys.hasOnly(['email']);
+    // --- Helper Functions ---
+    
+    // Checks if the requesting user has one of the specified roles.
+    function hasRole(roles) {
+      return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.roles.hasAny(roles);
     }
     
-    match /{document=**} {
-      // Default deny for all other collections.
-      // To add access to other collections (e.g., 'courses', 'classes'),
-      // add specific match blocks for them here.
-      // Example for a public 'courses' collection:
-      // match /courses/{courseId} {
-      //   allow read: if true;
-      // }
-      allow read, write: if false;
+    // Checks if the requesting user is an admin.
+    function isAdmin() {
+      return hasRole(['admin']);
+    }
+    
+    // Checks if the requesting user is any type of staff member.
+    function isStaff() {
+      return hasRole(['admin', 'supervisor', 'admin_clerk']);
+    }
+    
+    // Checks if the user is authenticated.
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    
+    // --- Collection Rules ---
+
+    // USERS: Stores profiles for all users.
+    match /users/{userId} {
+      // Anyone can create a user during signup.
+      allow create: if true;
+      
+      // Only the user themselves or a staff member can read a specific user document.
+      allow read: if isSignedIn() && (request.auth.uid == userId || isStaff());
+      
+      // A user can update their own document, or a staff member can update any user document.
+      allow update: if isSignedIn() && (request.auth.uid == userId || isStaff());
+      
+      // Only admins can delete users.
+      allow delete: if isAdmin();
+    }
+    
+    // This rule is critical for the login and user search functionality.
+    // It allows querying the users collection ONLY if filtering by 'email'.
+    // This prevents anonymous users from listing all user data.
+    match /users/{document=**} {
+      allow list: if request.query.keys.hasOnly(['email']) || isStaff();
+    }
+    
+    // COURSES, MODULES, ASSIGNMENTS, PRICES: Course structure and pricing data.
+    match /{collectionName}/{docId} where collectionName in ['courses', 'modules', 'assignments', 'coursePrices'] {
+      // Anyone can read course-related information (for public course pages).
+      allow read: if true;
+      // Only Admins and Supervisors can create, update, or delete these.
+      allow write: if hasRole(['admin', 'supervisor']);
+    }
+    
+    // CLASSES: Scheduled classes and enrollment info.
+    match /classes/{classId} {
+      // Anyone can read class schedules.
+      allow read: if true;
+      // Staff can create, update, and delete classes.
+      allow write: if isStaff();
+    }
+
+    // CLASS RESULTS: Marks for students in a class.
+    match /classResults/{resultId} {
+      // The student themselves or a staff member can read the results.
+      allow read: if isSignedIn() && (resource.data.studentId == request.auth.uid || isStaff());
+      // Only staff can write results.
+      allow write: if isStaff();
+    }
+    
+    // PAYMENTS: Student payment records.
+    match /payments/{paymentId} {
+        // A student can read their own payments, and admins can read any payment.
+        allow read: if isSignedIn() && (resource.data.studentId == request.auth.uid || isAdmin());
+        // Only admins can create, update, or delete payments.
+        allow write: if isAdmin();
+    }
+
+    // SAMPLE DOCUMENTS: For admin reports section.
+    match /sampleDocuments/{docId} {
+        // Only staff can read or write sample documents.
+        allow read, write: if isStaff();
+    }
+
+    // ATTENDANCE: Daily roll-call data.
+    match /attendance/{date} {
+        // Only staff can read or write attendance.
+        allow read, write: if isStaff();
+    }
+    
+    // SETTINGS: Company details, roles & permissions.
+    match /settings/{setting} {
+        // Anyone can read company details for public pages.
+        allow read: if setting == 'companyDetails';
+        // Admins can write to any setting. Other staff can read all settings.
+        allow write: if isAdmin();
+        allow read: if isStaff(); // Extends read permission for staff for other settings like roles.
+    }
+    
+    // COUNTERS: For generating sequential IDs.
+    match /counters/{counterId} {
+        // Only authenticated staff can interact with counters. This is an internal function.
+        allow read, write: if isStaff();
     }
   }
 }
