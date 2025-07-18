@@ -1,14 +1,14 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Eye, Trash2, Loader2, Download } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
-import { deleteSampleDocument, type SampleDocument } from './actions';
+import { getSampleDocuments, deleteSampleDocument, type SampleDocument } from './actions';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -23,11 +23,24 @@ import {
 import { cn } from '@/lib/utils';
 import { Dialog, DialogClose } from '@/components/ui/dialog';
 import { DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Skeleton } from '@/components/ui/skeleton';
 
-export default function DocumentList({ documents }: { documents: SampleDocument[] }) {
+export default function DocumentList() {
   const { toast } = useToast();
+  const [documents, setDocuments] = useState<SampleDocument[]>([]);
+  const [loading, setLoading] = useState(true);
   const [loadingId, setLoadingId] = useState<string | null>(null);
   
+  useEffect(() => {
+    async function fetchDocs() {
+      setLoading(true);
+      const docs = await getSampleDocuments();
+      setDocuments(docs);
+      setLoading(false);
+    }
+    fetchDocs();
+  }, []);
+
   const handleDelete = async (docId: string, docName: string) => {
     setLoadingId(docId);
     const result = await deleteSampleDocument(docId);
@@ -36,6 +49,7 @@ export default function DocumentList({ documents }: { documents: SampleDocument[
       toast({ variant: 'destructive', title: 'Deletion Failed', description: result.error });
     } else {
       toast({ title: 'Success', description: `Document "${docName}" deleted successfully.` });
+      setDocuments(current => current.filter(d => d.id !== docId));
     }
   };
 
@@ -48,6 +62,23 @@ export default function DocumentList({ documents }: { documents: SampleDocument[
     document.body.removeChild(link);
   };
 
+  if (loading) {
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>Saved Documents</CardTitle>
+            </CardHeader>
+            <CardContent>
+                <div className="space-y-2">
+                    <Skeleton className="h-10 w-full" />
+                    <Skeleton className="h-10 w-full" />
+                    <Skeleton className="h-10 w-full" />
+                </div>
+            </CardContent>
+        </Card>
+    );
+  }
+  
   if (documents.length === 0) {
     return (
       <Card>

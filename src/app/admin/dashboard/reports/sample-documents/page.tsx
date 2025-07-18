@@ -1,16 +1,13 @@
 
 'use server';
 
-import { getSampleDocuments } from './actions';
-import AddDocumentForm from '@/components/admin/add-document-form';
-import DocumentList from '@/components/admin/document-list';
+import AddDocumentForm from './add-document-form';
+import DocumentList from './document-list';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
 
 export default async function SampleDocumentsPage() {
-  const documents = await getSampleDocuments();
-
   return (
     <div className="p-4 md:p-8">
       <div className="max-w-4xl mx-auto space-y-8">
@@ -31,7 +28,7 @@ export default async function SampleDocumentsPage() {
         
         <AddDocumentForm />
 
-        <DocumentList documents={documents} />
+        <DocumentList />
       </div>
     </div>
   );
