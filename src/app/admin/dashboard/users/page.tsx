@@ -61,7 +61,7 @@ function getRoleBadgeVariant(role: 'admin' | 'student' | 'employee' | 'user' | '
     }
 }
 
-function AddStudentRoleButton({ userId, userName }: { userId: string, userName: string }) {
+function AddStudentRoleButton({ userId, userName, onRoleAdded }: { userId: string, userName: string, onRoleAdded: () => void }) {
     const { toast } = useToast();
     const [loading, setLoading] = useState(false);
 
@@ -73,7 +73,7 @@ function AddStudentRoleButton({ userId, userName }: { userId: string, userName: 
             toast({ variant: 'destructive', title: 'Error', description: result.error });
         } else {
             toast({ title: 'Success', description: result.message });
-            // The parent component will handle refetching the user list
+            onRoleAdded();
         }
     };
 
@@ -135,7 +135,7 @@ export default function ViewUsersPage() {
         email: user.email,
         number: user.studentNumber,
         identityNumber: user.identityNumber,
-        allRoles: ['student'],
+        allRoles: user.roles,
       });
     }
     if (isEmployee) {
@@ -146,7 +146,7 @@ export default function ViewUsersPage() {
         email: user.email,
         number: user.employeeNumber,
         identityNumber: user.identityNumber,
-        allRoles: user.roles.filter((role) => role !== 'student' && role !== 'user') as Array<'admin' | 'employee' | 'supervisor' | 'admin_clerk'>,
+        allRoles: user.roles,
         payrollNumber: user.payrollNumber,
       });
     }
@@ -282,7 +282,7 @@ export default function ViewUsersPage() {
                                         <span className="sr-only">Edit Employee</span>
                                     </Link>
                                 </Button>
-                                {!isAlreadyStudent && <AddStudentRoleButton userId={user.docId} userName={user.name} />}
+                                {!isAlreadyStudent && <AddStudentRoleButton userId={user.docId} userName={user.name} onRoleAdded={fetchUsers} />}
                             </div>
                         </TableCell>
                         </TableRow>
@@ -340,7 +340,7 @@ export default function ViewUsersPage() {
                         </div>
                       </TableCell>
                       <TableCell>
-                        <AddStudentRoleButton userId={user.docId} userName={user.name} />
+                        <AddStudentRoleButton userId={user.docId} userName={user.name} onRoleAdded={fetchUsers} />
                       </TableCell>
                     </TableRow>
                   ))
