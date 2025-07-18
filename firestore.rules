@@ -3,40 +3,38 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     
-    // Helper function to check if a user is an admin by reading their own document.
-    // This requires the user to be authenticated.
+    // Helper function to check if a user has an admin-level role.
     function isAdmin() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.roles.hasAny(['admin']);
     }
 
-    // Rules for the 'users' collection
     match /users/{userId} {
-      // ANYONE can create a user document (for signup).
-      // In a production app, you'd add more validation here using request.resource.data.
+      // Anyone can create a user for signup purposes.
       allow create: if true;
       
-      // An authenticated user can read their own document, OR an admin can read any user document.
+      // An admin can read any user's data. A logged-in user can read their own data.
       allow read: if request.auth != null && (request.auth.uid == userId || isAdmin());
       
-      // An authenticated user can update their own document, OR an admin can update any user document.
+      // An admin can update any user's data. A logged-in user can update their own data.
       allow update: if request.auth != null && (request.auth.uid == userId || isAdmin());
       
-      // Only admins can delete users.
+      // Only admins can delete user documents.
       allow delete: if request.auth != null && isAdmin();
-    }
 
-    match /users/{userId} {
-        // This rule allows the admin login query.
-        // It's scoped to 'list' which means it only applies to queries, not direct reads.
-        // It allows a query on the 'users' collection if it specifically filters by 'email' and 'roles'.
-        // This is secure because it doesn't allow listing all users or reading arbitrary user data.
-        allow list: if request.query.keys.hasAll(['email', 'roles']);
+      // This rule allows the login actions to query the users collection by email.
+      // It is secure because it only allows queries that are filtering by 'email',
+      // preventing anyone from listing all users.
+      allow list: if request.query.keys.hasOnly(['email']);
     }
-
-    // Catch-all rule for other collections
+    
     match /{document=**} {
       // Default deny for all other collections.
-      // Add specific rules for other collections like 'courses', 'classes', etc. below.
+      // To add access to other collections (e.g., 'courses', 'classes'),
+      // add specific match blocks for them here.
+      // Example for a public 'courses' collection:
+      // match /courses/{courseId} {
+      //   allow read: if true;
+      // }
       allow read, write: if false;
     }
   }

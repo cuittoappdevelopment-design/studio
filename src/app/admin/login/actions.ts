@@ -38,12 +38,8 @@ export async function login(prevState: State, formData: FormData): Promise<State
 
   try {
     const usersRef = collection(firestore, 'users');
-    // Make the query more specific to be allowed by security rules
-    const q = query(
-        usersRef, 
-        where('email', '==', email), 
-        where('roles', 'array-contains', role)
-    );
+    // Query only by email. Role verification will happen after fetching.
+    const q = query(usersRef, where('email', '==', email));
     const querySnapshot = await getDocs(q);
 
     if (querySnapshot.empty) {
@@ -54,14 +50,20 @@ export async function login(prevState: State, formData: FormData): Promise<State
 
     const user = querySnapshot.docs[0].data();
     
-    // This is an insecure way to check passwords. In a real app, you must hash passwords.
+    // Insecure password check for demonstration. Use hashing in a real app.
     if (user.password !== password) {
        return {
         message: 'Invalid credentials or role. Please check your input and try again.',
       };
     }
     
-    // The query already verified the user has the role.
+    // Verify the user has the selected role *after* fetching the document.
+    const userRoles = user.roles || [];
+    if (!userRoles.includes(role)) {
+         return {
+            message: 'Invalid credentials or role. Please check your input and try again.',
+        };
+    }
 
     // On success, return user info to client to store and redirect
     return { user: { email: user.email, name: user.name, role: role } };
