@@ -20,6 +20,9 @@ const EmployeeUpdateSchema = z.object({
   isManager: z.boolean().optional(),
   isTrainingManager: z.boolean().optional(),
   isClerk: z.boolean().optional(),
+  isAdmin: z.boolean().optional(),
+  isSupervisor: z.boolean().optional(),
+  isAdminClerk: z.boolean().optional(),
 });
 
 export type EmployeeUpdateState = {
@@ -82,6 +85,9 @@ export async function updateEmployee(prevState: EmployeeUpdateState, formData: F
         isManager: formData.get('isManager') === 'on',
         isTrainingManager: formData.get('isTrainingManager') === 'on',
         isClerk: formData.get('isClerk') === 'on',
+        isAdmin: formData.get('isAdmin') === 'on',
+        isSupervisor: formData.get('isSupervisor') === 'on',
+        isAdminClerk: formData.get('isAdminClerk') === 'on',
     });
 
     if (!validatedFields.success) {
@@ -91,11 +97,30 @@ export async function updateEmployee(prevState: EmployeeUpdateState, formData: F
         };
     }
 
-    const { id, firstName, surname, email, identityNumber, payrollNumber, isInstructor, address, cellNumber, psiraNumber, isManager, isTrainingManager, isClerk } = validatedFields.data;
+    const { id, firstName, surname, email, identityNumber, payrollNumber, isInstructor, address, cellNumber, psiraNumber, isManager, isTrainingManager, isClerk, isAdmin, isSupervisor, isAdminClerk } = validatedFields.data;
     const name = `${firstName} ${surname}`;
 
     try {
         const userRef = doc(firestore, 'users', id);
+        const userSnap = await getDoc(userRef);
+
+        if (!userSnap.exists()) {
+            return { error: 'User not found.' };
+        }
+        
+        const existingRoles: string[] = userSnap.data().roles || [];
+        const adminRoles = new Set(['admin', 'supervisor', 'admin_clerk']);
+        
+        // Filter out existing admin roles to start fresh based on form input
+        let newRoles: string[] = existingRoles.filter(role => !adminRoles.has(role));
+
+        if (isAdmin) newRoles.push('admin');
+        if (isSupervisor) newRoles.push('supervisor');
+        if (isAdminClerk) newRoles.push('admin_clerk');
+
+        // Ensure no duplicates
+        newRoles = [...new Set(newRoles)];
+
         await updateDoc(userRef, {
             name,
             firstName,
@@ -110,13 +135,14 @@ export async function updateEmployee(prevState: EmployeeUpdateState, formData: F
             isManager,
             isTrainingManager,
             isClerk,
+            roles: newRoles,
         });
 
         revalidatePath('/admin/dashboard/users');
         revalidatePath('/admin/dashboard/employees');
         revalidatePath(`/admin/dashboard/employees/${id}/edit`);
 
-        return { message: 'Employee details updated successfully.' };
+        return { message: 'Employee details and roles updated successfully.' };
     } catch (e) {
         console.error('Error updating employee:', e);
          if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {

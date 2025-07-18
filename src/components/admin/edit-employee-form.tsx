@@ -136,6 +136,26 @@ export default function EditEmployeeForm({ employee }: EditEmployeeFormProps) {
                 </div>
             </div>
 
+            <Separator />
+             <div className="space-y-4">
+                <Label>Administrative Roles</Label>
+                <div className="flex flex-col sm:flex-row sm:flex-wrap gap-x-6 gap-y-4">
+                    <div className="flex items-center space-x-3">
+                        <Checkbox id="isAdmin" name="isAdmin" defaultChecked={employee.roles.includes('admin')} />
+                        <Label htmlFor="isAdmin" className="cursor-pointer font-normal">Admin (Full Access)</Label>
+                    </div>
+                    <div className="flex items-center space-x-3">
+                        <Checkbox id="isSupervisor" name="isSupervisor" defaultChecked={employee.roles.includes('supervisor')} />
+                        <Label htmlFor="isSupervisor" className="cursor-pointer font-normal">Supervisor</Label>
+                    </div>
+                    <div className="flex items-center space-x-3">
+                        <Checkbox id="isAdminClerk" name="isAdminClerk" defaultChecked={employee.roles.includes('admin_clerk')} />
+                        <Label htmlFor="isAdminClerk" className="cursor-pointer font-normal">Admin Clerk</Label>
+                    </div>
+                </div>
+            </div>
+
+            <Separator />
             <div className="space-y-2">
                 <Label htmlFor="employeeNumber">Employee Number</Label>
                 <Input id="employeeNumber" name="employeeNumber" defaultValue={employee.employeeNumber ?? ''} disabled />
