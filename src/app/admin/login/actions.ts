@@ -38,12 +38,17 @@ export async function login(prevState: State, formData: FormData): Promise<State
 
   try {
     const usersRef = collection(firestore, 'users');
-    const q = query(usersRef, where('email', '==', email));
+    // Make the query more specific to be allowed by security rules
+    const q = query(
+        usersRef, 
+        where('email', '==', email), 
+        where('roles', 'array-contains', role)
+    );
     const querySnapshot = await getDocs(q);
 
     if (querySnapshot.empty) {
       return {
-        message: 'Invalid credentials. Please check your input and try again.',
+        message: 'Invalid credentials or role. Please check your input and try again.',
       };
     }
 
@@ -52,18 +57,11 @@ export async function login(prevState: State, formData: FormData): Promise<State
     // This is an insecure way to check passwords. In a real app, you must hash passwords.
     if (user.password !== password) {
        return {
-        message: 'Invalid credentials. Please check your input and try again.',
+        message: 'Invalid credentials or role. Please check your input and try again.',
       };
     }
     
-    const userRoles = user.roles || [];
-    // Only users with the selected role can access the admin dashboard.
-    if (!userRoles.includes(role)) {
-      const roleName = role.replace('_', ' ');
-      return {
-        message: `Access denied. You do not have permissions for the ${roleName} role.`,
-      };
-    }
+    // The query already verified the user has the role.
 
     // On success, return user info to client to store and redirect
     return { user: { email: user.email, name: user.name, role: role } };

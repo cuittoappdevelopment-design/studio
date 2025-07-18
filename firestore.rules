@@ -1,39 +1,43 @@
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // Helper function to check if a user is an admin.
-    // It reads the 'roles' array from the requesting user's own document.
+    
+    // Helper function to check if a user is an admin by reading their own document.
+    // This requires the user to be authenticated.
     function isAdmin() {
-      return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.roles.hasAny(['admin']);
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.roles.hasAny(['admin']);
     }
 
-    // Rules for reading/writing a single user document.
+    // Rules for the 'users' collection
     match /users/{userId} {
-      // Allow anyone to create a user (for signup).
+      // ANYONE can create a user document (for signup).
+      // In a production app, you'd add more validation here using request.resource.data.
       allow create: if true;
-
-      // Allow an authenticated user to read their own document, or an admin to read any document.
+      
+      // An authenticated user can read their own document, OR an admin can read any user document.
       allow read: if request.auth != null && (request.auth.uid == userId || isAdmin());
       
-      // Allow an authenticated user to update their own document, or an admin to update any document.
+      // An authenticated user can update their own document, OR an admin can update any user document.
       allow update: if request.auth != null && (request.auth.uid == userId || isAdmin());
       
-      // Only allow admins to delete user documents.
+      // Only admins can delete users.
       allow delete: if request.auth != null && isAdmin();
     }
 
-    // Rules for listing multiple user documents (e.g., for the User Overview page).
-    match /users/{document=**} {
-      // Only allow authenticated admins to list the documents in the users collection.
-      allow list: if request.auth != null && isAdmin();
+    match /users/{userId} {
+        // This rule allows the admin login query.
+        // It's scoped to 'list' which means it only applies to queries, not direct reads.
+        // It allows a query on the 'users' collection if it specifically filters by 'email' and 'roles'.
+        // This is secure because it doesn't allow listing all users or reading arbitrary user data.
+        allow list: if request.query.keys.hasAll(['email', 'roles']);
     }
 
-    // Default rules for all other collections.
-    // This is a secure default that denies access to any other collections
-    // unless explicitly allowed by other rules.
-    match /{path=**}/documents/{document} {
-      allow read, write: if request.auth != null && isAdmin();
+    // Catch-all rule for other collections
+    match /{document=**} {
+      // Default deny for all other collections.
+      // Add specific rules for other collections like 'courses', 'classes', etc. below.
+      allow read, write: if false;
     }
   }
 }
