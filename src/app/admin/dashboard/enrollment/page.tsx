@@ -1,6 +1,7 @@
 
-'use server';
+'use client';
 
+import { useState, useEffect } from 'react';
 import { getUsers } from '../actions';
 import { getClasses, type ClassData } from '../classes/actions';
 import { getCoursesWithCurrentPrices } from '../prices/actions';
@@ -9,31 +10,65 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
 import { isAfter, parseISO, endOfDay } from 'date-fns';
+import { Skeleton } from '@/components/ui/skeleton';
+import type { UserData } from '../actions';
 
-export default async function StudentEnrollmentPage() {
-    const allUsers = await getUsers();
-    const students = allUsers.filter(user => user.roles.includes('student'));
+function PageSkeleton() {
+    return (
+        <div className="space-y-8">
+            <div>
+                <Skeleton className="h-9 w-1/2" />
+                <Skeleton className="h-5 w-3/4 mt-2" />
+            </div>
+            <Skeleton className="h-96 w-full" />
+        </div>
+    );
+}
 
-    const allClasses = await getClasses();
-    const coursesWithPrices = await getCoursesWithCurrentPrices();
+export default function StudentEnrollmentPage() {
+    const [students, setStudents] = useState<UserData[]>([]);
+    const [availableClasses, setAvailableClasses] = useState<(ClassData & { enrolledCount: number; price?: number; courseCode?: string | null; })[]>([]);
+    const [loading, setLoading] = useState(true);
 
-    const coursesInfoMap = new Map(coursesWithPrices.map(c => [c.id, { price: c.price, courseCode: c.courseCode }]));
+    useEffect(() => {
+        async function fetchData() {
+            setLoading(true);
+            try {
+                const [allUsers, allClasses, coursesWithPrices] = await Promise.all([
+                    getUsers(),
+                    getClasses(),
+                    getCoursesWithCurrentPrices()
+                ]);
 
-    // Filter out completed classes and add price information
-    const availableClasses = allClasses
-        .filter(c => {
-            const now = new Date();
-            const end = endOfDay(parseISO(c.endDate));
-            return !isAfter(now, end);
-        })
-        .map(c => {
-            const courseInfo = coursesInfoMap.get(c.courseId);
-            return {
-                ...c,
-                price: courseInfo?.price,
-                courseCode: courseInfo?.courseCode,
-            };
-        });
+                setStudents(allUsers.filter(user => user.roles.includes('student')));
+
+                const coursesInfoMap = new Map(coursesWithPrices.map(c => [c.id, { price: c.price, courseCode: c.courseCode }]));
+
+                const filteredClasses = allClasses
+                    .filter(c => {
+                        const now = new Date();
+                        const end = endOfDay(parseISO(c.endDate));
+                        return !isAfter(now, end);
+                    })
+                    .map(c => {
+                        const courseInfo = coursesInfoMap.get(c.courseId);
+                        return {
+                            ...c,
+                            price: courseInfo?.price,
+                            courseCode: courseInfo?.courseCode,
+                        };
+                    });
+                
+                setAvailableClasses(filteredClasses);
+
+            } catch (error) {
+                console.error("Failed to fetch enrollment data:", error);
+            } finally {
+                setLoading(false);
+            }
+        }
+        fetchData();
+    }, []);
 
     return (
         <div className="p-4 md:p-8">
@@ -52,7 +87,11 @@ export default async function StudentEnrollmentPage() {
                         Select a student to enroll them in one or more available classes.
                     </p>
                 </div>
-                <EnrollmentForm students={students} allAvailableClasses={availableClasses} />
+                {loading ? (
+                    <PageSkeleton />
+                ) : (
+                    <EnrollmentForm students={students} allAvailableClasses={availableClasses} />
+                )}
             </div>
         </div>
     );
