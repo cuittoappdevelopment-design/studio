@@ -1,6 +1,8 @@
 
+'use client';
 
-import { getUsers, UserData } from '@/app/admin/dashboard/actions';
+import { useState, useEffect } from 'react';
+import { getUsers, UserData, addStudentRoleToUser } from '@/app/admin/dashboard/actions';
 import {
   Table,
   TableBody,
@@ -11,9 +13,24 @@ import {
 } from "@/components/ui/table";
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { User, Building, Users, Pencil } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { User, Building, Users, Pencil, PlusCircle, Loader2 } from 'lucide-react';
+import { Button, buttonVariants } from '@/components/ui/button';
 import Link from 'next/link';
+import { Skeleton } from '@/components/ui/skeleton';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { useToast } from '@/hooks/use-toast';
+import { cn } from '@/lib/utils';
+
 
 type DisplayUser = {
     id: string; // react key
@@ -32,7 +49,6 @@ function getRoleBadgeVariant(role: 'admin' | 'student' | 'employee' | 'user' | '
         case 'admin':
             return 'default';
         case 'supervisor':
-            return 'secondary';
         case 'admin_clerk':
             return 'secondary';
         case 'employee':
@@ -45,8 +61,63 @@ function getRoleBadgeVariant(role: 'admin' | 'student' | 'employee' | 'user' | '
     }
 }
 
-export default async function ViewUsersPage() {
-  const users = await getUsers();
+function AddStudentRoleButton({ userId, userName }: { userId: string, userName: string }) {
+    const { toast } = useToast();
+    const [loading, setLoading] = useState(false);
+
+    const handleMakeStudent = async () => {
+        setLoading(true);
+        const result = await addStudentRoleToUser(userId);
+        setLoading(false);
+        if (result.error) {
+            toast({ variant: 'destructive', title: 'Error', description: result.error });
+        } else {
+            toast({ title: 'Success', description: result.message });
+            // The parent component will handle refetching the user list
+        }
+    };
+
+    return (
+        <AlertDialog>
+            <AlertDialogTrigger asChild>
+                <Button variant="outline" size="sm">
+                    <PlusCircle className="mr-2 h-4 w-4" />
+                    Make Student
+                </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        This will add the 'student' role to "{userName}" and assign them a new student number. This action cannot be undone.
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction onClick={handleMakeStudent} disabled={loading}>
+                        {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        Yes, make student
+                    </AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+    );
+}
+
+export default function ViewUsersPage() {
+  const [users, setUsers] = useState<UserData[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const fetchUsers = async () => {
+    setLoading(true);
+    const userList = await getUsers();
+    setUsers(userList);
+    setLoading(false);
+  }
+
+  useEffect(() => {
+    fetchUsers();
+  }, []);
 
   const studentList: DisplayUser[] = [];
   const employeeList: DisplayUser[] = [];
@@ -89,6 +160,18 @@ export default async function ViewUsersPage() {
         userNumber: user.userNumber,
        });
     }
+  }
+
+  if (loading) {
+    return (
+      <div className="p-4 md:p-8">
+        <div className="max-w-6xl mx-auto space-y-8">
+          <Skeleton className="h-12 w-1/3" />
+          <Skeleton className="h-48 w-full" />
+          <Skeleton className="h-48 w-full" />
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -162,50 +245,52 @@ export default async function ViewUsersPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-[200px]">Name</TableHead>
+                  <TableHead>Name</TableHead>
                   <TableHead>Email</TableHead>
-                  <TableHead className="w-[180px]">Employee Number</TableHead>
-                  <TableHead className="w-[180px]">Payroll Number</TableHead>
-                  <TableHead className="w-[180px]">All Roles</TableHead>
-                  <TableHead className="w-[150px]">Identity Number</TableHead>
-                  <TableHead className="w-[120px]">Actions</TableHead>
+                  <TableHead>Emp. Number</TableHead>
+                  <TableHead>Roles</TableHead>
+                  <TableHead className="w-[200px]">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {employeeList.length > 0 ? (
-                  employeeList.map((user) => (
-                    <TableRow key={user.id}>
-                      <TableCell className="font-medium">{user.name}</TableCell>
-                      <TableCell>{user.email}</TableCell>
-                      <TableCell>{user.number ?? 'N/A'}</TableCell>
-                      <TableCell>{user.payrollNumber ?? 'N/A'}</TableCell>
-                      <TableCell>
-                        <div className="flex flex-wrap gap-1">
-                          {user.allRoles.length > 0 ? user.allRoles.map((role) => (
-                            <Badge 
-                              key={role}
-                              variant={getRoleBadgeVariant(role)}
-                              className="capitalize"
-                            >
-                              {role.replace('_', ' ')}
-                            </Badge>
-                          )) : ( <Badge variant={getRoleBadgeVariant('employee')} className="capitalize">employee</Badge> )}
-                        </div>
-                      </TableCell>
-                      <TableCell>{user.identityNumber ?? 'N/A'}</TableCell>
-                      <TableCell>
-                        <Button asChild variant="outline" size="icon">
-                            <Link href={`/admin/dashboard/employees/${user.docId}/edit`}>
-                                <Pencil className="h-4 w-4" />
-                                <span className="sr-only">Edit Employee</span>
-                            </Link>
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))
+                  employeeList.map((user) => {
+                    const isAlreadyStudent = user.allRoles.includes('student');
+                    return (
+                        <TableRow key={user.id}>
+                        <TableCell className="font-medium">{user.name}</TableCell>
+                        <TableCell>{user.email}</TableCell>
+                        <TableCell>{user.number ?? 'N/A'}</TableCell>
+                        <TableCell>
+                            <div className="flex flex-wrap gap-1">
+                            {user.allRoles.length > 0 ? user.allRoles.map((role) => (
+                                <Badge 
+                                key={role}
+                                variant={getRoleBadgeVariant(role)}
+                                className="capitalize"
+                                >
+                                {role.replace('_', ' ')}
+                                </Badge>
+                            )) : ( <Badge variant={getRoleBadgeVariant('employee')} className="capitalize">employee</Badge> )}
+                            </div>
+                        </TableCell>
+                        <TableCell>
+                           <div className="flex items-center gap-2">
+                                <Button asChild variant="outline" size="icon">
+                                    <Link href={`/admin/dashboard/employees/${user.docId}/edit`}>
+                                        <Pencil className="h-4 w-4" />
+                                        <span className="sr-only">Edit Employee</span>
+                                    </Link>
+                                </Button>
+                                {!isAlreadyStudent && <AddStudentRoleButton userId={user.docId} userName={user.name} />}
+                            </div>
+                        </TableCell>
+                        </TableRow>
+                    )
+                  })
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={7} className="h-24 text-center">
+                    <TableCell colSpan={5} className="h-24 text-center">
                       No employees or staff found.
                     </TableCell>
                   </TableRow>
@@ -231,6 +316,7 @@ export default async function ViewUsersPage() {
                   <TableHead>Email</TableHead>
                   <TableHead className="w-[180px]">User Number</TableHead>
                   <TableHead className="w-[180px]">Role</TableHead>
+                   <TableHead className="w-[200px]">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -253,11 +339,14 @@ export default async function ViewUsersPage() {
                           ))}
                         </div>
                       </TableCell>
+                      <TableCell>
+                        <AddStudentRoleButton userId={user.docId} userName={user.name} />
+                      </TableCell>
                     </TableRow>
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={4} className="h-24 text-center">
+                    <TableCell colSpan={5} className="h-24 text-center">
                       No general users found.
                     </TableCell>
                   </TableRow>

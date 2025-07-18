@@ -1,10 +1,11 @@
 
+
 'use server';
 
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
-import { collection, query, where, getDocs, addDoc, updateDoc, orderBy, limit, writeBatch, deleteField, doc, deleteDoc, getDoc } from 'firebase/firestore';
+import { collection, query, where, getDocs, addDoc, updateDoc, orderBy, limit, writeBatch, deleteField, doc, deleteDoc, getDoc, arrayUnion } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
 import { getCourses } from './courses/actions';
 import { getClasses } from './classes/actions';
@@ -219,6 +220,56 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
         };
     }
 }
+
+export async function addStudentRoleToUser(userId: string): Promise<UserState> {
+    if (!userId) {
+        return { error: 'User ID is missing.' };
+    }
+
+    try {
+        const userRef = doc(firestore, 'users', userId);
+        const userSnap = await getDoc(userRef);
+
+        if (!userSnap.exists()) {
+            return { error: 'User not found.' };
+        }
+
+        const userData = userSnap.data();
+        if (userData.roles && userData.roles.includes('student')) {
+            return { error: 'This user is already a student.' };
+        }
+        
+        const year = new Date().getFullYear();
+        const prefix = `Stu${year}`;
+        const studentsQuery = query(collection(firestore, 'users'), where('studentNumber', '>=', `${prefix}0000`), where('studentNumber', '<', `Stu${year + 1}0000`), orderBy('studentNumber', 'desc'), limit(1));
+        const studentsSnapshot = await getDocs(studentsQuery);
+        let newStudentNumber;
+
+        if (studentsSnapshot.empty) {
+            newStudentNumber = `${prefix}0001`;
+        } else {
+            const lastStudentNumber = studentsSnapshot.docs[0].data().studentNumber;
+            const lastSequence = parseInt(lastStudentNumber.substring(7), 10);
+            newStudentNumber = `${prefix}${(lastSequence + 1).toString().padStart(4, '0')}`;
+        }
+        
+        await updateDoc(userRef, {
+            roles: arrayUnion('student'),
+            studentNumber: newStudentNumber,
+        });
+
+        revalidatePath('/admin/dashboard/users');
+
+        return { message: `Successfully added student role to ${userData.name}. Their new student number is ${newStudentNumber}.` };
+    } catch (e) {
+        console.error('Error adding student role:', e);
+        if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
+            return { error: 'Database permission denied. Please check your Firestore security rules.' };
+        }
+        return { error: 'An unexpected error occurred.' };
+    }
+}
+
 
 export type UserData = {
   id: string;
