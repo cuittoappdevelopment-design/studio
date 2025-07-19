@@ -28,6 +28,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Combobox } from '../ui/combobox';
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -178,6 +179,11 @@ export default function AddPaymentForm({ students }: AddPaymentFormProps) {
         setScannedData(null);
     };
 
+    const studentOptions = students.map(student => ({
+        value: student.id,
+        label: `${student.name} (${student.studentNumber})`,
+    }));
+
     return (
         <>
         <Card>
@@ -226,17 +232,17 @@ export default function AddPaymentForm({ students }: AddPaymentFormProps) {
                     )}
                     
                     <input type="hidden" name="paymentSlipDataUri" value={capturedImageUri || ''} />
+                    <input type="hidden" name="studentId" value={selectedStudentId || ''} />
                                         
                     <div className="space-y-2">
                         <Label htmlFor="studentId">Student</Label>
-                        <Select name="studentId" required value={selectedStudentId} onValueChange={setSelectedStudentId}>
-                            <SelectTrigger id="studentId"><SelectValue placeholder="Select a student" /></SelectTrigger>
-                            <SelectContent>
-                                {students.map((student) => (
-                                    <SelectItem key={student.id} value={student.id}>{student.name} ({student.studentNumber})</SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
+                        <Combobox
+                            options={studentOptions}
+                            value={selectedStudentId}
+                            onSelect={setSelectedStudentId}
+                            placeholder="Select a student..."
+                            searchPlaceholder="Search students..."
+                        />
                         {state.errors?.studentId && <p className="text-sm font-medium text-destructive">{state.errors.studentId[0]}</p>}
                     </div>
 
