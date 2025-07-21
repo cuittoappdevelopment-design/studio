@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -41,8 +42,16 @@ export default function ForgotPasswordForm() {
       setSubmitted(true);
     } catch (err: any) {
         console.error("Firebase Password Reset Error: ", err);
-        // We still show a generic success message to prevent user enumeration.
-        setSubmitted(true);
+        // Provide more specific feedback for common errors.
+        if (err.code === 'auth/invalid-email') {
+             setError('The email address is not valid.');
+        } else if (err.code === 'auth/user-not-found') {
+             // For security, we still show the success message if the user is not found,
+             // to prevent email enumeration.
+             setSubmitted(true);
+        } else {
+            setError('An unexpected error occurred. Please check your Firebase setup and try again.');
+        }
     } finally {
         setLoading(false);
     }
@@ -65,7 +74,7 @@ export default function ForgotPasswordForm() {
           {error && (
             <Alert variant="destructive">
               <AlertCircle className="h-4 w-4" />
-              <AlertTitle>Invalid Email</AlertTitle>
+              <AlertTitle>Request Failed</AlertTitle>
               <AlertDescription>
                 {error}
               </AlertDescription>
