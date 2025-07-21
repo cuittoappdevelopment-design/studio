@@ -1,3 +1,4 @@
+
 import { Target } from 'lucide-react';
 import Link from 'next/link';
 import LoginForm from '@/components/auth/login-form';
@@ -32,6 +33,11 @@ export default async function LoginPage() {
           <Link href="/signup" className="font-medium text-primary hover:underline">
             Sign Up
           </Link>
+        </p>
+         <p className="mt-4 text-center text-sm text-muted-foreground">
+            <Link href="/" className="font-medium text-primary hover:underline">
+                Back to Home
+            </Link>
         </p>
       </div>
     </div>
