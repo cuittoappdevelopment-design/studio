@@ -21,6 +21,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Slider } from '@/components/ui/slider';
+import { PasswordInput } from '../ui/password-input';
 
 
 function SubmitButton() {
@@ -197,7 +198,7 @@ function UserForm({
             </div>
             <div className="space-y-2">
                 <Label htmlFor="student-password">Password</Label>
-                <Input id="student-password" name="password" type="password" placeholder="Required for new users" />
+                <PasswordInput id="student-password" name="password" placeholder="Required for new users" />
             </div>
              {capturedImageUri && (
                 <div className="space-y-2">

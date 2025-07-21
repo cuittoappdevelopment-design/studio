@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useActionState, useEffect } from 'react';
@@ -10,6 +11,7 @@ import { Label } from '@/components/ui/label';
 import { Loader2, UserPlus, AlertCircle } from 'lucide-react';
 import { signup, type State } from '@/app/signup/actions';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { PasswordInput } from '../ui/password-input';
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -113,10 +115,9 @@ export default function SignupForm() {
           </div>
           <div className="space-y-2">
             <Label htmlFor="password">Password</Label>
-            <Input
+            <PasswordInput
               id="password"
               name="password"
-              type="password"
               placeholder="••••••••"
               required
               aria-describedby="password-error"

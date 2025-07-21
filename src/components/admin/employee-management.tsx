@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useActionState, useEffect, useRef, useState } from 'react';
@@ -12,6 +13,7 @@ import { addUser, type UserState } from '@/app/admin/dashboard/actions';
 import { Checkbox } from '../ui/checkbox';
 import { Textarea } from '../ui/textarea';
 import { Separator } from '../ui/separator';
+import { PasswordInput } from '../ui/password-input';
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -128,7 +130,7 @@ function UserForm({ onCancel }: { onCancel: () => void }) {
         
         <div className="space-y-2">
             <Label htmlFor="employee-password">Password</Label>
-            <Input id="employee-password" name="password" type="password" placeholder="Required for new users" />
+            <PasswordInput id="employee-password" name="password" placeholder="Required for new users" />
         </div>
         <div className="flex items-center gap-4">
           <SubmitButton />

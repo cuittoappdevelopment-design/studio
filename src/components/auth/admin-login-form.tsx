@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useActionState, useEffect } from 'react';
@@ -11,6 +12,7 @@ import { Loader2, Shield, AlertCircle } from 'lucide-react';
 import { login, type State } from '@/app/admin/login/actions';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { PasswordInput } from '../ui/password-input';
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -81,10 +83,9 @@ export default function AdminLoginForm() {
           </div>
           <div className="space-y-2">
             <Label htmlFor="password">Password</Label>
-            <Input
+            <PasswordInput
               id="password"
               name="password"
-              type="password"
               placeholder="••••••••"
               required
               aria-describedby="password-error"
