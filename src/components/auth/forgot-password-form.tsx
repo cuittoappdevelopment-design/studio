@@ -1,70 +1,73 @@
 'use client';
 
-import { useActionState, useState, useEffect } from 'react';
-import { useFormStatus } from 'react-dom';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Loader2, AlertCircle, CheckCircle, Mail } from 'lucide-react';
-import { requestPasswordReset, type State } from '@/app/forgot-password/actions';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { auth } from '@/lib/firebase';
+import { sendPasswordResetEmail } from 'firebase/auth';
+import { z } from 'zod';
 
-function SubmitButton() {
-  const { pending } = useFormStatus();
+const ResetSchema = z.object({
+  email: z.string().email({ message: 'Please enter a valid email address.' }),
+});
 
-  return (
-    <Button type="submit" disabled={pending} className="w-full">
-      {pending ? (
-        <>
-          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-          Sending...
-        </>
-      ) : (
-        <>
-          <Mail className="mr-2 h-4 w-4" />
-          Send Reset Link
-        </>
-      )}
-    </Button>
-  );
-}
-
-const initialState: State = {
-  message: null,
-  errors: {},
-};
 
 export default function ForgotPasswordForm() {
-  const [state, formAction] = useActionState(requestPasswordReset, initialState);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
+  
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setError(null);
+    setLoading(true);
 
-  useEffect(() => {
-    if (state.message) {
-        setSubmitted(true);
+    const formData = new FormData(event.currentTarget);
+    const email = formData.get('email') as string;
+
+    const validatedFields = ResetSchema.safeParse({ email });
+    if (!validatedFields.success) {
+      setError(validatedFields.error.flatten().fieldErrors.email?.[0] || 'Invalid email address.');
+      setLoading(false);
+      return;
     }
-  }, [state.message])
+
+    try {
+      await sendPasswordResetEmail(auth, validatedFields.data.email);
+      setSubmitted(true);
+    } catch (err: any) {
+        console.error("Firebase Password Reset Error: ", err);
+        // We still show a generic success message to prevent user enumeration.
+        setSubmitted(true);
+    } finally {
+        setLoading(false);
+    }
+  };
 
   if (submitted) {
     return (
         <Alert variant="default" className="bg-green-50 border-green-200 text-green-800 dark:bg-green-950 dark:border-green-800 dark:text-green-200 [&>svg]:text-green-600">
             <CheckCircle className="h-4 w-4" />
             <AlertTitle>Request Sent</AlertTitle>
-            <AlertDescription>{state.message}</AlertDescription>
+            <AlertDescription>If an account with that email exists, a password reset link has been sent.</AlertDescription>
         </Alert>
     )
   }
 
   return (
     <Card>
-      <form action={formAction}>
+      <form onSubmit={handleSubmit}>
         <CardContent className="space-y-4 pt-6">
-          {state?.errors?.email && (
+          {error && (
             <Alert variant="destructive">
               <AlertCircle className="h-4 w-4" />
               <AlertTitle>Invalid Email</AlertTitle>
               <AlertDescription>
-                {state.errors.email[0]}
+                {error}
               </AlertDescription>
             </Alert>
           )}
@@ -78,15 +81,22 @@ export default function ForgotPasswordForm() {
               required
               aria-describedby="email-error"
             />
-            <div id="email-error" aria-live="polite" aria-atomic="true">
-              {state?.errors?.email &&
-                <p className="text-sm font-medium text-destructive">{state.errors.email[0]}</p>
-              }
-            </div>
           </div>
         </CardContent>
         <CardFooter>
-          <SubmitButton />
+          <Button type="submit" disabled={loading} className="w-full">
+            {loading ? (
+                <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                Sending...
+                </>
+            ) : (
+                <>
+                <Mail className="mr-2 h-4 w-4" />
+                Send Reset Link
+                </>
+            )}
+            </Button>
         </CardFooter>
       </form>
     </Card>
