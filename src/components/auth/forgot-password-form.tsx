@@ -43,14 +43,16 @@ export default function ForgotPasswordForm() {
     } catch (err: any) {
         console.error("Firebase Password Reset Error: ", err);
         // Provide more specific feedback for common errors.
-        if (err.code === 'auth/invalid-email') {
-             setError('The email address is not valid.');
+        if (err.code === 'auth/invalid-api-key') {
+            setError('Invalid Firebase API Key. Please check your .env file.');
+        } else if (err.code === 'auth/missing-continue-uri') {
+            setError('A "continue URL" is required. This may need to be configured in your Firebase Console.');
         } else if (err.code === 'auth/user-not-found') {
              // For security, we still show the success message if the user is not found,
              // to prevent email enumeration.
              setSubmitted(true);
         } else {
-            setError('An unexpected error occurred. Please check your Firebase setup and try again.');
+            setError(`An unexpected error occurred: ${err.message}. Please check the console for more details.`);
         }
     } finally {
         setLoading(false);
