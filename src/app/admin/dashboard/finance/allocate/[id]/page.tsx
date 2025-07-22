@@ -10,7 +10,8 @@ import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import AllocationForm from '@/components/admin/allocation-form';
-import { getCourses, type Course } from '../../../courses/actions';
+import { getClassesForStudent } from '../../../classes/actions';
+import { getCourseById } from '../../../courses/actions';
 
 export default async function AllocatePaymentPage({ params }: { params: { id: string }}) {
     const payment = await getPaymentById(params.id);
@@ -36,20 +37,22 @@ export default async function AllocatePaymentPage({ params }: { params: { id: st
         );
     }
 
-    const allCourses = await getCourses();
-    const coursesWithPrices = await getCoursesWithCurrentPrices();
-    const currentPsiraPrice = await getCurrentPsiraReportPrice();
+    const studentClassHistory = await getClassesForStudent(payment.studentId);
+    const courseBalances = await getCourseBalancesForStudent(payment.studentId, payment.id);
 
-    const coursesWithFullInfo = allCourses.map(course => {
-        const priceInfo = coursesWithPrices.find(cwp => cwp.id === course.id);
-        return {
-            ...course,
-            price: priceInfo?.price,
-        };
+    const enrolledCourseIds = new Set(studentClassHistory.map(cls => cls.courseId));
+    
+    // Fetch details for all courses to get names, codes, etc.
+    const allCoursesWithPrices = await getCoursesWithCurrentPrices();
+
+    // Filter to get only the courses the student is enrolled in and has a balance on.
+    const coursesToAllocate = allCoursesWithPrices.filter(course => {
+        const balance = courseBalances.get(course.id);
+        return enrolledCourseIds.has(course.id) && balance !== undefined && balance > 0.001;
     });
 
+    const currentPsiraPrice = await getCurrentPsiraReportPrice();
     const paidCourseIdsSet = new Set<string>(); // We will let the form handle displaying paid courses
-    const courseBalances = await getCourseBalancesForStudent(payment.studentId, payment.id);
 
     // Convert Map to a plain object for client component compatibility
     const courseBalancesObject = Object.fromEntries(courseBalances);
@@ -67,7 +70,7 @@ export default async function AllocatePaymentPage({ params }: { params: { id: st
                 </div>
                 <AllocationForm 
                     payment={payment} 
-                    courses={coursesWithFullInfo} 
+                    courses={coursesToAllocate} 
                     paidCourseIds={Array.from(paidCourseIdsSet)} 
                     courseBalances={courseBalancesObject}
                     currentPsiraPrice={currentPsiraPrice?.price}
