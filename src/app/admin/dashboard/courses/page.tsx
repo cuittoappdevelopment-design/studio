@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -6,7 +7,7 @@ import Image from 'next/image';
 import { getCourses, deleteCourse, type Course } from './actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button, buttonVariants } from '@/components/ui/button';
-import { BookCopy, PlusCircle, ArrowRight, Book, BookMarked, ClipboardCheck, Trash2, Tag, Pencil, Image as ImageIcon } from 'lucide-react';
+import { BookCopy, PlusCircle, ArrowRight, Book, BookMarked, ClipboardCheck, Trash2, Tag, Pencil, Image as ImageIcon, FileBadge } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -118,6 +119,12 @@ export default function CourseManagementPage() {
                     <Link href="/admin/dashboard/prices">
                         <Tag className="mr-2 h-4 w-4" />
                         Manage Course Prices
+                    </Link>
+                </Button>
+                <Button asChild variant="outline">
+                    <Link href="/admin/dashboard/psira-prices">
+                        <FileBadge className="mr-2 h-4 w-4" />
+                        PSIRA Report Prices
                     </Link>
                 </Button>
                 <Button asChild>
