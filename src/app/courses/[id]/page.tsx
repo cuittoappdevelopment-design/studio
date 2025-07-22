@@ -1,5 +1,6 @@
 
 import Link from 'next/link';
+import Image from 'next/image';
 import { Button } from '@/components/ui/button';
 import { Target, Menu, BookOpen, ClipboardCheck, Tag, CheckSquare, ListOrdered } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -131,52 +132,50 @@ export default async function CourseDetailPage({ params }: { params: { id: strin
       </header>
       <main className="flex-1 bg-background py-12 md:py-20">
         <section className="container px-4 md:px-6">
-          <div className="max-w-4xl mx-auto space-y-8">
-            <div>
-                <div className="flex items-center gap-2">
-                    <h1 className="text-4xl font-bold tracking-tighter sm:text-5xl font-headline text-primary">
-                      {course.name}
-                    </h1>
-                     {course.courseCode && <Badge variant="secondary" className="text-lg">{course.courseCode}</Badge>}
-                </div>
-                <p className="text-foreground/80 md:text-xl mt-4">
-                  {course.description || 'Detailed course information.'}
-                </p>
+          <div className="grid md:grid-cols-3 gap-8 max-w-5xl mx-auto">
+            <div className="md:col-span-1">
+                <Card className="overflow-hidden">
+                    <div className="relative h-64 w-full">
+                        <Image
+                            src={course.imageUrl || "https://placehold.co/600x400.png"}
+                            alt={course.name}
+                            fill
+                            className="object-cover"
+                        />
+                    </div>
+                    <CardContent className="p-4">
+                        <div className="space-y-3">
+                             <div className="flex items-center gap-2 text-lg">
+                                <Tag className="h-5 w-5 text-muted-foreground"/>
+                                <span className="text-muted-foreground font-semibold">
+                                    {currentPrice !== undefined ? `R ${currentPrice.toFixed(2)}` : 'Contact for price'}
+                                </span>
+                            </div>
+                            <Button asChild className="w-full text-base" size="lg">
+                                <Link href="/signup">Enroll Now</Link>
+                            </Button>
+                        </div>
+                    </CardContent>
+                </Card>
             </div>
-
-            <Card className="bg-muted/40">
-                <CardContent className="p-6 grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
-                    <div className="space-y-1">
-                        <ListOrdered className="h-8 w-8 mx-auto text-primary" />
-                        <p className="font-semibold text-lg">{(course.modules || []).length}</p>
-                        <p className="text-sm text-muted-foreground">Modules</p>
+            <div className="md:col-span-2 space-y-8">
+                <div>
+                    <div className="flex items-center gap-2">
+                        <h1 className="text-4xl font-bold tracking-tighter sm:text-5xl font-headline text-primary">
+                          {course.name}
+                        </h1>
+                         {course.courseCode && <Badge variant="secondary" className="text-lg">{course.courseCode}</Badge>}
                     </div>
-                     <div className="space-y-1">
-                        <CheckSquare className="h-8 w-8 mx-auto text-primary" />
-                        <p className="font-semibold text-lg">{(course.assignments || []).length}</p>
-                        <p className="text-sm text-muted-foreground">Assignments</p>
-                    </div>
-                     <div className="space-y-1">
-                        <Tag className="h-8 w-8 mx-auto text-primary" />
-                        <p className="font-semibold text-lg">
-                           {currentPrice !== undefined ? `R ${currentPrice.toFixed(2)}` : 'N/A'}
-                        </p>
-                        <p className="text-sm text-muted-foreground">Price</p>
-                    </div>
-                    <div className="space-y-1">
-                        <Button asChild className="w-full h-full text-base">
-                            <Link href="/signup">Enroll Now</Link>
-                        </Button>
-                    </div>
-                </CardContent>
-            </Card>
-
-            <Separator />
-            
-            <div className="grid md:grid-cols-2 gap-8">
+                    <p className="text-foreground/80 md:text-xl mt-4">
+                      {course.description || 'Detailed course information.'}
+                    </p>
+                </div>
+                
+                <Separator />
+                
                 <div className="space-y-4">
                     <h2 className="text-2xl font-semibold flex items-center gap-2">
-                        <BookOpen className="h-6 w-6" /> Modules
+                        <BookOpen className="h-6 w-6" /> Modules ({(course.modules || []).length})
                     </h2>
                      <Card>
                         <CardContent className="p-6">
@@ -201,7 +200,7 @@ export default async function CourseDetailPage({ params }: { params: { id: strin
                 </div>
                 <div className="space-y-4">
                     <h2 className="text-2xl font-semibold flex items-center gap-2">
-                        <ClipboardCheck className="h-6 w-6" /> Assignments
+                        <ClipboardCheck className="h-6 w-6" /> Assignments ({(course.assignments || []).length})
                     </h2>
                     <Card>
                         <CardContent className="p-6">
@@ -223,9 +222,8 @@ export default async function CourseDetailPage({ params }: { params: { id: strin
                         </CardContent>
                      </Card>
                 </div>
+              </div>
             </div>
-
-          </div>
         </section>
       </main>
       <footer className="py-6 w-full">
