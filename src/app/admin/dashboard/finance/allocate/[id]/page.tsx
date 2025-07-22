@@ -1,8 +1,10 @@
 
+
 'use server';
 
 import { getPaymentById, getCourseBalancesForStudent } from '../../actions';
 import { getCoursesWithCurrentPrices } from '../../../prices/actions';
+import { getCurrentPsiraReportPrice } from '../../../psira-prices/actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
@@ -36,8 +38,9 @@ export default async function AllocatePaymentPage({ params }: { params: { id: st
 
     const allCourses = await getCourses();
     const coursesWithPrices = await getCoursesWithCurrentPrices();
+    const currentPsiraPrice = await getCurrentPsiraReportPrice();
 
-    const coursesWithPsiraPrice = allCourses.map(course => {
+    const coursesWithFullInfo = allCourses.map(course => {
         const priceInfo = coursesWithPrices.find(cwp => cwp.id === course.id);
         return {
             ...course,
@@ -64,9 +67,10 @@ export default async function AllocatePaymentPage({ params }: { params: { id: st
                 </div>
                 <AllocationForm 
                     payment={payment} 
-                    courses={coursesWithPsiraPrice} 
+                    courses={coursesWithFullInfo} 
                     paidCourseIds={Array.from(paidCourseIdsSet)} 
                     courseBalances={courseBalancesObject}
+                    currentPsiraPrice={currentPsiraPrice?.price}
                 />
             </div>
         </div>

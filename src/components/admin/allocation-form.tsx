@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useActionState, useEffect, useState, useMemo } from 'react';
@@ -50,12 +51,14 @@ export default function AllocationForm({
     payment, 
     courses, 
     paidCourseIds = [], 
-    courseBalances = {} 
+    courseBalances = {},
+    currentPsiraPrice
 }: { 
     payment: Payment, 
     courses: (Course & { price?: number })[], 
     paidCourseIds: string[],
-    courseBalances?: Record<string, number> 
+    courseBalances?: Record<string, number>,
+    currentPsiraPrice?: number
 }) {
     const router = useRouter();
     const allocatePaymentAction = allocatePayment.bind(null, payment.id);
@@ -71,39 +74,49 @@ export default function AllocationForm({
         return courses.filter(c => paidCourseIdsSet.has(c.id));
     }, [courses, paidCourseIdsSet]);
 
-    const { breakdown: allocationBreakdown, totalAllocated, paymentBalance } = useMemo(() => {
+    const { breakdown, totalAllocated, paymentBalance } = useMemo(() => {
         let remainingPayment = payment.amount;
-        const breakdown = selectedCourses.map(course => {
+        const breakdownItems: any[] = [];
+        
+        selectedCourses.forEach(course => {
             const coursePrice = course.price || 0;
-            const psiraPrice = includePsira[course.id] ? (course.psiraPrice || 0) : 0;
-            const totalCourseCost = coursePrice + psiraPrice;
-            
-            // Get outstanding balance for the course fee only
             const outstandingBalance = courseBalances[course.id] ?? coursePrice;
-            const totalOwedForThisAllocation = outstandingBalance + psiraPrice;
+            const courseAmountToAllocate = Math.min(outstandingBalance, remainingPayment);
             
-            const allocatedNow = Math.min(totalOwedForThisAllocation, remainingPayment);
-            const newCourseBalance = totalOwedForThisAllocation - allocatedNow;
-            remainingPayment -= allocatedNow;
-
-            return {
+            breakdownItems.push({
                 ...course,
-                allocatedNow,
-                courseBalance: newCourseBalance,
-                outstandingBalanceBefore: totalOwedForThisAllocation,
+                isPsiraFee: false,
+                allocatedNow: courseAmountToAllocate,
+                courseBalance: outstandingBalance - courseAmountToAllocate,
+                outstandingBalanceBefore: outstandingBalance,
                 price: coursePrice,
-                psiraPrice: psiraPrice,
-                isPsiraIncluded: includePsira[course.id] || false,
-            };
+            });
+            remainingPayment -= courseAmountToAllocate;
+            
+            if (includePsira[course.id] && currentPsiraPrice && remainingPayment > 0.001) {
+                const psiraFee = currentPsiraPrice;
+                const psiraAmountToAllocate = Math.min(psiraFee, remainingPayment);
+                
+                breakdownItems.push({
+                    id: `${course.id}_psira`,
+                    name: `PSIRA Report Fee (${course.name})`,
+                    isPsiraFee: true,
+                    allocatedNow: psiraAmountToAllocate,
+                    courseBalance: psiraFee - psiraAmountToAllocate,
+                    outstandingBalanceBefore: psiraFee,
+                    price: psiraFee,
+                });
+                remainingPayment -= psiraAmountToAllocate;
+            }
         });
 
-        const totalAllocated = breakdown.reduce((sum, item) => sum + item.allocatedNow, 0);
+        const totalAllocated = breakdownItems.reduce((sum, item) => sum + item.allocatedNow, 0);
         const paymentBalance = payment.amount - totalAllocated;
 
-        return { breakdown, totalAllocated, paymentBalance };
-    }, [selectedCourses, payment.amount, courseBalances, includePsira]);
+        return { breakdown: breakdownItems, totalAllocated, paymentBalance };
+    }, [selectedCourses, payment.amount, courseBalances, includePsira, currentPsiraPrice]);
 
-    const totalCoursePrice = allocationBreakdown.reduce((sum, item) => sum + item.outstandingBalanceBefore, 0);
+    const totalCoursePrice = breakdown.reduce((sum, item) => sum + item.outstandingBalanceBefore, 0);
     const isOverAllocationAttempt = totalCoursePrice > payment.amount;
 
     useEffect(() => {
@@ -202,7 +215,7 @@ export default function AllocationForm({
                                 <SelectContent>
                                     {availableCourses.length > 0 ? availableCourses.map(course => (
                                         <SelectItem key={course.id} value={course.id}>
-                                            {course.name} (Price: {course.price?.toFixed(2)}{course.psiraPrice ? `, PSIRA: ${course.psiraPrice.toFixed(2)}` : ''})
+                                            {course.name} (Price: {course.price?.toFixed(2)}{currentPsiraPrice ? `, PSIRA: ${currentPsiraPrice.toFixed(2)}` : ''})
                                         </SelectItem>
                                     )) : <div className="p-4 text-sm text-muted-foreground">No more available courses with prices.</div>}
                                 </SelectContent>
@@ -223,16 +236,16 @@ export default function AllocationForm({
 
                     <div className="mt-4 space-y-2">
                         <h4 className="font-medium">Courses to Allocate</h4>
-                        {allocationBreakdown.length > 0 ? (
+                        {breakdown.length > 0 ? (
                             <div className="border rounded-md p-2 space-y-2">
-                                {allocationBreakdown.map(course => (
+                                {selectedCourses.map(course => (
                                     <div key={course.id} className="flex items-center justify-between p-1">
                                         <div>
                                             <p className="font-medium">{course.name}</p>
                                             <p className="text-xs text-muted-foreground">
-                                                Price: {(course.price || 0).toFixed(2)} {course.psiraPrice ? `+ PSIRA: ${course.psiraPrice.toFixed(2)}` : ''} / Owed: {course.outstandingBalanceBefore.toFixed(2)} / Allocated: {course.allocatedNow.toFixed(2)} / <span className={cn(course.courseBalance <= 0.001 && 'text-green-600 font-semibold')}>Balance: {course.courseBalance.toFixed(2)}</span>
+                                                Price: {(course.price || 0).toFixed(2)}
                                             </p>
-                                             {course.psiraPrice && (
+                                             {currentPsiraPrice && (
                                                 <div className="flex items-center space-x-2 mt-1.5">
                                                     <Checkbox
                                                         id={`psira-${course.id}`}
@@ -240,7 +253,7 @@ export default function AllocationForm({
                                                         onCheckedChange={(checked) => handlePsiraToggle(course.id, !!checked)}
                                                     />
                                                     <Label htmlFor={`psira-${course.id}`} className="text-xs font-normal">
-                                                        Include PSIRA Fee ({course.psiraPrice.toFixed(2)})
+                                                        Include PSIRA Fee ({currentPsiraPrice.toFixed(2)})
                                                     </Label>
                                                 </div>
                                             )}
@@ -263,7 +276,7 @@ export default function AllocationForm({
                            <AlertCircle className="h-4 w-4" />
                            <AlertTitle>Partial Allocation Warning</AlertTitle>
                            <AlertDescription>
-                               The total course price exceeds the payment amount. Payment will be allocated sequentially. The last course may be partially paid.
+                               The total cost exceeds the payment amount. Payment will be allocated sequentially. Some items may be partially paid.
                            </AlertDescription>
                        </Alert>
                     )}

@@ -1,4 +1,5 @@
 
+
 'use server';
 
 import type { Payment, AllocatedCourse } from '@/app/admin/dashboard/finance/actions';
@@ -6,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { format, parseISO } from 'date-fns';
 import { cn } from '@/lib/utils';
+import { Badge } from '../ui/badge';
 
 interface AllocationHistoryListProps {
     title: string;
@@ -65,14 +67,13 @@ export default async function AllocationHistoryList({
                 <Table>
                     <TableHeader>
                         <TableRow>
-                            <TableHead>Course</TableHead>
-                            <TableHead>Student Number</TableHead>
-                            <TableHead className="text-right">Course Price</TableHead>
+                            <TableHead>Item</TableHead>
+                            <TableHead>Student</TableHead>
+                            <TableHead className="text-right">Full Price</TableHead>
                             <TableHead className="text-right">Amount Allocated</TableHead>
-                            <TableHead>Allocation Date</TableHead>
-                            <TableHead>Allocation Code</TableHead>
-                            <TableHead>Payment Code</TableHead>
-                            <TableHead className="text-right">Course Balance</TableHead>
+                            <TableHead>Date</TableHead>
+                            <TableHead>Codes</TableHead>
+                            <TableHead className="text-right">Balance</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -85,6 +86,7 @@ export default async function AllocationHistoryList({
                                 <TableRow key={allocation.allocationId || `${allocation.payment.id}-${allocation.courseId}-${index}`}>
                                     <TableCell className="font-medium">
                                         {allocation.courseName}
+                                        {allocation.isPsiraFee && <Badge variant="secondary" className="ml-2">PSIRA Fee</Badge>}
                                     </TableCell>
                                     <TableCell>
                                         <div className="font-medium">{allocation.payment.studentNumber}</div>
@@ -98,11 +100,9 @@ export default async function AllocationHistoryList({
                                     <TableCell>
                                         {allocation.payment.allocatedAt ? format(parseISO(allocation.payment.allocatedAt), 'dd MMM yyyy') : 'N/A'}
                                     </TableCell>
-                                    <TableCell className="font-mono">
-                                        {allocation.allocationId ?? 'N/A'}
-                                    </TableCell>
-                                    <TableCell className="font-mono">
-                                        {allocation.payment.paymentNumber ?? 'N/A'}
+                                    <TableCell className="font-mono text-xs">
+                                        <div title="Allocation Code">ALC: {allocation.allocationId ?? 'N/A'}</div>
+                                        <div title="Payment Code">PMT: {allocation.payment.paymentNumber ?? 'N/A'}</div>
                                     </TableCell>
                                     <TableCell className="text-right">
                                         <span className={cn('font-mono', 

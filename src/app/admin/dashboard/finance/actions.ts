@@ -1,4 +1,5 @@
 
+
 'use server';
 
 import { z } from 'zod';
@@ -9,16 +10,16 @@ import type { UserData } from '../actions';
 import { getCoursesWithCurrentPrices, type CourseWithPrice } from '../prices/actions';
 import { getCourseById } from '../courses/actions';
 import { format, parseISO } from 'date-fns';
+import { getCurrentPsiraReportPrice } from '../psira-prices/actions';
 
 // --- Types ---
 export type AllocatedCourse = {
     allocationId: string;
-    courseId: string;
+    courseId: string; // Will be 'PSIRA_REPORT' for PSIRA fees
     courseName: string;
     coursePrice: number;
     allocatedAmount: number;
-    psiraPrice?: number;
-    isPsiraIncluded?: boolean;
+    isPsiraFee?: boolean;
 };
 
 export type Payment = {
@@ -209,34 +210,23 @@ export async function allocatePayment(paymentId: string, prevState: AllocationSt
         const paymentAmount = paymentData.amount;
         
         const coursesWithPrices = await getCoursesWithCurrentPrices();
-
-        const courseBalances = await getCourseBalancesForStudent(paymentData.studentId, paymentId);
-
-        const coursesToAllocate = courseIds
-            .map(id => coursesWithPrices.find(c => c.id === id && c.price !== undefined))
-            .filter((c): c is (CourseWithPrice & { price: number }) => !!c);
-        
-        if (coursesToAllocate.length !== courseIds.length) {
-            return { error: 'One or more selected courses were not found or have no current price.' };
-        }
+        const currentPsiraPrice = await getCurrentPsiraReportPrice();
 
         let remainingPayment = paymentAmount;
         const allocationData: AllocatedCourse[] = [];
+        const paymentNumberStr = String(paymentData.paymentNumber || '0').padStart(5, '0');
 
-        for (const course of coursesToAllocate) {
+        for (const courseId of courseIds) {
             if (remainingPayment <= 0.001) break;
 
+            const course = coursesWithPrices.find(c => c.id === courseId && c.price !== undefined);
+            if (!course) continue;
+
             const coursePrice = course.price!;
-            const isPsiraIncluded = rawData[`includePsira_${course.id}`] === 'true';
-            const psiraPrice = isPsiraIncluded ? (course.psiraPrice || 0) : 0;
-            
-            const amountOwedForCourseFee = courseBalances.get(course.id) ?? coursePrice;
-            const amountOwed = amountOwedForCourseFee + psiraPrice;
-            
-            const amountToAllocate = Math.min(amountOwed, remainingPayment);
+            const amountToAllocate = Math.min(coursePrice, remainingPayment);
 
             const courseCodePart = course.courseCode || course.id.substring(0, 3);
-            const allocationId = `ALC${String(paymentData.paymentNumber || '0').padStart(5, '0')}-${courseCodePart}`.toUpperCase();
+            const allocationId = `ALC${paymentNumberStr}-${courseCodePart}`.toUpperCase();
 
             allocationData.push({
                 allocationId,
@@ -244,11 +234,27 @@ export async function allocatePayment(paymentId: string, prevState: AllocationSt
                 courseName: course.name,
                 coursePrice: coursePrice,
                 allocatedAmount: amountToAllocate,
-                psiraPrice: course.psiraPrice,
-                isPsiraIncluded,
             });
-
             remainingPayment -= amountToAllocate;
+
+            // Handle PSIRA fee if checked and there's a valid price
+            const isPsiraIncluded = rawData[`includePsira_${course.id}`] === 'true';
+            if (isPsiraIncluded && currentPsiraPrice && remainingPayment > 0.001) {
+                const psiraFee = currentPsiraPrice.price;
+                const psiraAmountToAllocate = Math.min(psiraFee, remainingPayment);
+                
+                const psiraAllocationId = `ALC${paymentNumberStr}-PSIRA-${courseCodePart}`.toUpperCase();
+                
+                allocationData.push({
+                    allocationId: psiraAllocationId,
+                    courseId: 'PSIRA_REPORT',
+                    courseName: `PSIRA Course Report Fee for ${course.name}`,
+                    coursePrice: psiraFee,
+                    allocatedAmount: psiraAmountToAllocate,
+                    isPsiraFee: true,
+                });
+                remainingPayment -= psiraAmountToAllocate;
+            }
         }
 
         await updateDoc(paymentRef, {
@@ -302,38 +308,20 @@ export async function updatePayment(paymentId: string, prevState: PaymentActionS
         updateData.paymentSlipDataUri = paymentSlipDataUri;
     }
 
+    // Re-allocation logic simplified for amount change
     if (paymentData.allocated && paymentData.amount !== newAmount) {
         let remainingPayment = newAmount;
         const newAllocationData: AllocatedCourse[] = [];
         
-        const courseBalances = await getCourseBalancesForStudent(paymentData.studentId, paymentId);
-        
-        const coursesToReallocatePromises = (paymentData.courses || []).map(async (course) => {
-            const courseData = await getCourseById(course.courseId);
-            const coursePriceData = await getCoursesWithCurrentPrices();
-            const currentCourseData = coursePriceData.find(c => c.id === course.courseId);
-            return {
-                ...course,
-                ...courseData,
-                price: currentCourseData?.price
-            };
-        });
-        
-        const coursesToReallocate = (await Promise.all(coursesToReallocatePromises)).filter(c => c !== null);
+        const coursesToReallocate = (paymentData.courses || []);
 
-        for (const course of coursesToReallocate) {
-            if (!course) continue;
-            const coursePrice = course.price ?? course.coursePrice;
-            const isPsiraIncluded = course.isPsiraIncluded || false;
-            const psiraPrice = isPsiraIncluded ? (course.psiraPrice || 0) : 0;
+        for (const allocation of coursesToReallocate) {
+            if (remainingPayment <= 0.001) break;
             
-            const amountOwedForCourseFee = courseBalances.get(course.id) ?? coursePrice;
-            const amountOwed = amountOwedForCourseFee + psiraPrice;
-            
-            const amountToAllocate = Math.min(amountOwed > 0 ? amountOwed : 0, remainingPayment > 0 ? remainingPayment : 0);
+            const amountToAllocate = Math.min(allocation.coursePrice, remainingPayment);
 
             newAllocationData.push({
-                ...course,
+                ...allocation,
                 allocatedAmount: amountToAllocate,
             });
 
@@ -406,20 +394,17 @@ export async function getFullyPaidCourseIdsForStudent(studentId: string, payment
         });
         
         const coursesWithCurrentPrices = await getCoursesWithCurrentPrices();
-        const currentPricesMap = new Map<string, { price: number, psiraPrice?: number }>();
+        const currentPricesMap = new Map<string, { price: number }>();
         coursesWithCurrentPrices.forEach(course => {
             if (course.price !== undefined) {
-                currentPricesMap.set(course.id, { price: course.price, psiraPrice: course.psiraPrice });
+                currentPricesMap.set(course.id, { price: course.price });
             }
         });
 
         for (const [courseId, totalPaid] of coursePaymentTotals.entries()) {
             const courseInfo = currentPricesMap.get(courseId);
             if (courseInfo) {
-                // To be fully paid, the total paid must cover the course price and the PSIRA price if applicable.
-                // Since we don't know from past allocations if PSIRA was included, we check against the max possible cost.
-                const maxCost = courseInfo.price + (courseInfo.psiraPrice || 0);
-                if (totalPaid >= maxCost - 0.001) {
+                if (totalPaid >= courseInfo.price - 0.001) {
                     fullyPaidCourseIds.add(courseId);
                 }
             }
@@ -449,15 +434,9 @@ export async function getCourseBalancesForStudent(studentId: string, paymentIdTo
             if (doc.id === paymentIdToExclude) return;
             const payment = doc.data() as Payment;
             (payment.courses || []).forEach(allocation => {
+                if(allocation.isPsiraFee) return; // Don't count PSIRA payments towards course balance
                 const currentTotal = coursePaymentTotals.get(allocation.courseId) || 0;
-                
-                let amountToCount = allocation.allocatedAmount;
-                // If psira was included, we must subtract it from the allocation to get the balance *for the course fee only*.
-                if (allocation.isPsiraIncluded && allocation.psiraPrice) {
-                    amountToCount -= allocation.psiraPrice;
-                }
-                
-                coursePaymentTotals.set(allocation.courseId, currentTotal + amountToCount);
+                coursePaymentTotals.set(allocation.courseId, currentTotal + allocation.allocatedAmount);
             });
         });
 
