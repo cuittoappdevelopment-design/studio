@@ -1,111 +1,43 @@
+
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // Helper Functions
-    function isSignedIn() {
-      return request.auth != null;
-    }
-
-    function isUser(userId) {
-      return isSignedIn() && request.auth.uid == userId;
-    }
-
-    function getRoles() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.roles;
-    }
-
-    function isAdmin() {
-      return isSignedIn() && 'admin' in getRoles();
-    }
     
-    function isSupervisor() {
-      return isSignedIn() && ('admin' in getRoles() || 'supervisor' in getRoles());
+    // Allow admin users full access to all collections
+    match /{document=**} {
+      allow read, write: if request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.roles[0] == 'admin';
     }
 
-    function isAdminClerk() {
-      return isSignedIn() && ('admin' in getRoles() || 'supervisor' in getRoles() || 'admin_clerk' in getRoles());
-    }
-    
-    // PUBLIC-READABLE COLLECTIONS
-    // Anyone can read courses and their prices for the public-facing site.
+    // Allow public read access to courses
     match /courses/{courseId} {
-      allow read: if true;
-      allow write: if isSupervisor();
+      allow get: if true;
     }
+    
+    // Allow public read access to course prices
     match /coursePrices/{priceId} {
-      allow read: if true;
-      allow write: if isSupervisor();
-    }
-    match /modules/{moduleId} {
-      allow read: if true;
-      allow write: if isSupervisor();
-    }
-    match /assignments/{assignmentId} {
-      allow read: if true;
-      allow write: if isSupervisor();
-    }
-    
-    // SETTINGS
-    // Company details are public for UI elements.
-    // Roles can only be read/written by admins.
-    match /settings/{docId} {
-       allow read: if docId == 'companyDetails';
-       allow write: if isAdmin();
-       allow read: if docId == 'rolesAndPermissions' && isAdmin();
-    }
-    
-    // USERS COLLECTION
-    match /users/{userId} {
-      // Anyone can sign up.
-      allow create: if true;
-      
-      // Only the user themselves or an admin can read their full document.
-      allow read: if isUser(userId) || isSupervisor();
-      
-      // The user or an admin/supervisor can update the user document.
-      allow update: if isUser(userId) || isSupervisor();
-      
-      // Only admins can delete users.
-      allow delete: if isAdmin();
-    }
-    
-    // This rule allows specific queries on the users collection needed by the app.
-    // It's crucial for functions like admin login and user search.
-    match /users/{userId} {
-        // Allows fetching ALL users, but only for an authenticated admin/supervisor/clerk.
-        // This is for the main user/student/employee list pages.
-        allow list: if isAdminClerk();
-    }
-    
-    // CLASSES & RESULTS
-    // - Reading classes requires admin clerk/supervisor access.
-    // - Writing to classes (enrolling, etc.) requires supervisor access.
-    // - Reading results is limited to supervisors.
-    match /classes/{classId} {
-        allow read, write: if isSupervisor();
-    }
-    match /classResults/{resultId} {
-        allow read, write: if isSupervisor();
-    }
-    
-    // PAYMENTS
-    // Only admins can manage financial data.
-    match /payments/{paymentId} {
-      allow read, write, delete: if isAdmin();
+      allow get: if true;
     }
 
-    // COUNTERS & OTHER COLLECTIONS
-    // Only admins can manage these system-level collections.
-    match /counters/{counterId} {
-      allow read, write: if isAdmin();
+    // Allow public read access to modules
+    match /modules/{moduleId} {
+      allow get: if true;
     }
-    match /sampleDocuments/{docId} {
-        allow read, write, delete: if isSupervisor();
+
+    // Allow public read access to company details
+    match /settings/companyDetails {
+      allow get: if true;
     }
-    match /attendance/{day} {
-        allow read, write: if isAdminClerk();
+
+    // Allow authenticated users to read and write to the psiraReportPrices collection
+    match /psiraReportPrices/{priceId} {
+      allow read, write: if request.auth != null;
+    }
+    
+    // Allow users to be created
+    match /users/{userId} {
+      allow create: if true;
+      allow read, update, delete: if request.auth != null && request.auth.uid == userId;
     }
   }
 }
