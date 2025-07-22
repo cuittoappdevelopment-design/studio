@@ -63,6 +63,7 @@ export async function addCoursePrice(courseId: string, prevState: CoursePriceAct
         await addDoc(collection(firestore, 'coursePrices'), priceData);
         
         revalidatePath(`/admin/dashboard/prices/${courseId}`);
+        revalidatePath('/courses', 'layout'); // Revalidate public pages
         return { message: `New price has been successfully added.` };
     } catch (e) {
         console.error('Error adding course price:', e);
@@ -105,6 +106,7 @@ export async function updateCoursePrice(priceId: string, prevState: CoursePriceU
         const courseId = priceSnap.data().courseId;
         revalidatePath(`/admin/dashboard/prices/${courseId}`);
         revalidatePath(`/admin/dashboard/prices/edit/${priceId}`);
+        revalidatePath('/courses', 'layout'); // Revalidate public pages
 
         return { message: 'Price updated successfully.' };
     } catch (e) {
