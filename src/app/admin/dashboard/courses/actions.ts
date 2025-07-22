@@ -1,4 +1,5 @@
 
+
 'use server';
 
 import { z } from 'zod';
@@ -17,10 +18,18 @@ const CourseSchema = z.object({
   validFrom: z.string().min(1, 'Effective date is required.'),
 });
 
+const UpdateCourseSchema = z.object({
+  name: z.string().min(1, 'Course name is required.'),
+  description: z.string().optional(),
+  imageUrl: z.string().optional(),
+});
+
+
 export type Course = z.infer<typeof CourseSchema> & {
     id: string;
     modules?: Module[];
     assignments?: Assignment[];
+    imageUrl?: string;
 };
 
 // --- Module Schema and Type ---
@@ -130,6 +139,7 @@ export async function addCourse(prevState: CourseActionState, formData: FormData
             courseCode,
             modules: [],
             assignments: [],
+            imageUrl: '',
         };
         const courseRef = await addDoc(collection(firestore, 'courses'), courseData);
 
@@ -154,6 +164,61 @@ export async function addCourse(prevState: CourseActionState, formData: FormData
     }
 }
 
+/**
+ * Updates an existing course's details, including its image.
+ */
+export async function updateCourse(courseId: string, prevState: CourseActionState, formData: FormData): Promise<CourseActionState> {
+    const rawData: { [key: string]: any } = {
+        name: formData.get('name'),
+        description: formData.get('description'),
+    };
+    
+    const imageFile = formData.get('image') as File | undefined;
+    if (imageFile && imageFile.size > 0) {
+        if (!imageFile.type.startsWith('image/')) {
+            return { error: 'Invalid file type. Please upload an image.' };
+        }
+        if (imageFile.size > 4 * 1024 * 1024) { // 4MB limit
+            return { error: 'File is too large. Please upload an image under 4MB.' };
+        }
+        try {
+            const buffer = await imageFile.arrayBuffer();
+            const base64 = Buffer.from(buffer).toString('base64');
+            rawData.imageUrl = `data:${imageFile.type};base64,${base64}`;
+        } catch (e) {
+            console.error('Error processing image upload:', e);
+            return { error: 'Failed to process image file.' };
+        }
+    }
+
+    const validatedFields = UpdateCourseSchema.safeParse(rawData);
+
+    if (!validatedFields.success) {
+        return {
+            error: 'Invalid course data.',
+            errors: validatedFields.error.flatten().fieldErrors,
+        };
+    }
+
+    try {
+        const courseRef = doc(firestore, 'courses', courseId);
+        await updateDoc(courseRef, validatedFields.data);
+
+        revalidatePath('/admin/dashboard/courses');
+        revalidatePath(`/admin/dashboard/courses/${courseId}/edit`);
+        revalidatePath(`/courses`);
+        revalidatePath(`/courses/${courseId}`);
+
+        return { message: 'Course updated successfully.' };
+    } catch (e) {
+        console.error('Error updating course:', e);
+        if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
+            return { error: 'Database permission denied. Please check your Firestore security rules.' };
+        }
+        return { error: 'An unexpected error occurred.' };
+    }
+}
+
 
 /**
  * Fetches all courses from the database.
@@ -168,6 +233,7 @@ export async function getCourses(): Promise<Course[]> {
             courseCode: doc.data().courseCode,
             modules: doc.data().modules || [],
             assignments: doc.data().assignments || [],
+            imageUrl: doc.data().imageUrl,
         }));
         return coursesList as Course[];
     } catch (e) {
@@ -193,6 +259,7 @@ export async function getCourseById(id: string): Promise<Course | null> {
                 courseCode: data.courseCode,
                 modules: data.modules || [],
                 assignments: data.assignments || [],
+                imageUrl: data.imageUrl,
             } as Course;
         }
         return null;

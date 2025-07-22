@@ -2,10 +2,11 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { getCourses, deleteCourse, type Course } from './actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button, buttonVariants } from '@/components/ui/button';
-import { BookCopy, PlusCircle, ArrowRight, Book, BookMarked, ClipboardCheck, Trash2, Tag } from 'lucide-react';
+import { BookCopy, PlusCircle, ArrowRight, Book, BookMarked, ClipboardCheck, Trash2, Tag, Pencil, Image as ImageIcon } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -144,7 +145,13 @@ export default function CourseManagementPage() {
                         {courses.map(course => (
                            <div key={course.id} className="flex items-center justify-between p-4 border rounded-lg gap-4">
                                 <div className="flex items-center gap-4 flex-grow">
-                                    <Book className="h-6 w-6 text-primary" />
+                                    {course.imageUrl ? (
+                                        <Image src={course.imageUrl} alt={course.name} width={64} height={64} className="rounded-md object-cover h-16 w-16" />
+                                    ) : (
+                                        <div className="h-16 w-16 bg-muted rounded-md flex items-center justify-center">
+                                            <ImageIcon className="h-8 w-8 text-muted-foreground" />
+                                        </div>
+                                    )}
                                     <div>
                                         <div className="flex items-center gap-2">
                                             <p className="font-semibold">{course.name}</p>
@@ -156,7 +163,13 @@ export default function CourseManagementPage() {
                                 <div className="flex items-center gap-2 flex-shrink-0">
                                     <Button asChild variant="outline" size="sm">
                                         <Link href={`/admin/dashboard/courses/${course.id}`}>
-                                            Manage <ArrowRight className="ml-2 h-4 w-4" />
+                                            Manage Content <ArrowRight className="ml-2 h-4 w-4" />
+                                        </Link>
+                                    </Button>
+                                    <Button asChild variant="outline" size="sm">
+                                        <Link href={`/admin/dashboard/courses/${course.id}/edit`}>
+                                            <Pencil className="ml-2 h-4 w-4" />
+                                            Edit
                                         </Link>
                                     </Button>
                                     {canDelete && (
