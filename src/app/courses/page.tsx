@@ -14,6 +14,17 @@ export default async function CoursesPage() {
   const appName = companyDetails?.appName || 'CuittoTraining';
   const courses = await getCoursesWithCurrentPrices();
 
+  const getCourseHint = (courseName: string): string => {
+      const upperCaseName = courseName.toUpperCase();
+      if (upperCaseName.includes("AR")) return "armed response";
+      if (upperCaseName.includes("GRADE A")) return "security supervisor";
+      if (upperCaseName.includes("GRADE B")) return "security technology";
+      if (upperCaseName.includes("GRADE C")) return "emergency services";
+      if (upperCaseName.includes("GRADE D")) return "access control";
+      if (upperCaseName.includes("GRADE E")) return "security training";
+      return "education training";
+  }
+
   return (
     <div className="flex flex-col min-h-screen">
       <header className="container mx-auto px-4 sm:px-6 lg:px-8 py-4">
@@ -108,7 +119,7 @@ export default async function CoursesPage() {
                             alt={course.name}
                             fill
                             className="object-cover"
-                            data-ai-hint="education training"
+                            data-ai-hint={getCourseHint(course.name)}
                         />
                     </div>
                     <CardHeader>
