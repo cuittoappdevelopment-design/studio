@@ -1,10 +1,12 @@
 
+
 'use server';
 
 import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
 import { collection, addDoc, getDocs, doc, getDoc, updateDoc } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
+import { parseISO } from 'date-fns';
 
 const PsiraReportPriceSchema = z.object({
   price: z.coerce.number().positive('Price must be a positive number.'),
@@ -80,6 +82,27 @@ export async function getPsiraReportPrices(): Promise<PsiraReportPrice[]> {
     } catch (e) {
         console.error('Error fetching PSIRA report prices:', e);
         return [];
+    }
+}
+
+export async function getCurrentPsiraReportPrice(): Promise<PsiraReportPrice | null> {
+    try {
+        const prices = await getPsiraReportPrices();
+        if (prices.length === 0) {
+            return null;
+        }
+
+        const now = new Date();
+        const validPrices = prices.filter(p => parseISO(p.validFrom) <= now);
+        
+        if (validPrices.length > 0) {
+            return validPrices[0];
+        }
+
+        return null;
+    } catch (e) {
+        console.error('Error fetching current PSIRA report price:', e);
+        return null;
     }
 }
 

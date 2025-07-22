@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { getCompanyDetails } from '@/app/admin/dashboard/company/actions';
 import { getCoursesWithCurrentPrices } from '@/app/admin/dashboard/prices/actions';
+import { getCurrentPsiraReportPrice } from '@/app/admin/dashboard/psira-prices/actions';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { Separator } from '@/components/ui/separator';
 
@@ -15,16 +16,16 @@ export default async function CoursesPage() {
   const companyDetails = await getCompanyDetails();
   const appName = companyDetails?.appName || 'CuittoTraining';
   const courses = await getCoursesWithCurrentPrices();
+  const currentPsiraPrice = await getCurrentPsiraReportPrice();
 
   const gradeOrder = ['E', 'D', 'C', 'B', 'A', 'AR'];
   const sortedCourses = courses.sort((a, b) => {
     const gradeA = a.courseCode ? gradeOrder.indexOf(a.courseCode.toUpperCase()) : -1;
     const gradeB = b.courseCode ? gradeOrder.indexOf(b.courseCode.toUpperCase()) : -1;
 
-    // Handle cases where a course might not have a grade code or a standard one
-    if (gradeA === -1 && gradeB === -1) return a.name.localeCompare(b.name); // Sort alphabetically if both are ungraded
-    if (gradeA === -1) return 1; // Ungraded courses go to the end
-    if (gradeB === -1) return -1; // Ungraded courses go to the end
+    if (gradeA === -1 && gradeB === -1) return a.name.localeCompare(b.name);
+    if (gradeA === -1) return 1;
+    if (gradeB === -1) return -1;
 
     return gradeA - gradeB;
   });
@@ -46,7 +47,6 @@ export default async function CoursesPage() {
         <div className="flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2">
               {companyDetails?.logoUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={companyDetails.logoUrl}
                   alt={`${appName} Logo`}
@@ -126,7 +126,8 @@ export default async function CoursesPage() {
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
              {sortedCourses.length > 0 ? (
                 sortedCourses.map((course) => {
-                    const totalPrice = (course.price || 0) + (course.psiraPrice || 0);
+                    const psiraPrice = currentPsiraPrice?.price || 0;
+                    const totalPrice = (course.price || 0) + psiraPrice;
                     return (
                         <Link key={course.id} href={`/courses/${course.id}`} className="flex flex-col">
                         <Card className="flex-1 flex flex-col overflow-hidden transition-all hover:shadow-lg hover:-translate-y-1">
@@ -159,10 +160,10 @@ export default async function CoursesPage() {
                                             <span className="font-mono">R {course.price.toFixed(2)}</span>
                                         </div>
                                     )}
-                                     {course.psiraPrice !== undefined && course.psiraPrice > 0 && (
+                                     {psiraPrice > 0 && (
                                         <div className="flex justify-between items-center text-muted-foreground">
-                                            <span>PSIRA Price:</span>
-                                            <span className="font-mono">R {course.psiraPrice.toFixed(2)}</span>
+                                            <span>PSIRA Report Price:</span>
+                                            <span className="font-mono">R {psiraPrice.toFixed(2)}</span>
                                         </div>
                                     )}
                                     <Separator />
