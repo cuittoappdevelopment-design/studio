@@ -78,6 +78,10 @@ type DashboardData = {
     coursesWithPrices: CourseWithPrice[];
 };
 
+type AllocationRecord = AllocatedCourse & {
+    payment: Payment;
+}
+
 export default function ClassHistoryPage() {
     const [user, setUser] = useState<UserData | null>(null);
     const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
@@ -125,6 +129,19 @@ export default function ClassHistoryPage() {
         return sum + price;
     }, 0) || 0;
     const balance = totalCourseCost - totalPayments;
+    
+    const allAllocations: AllocationRecord[] = dashboardData?.paymentHistory
+        .flatMap(payment => 
+            (payment.courses || []).map(course => ({
+                ...course,
+                payment,
+            }))
+        )
+        .sort((a, b) => {
+            const dateA = a.payment.allocatedAt ? new Date(a.payment.allocatedAt) : new Date(0);
+            const dateB = b.payment.allocatedAt ? new Date(b.payment.allocatedAt) : new Date(0);
+            return dateB.getTime() - dateA.getTime();
+        }) || [];
 
 
     return (
@@ -262,7 +279,7 @@ export default function ClassHistoryPage() {
                             
                             <Card>
                                 <CardHeader>
-                                    <CardTitle className="flex items-center gap-2"><Wallet className="h-6 w-6" /> Payment & Allocation History</CardTitle>
+                                    <CardTitle className="flex items-center gap-2"><Wallet className="h-6 w-6" /> Payment History</CardTitle>
                                 </CardHeader>
                                 <CardContent className="p-0">
                                     <Table>
@@ -271,39 +288,64 @@ export default function ClassHistoryPage() {
                                                 <TableHead>Date</TableHead>
                                                 <TableHead>Method</TableHead>
                                                 <TableHead className="text-right">Amount Paid</TableHead>
-                                                <TableHead>Allocated To</TableHead>
-                                                <TableHead className="text-right">Allocated Amount</TableHead>
+                                                <TableHead>Status</TableHead>
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
                                             {dashboardData.paymentHistory.length > 0 ? (
-                                                dashboardData.paymentHistory.flatMap((payment, pIndex) => 
-                                                    (payment.courses && payment.courses.length > 0) ? (
-                                                        payment.courses.map((course, cIndex) => (
-                                                            <TableRow key={`${payment.id}-${course.allocationId || cIndex}`}>
-                                                                {cIndex === 0 && (
-                                                                    <>
-                                                                        <TableCell rowSpan={payment.courses?.length} className="align-top">{format(parseISO(payment.paymentDate), 'dd MMM yyyy')}</TableCell>
-                                                                        <TableCell rowSpan={payment.courses?.length} className="align-top"><Badge variant={getMethodBadgeVariant(payment.paymentMethod)}>{payment.paymentMethod}</Badge></TableCell>
-                                                                        <TableCell rowSpan={payment.courses?.length} className="text-right font-mono align-top">{payment.amount.toFixed(2)}</TableCell>
-                                                                    </>
-                                                                )}
-                                                                <TableCell>{course.courseName}</TableCell>
-                                                                <TableCell className="text-right font-mono">{course.allocatedAmount.toFixed(2)}</TableCell>
-                                                            </TableRow>
-                                                        ))
-                                                    ) : (
-                                                         <TableRow key={payment.id}>
-                                                             <TableCell>{format(parseISO(payment.paymentDate), 'dd MMM yyyy')}</TableCell>
-                                                             <TableCell><Badge variant={getMethodBadgeVariant(payment.paymentMethod)}>{payment.paymentMethod}</Badge></TableCell>
-                                                             <TableCell className="text-right font-mono">{payment.amount.toFixed(2)}</TableCell>
-                                                             <TableCell colSpan={2} className="text-muted-foreground">Unallocated</TableCell>
-                                                         </TableRow>
-                                                    )
+                                                dashboardData.paymentHistory.map((payment) => 
+                                                    <TableRow key={payment.id}>
+                                                        <TableCell>{format(parseISO(payment.paymentDate), 'dd MMM yyyy')}</TableCell>
+                                                        <TableCell><Badge variant={getMethodBadgeVariant(payment.paymentMethod)}>{payment.paymentMethod}</Badge></TableCell>
+                                                        <TableCell className="text-right font-mono">{payment.amount.toFixed(2)}</TableCell>
+                                                        <TableCell>
+                                                            {payment.allocated ? (
+                                                                <Badge variant="default" className="bg-green-100 text-green-800">Allocated</Badge>
+                                                            ) : (
+                                                                <Badge variant="secondary">Unallocated</Badge>
+                                                            )}
+                                                        </TableCell>
+                                                    </TableRow>
                                                 )
                                             ) : (
                                                 <TableRow>
-                                                    <TableCell colSpan={5} className="h-24 text-center">No payment history found.</TableCell>
+                                                    <TableCell colSpan={4} className="h-24 text-center">No payment history found.</TableCell>
+                                                </TableRow>
+                                            )}
+                                        </TableBody>
+                                    </Table>
+                                </CardContent>
+                            </Card>
+                            
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle className="flex items-center gap-2"><History className="h-6 w-6" /> Allocation History</CardTitle>
+                                </CardHeader>
+                                <CardContent className="p-0">
+                                    <Table>
+                                        <TableHeader>
+                                            <TableRow>
+                                                <TableHead>Allocated To</TableHead>
+                                                <TableHead className="text-right">Allocated Amount</TableHead>
+                                                <TableHead>Allocation Date</TableHead>
+                                                <TableHead>Payment Code</TableHead>
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                             {allAllocations.length > 0 ? (
+                                                allAllocations.map((allocation, index) => 
+                                                    <TableRow key={allocation.allocationId || `${allocation.payment.id}-${allocation.courseId}-${index}`}>
+                                                        <TableCell>{allocation.courseName}</TableCell>
+                                                        <TableCell className="text-right font-mono">{allocation.allocatedAmount.toFixed(2)}</TableCell>
+                                                        <TableCell>
+                                                            {allocation.payment.allocatedAt ? format(parseISO(allocation.payment.allocatedAt), 'dd MMM yyyy') : 'N/A'}
+                                                        </TableCell>
+                                                        <TableCell className="font-mono">{allocation.payment.paymentNumber}</TableCell>
+                                                    </TableRow>
+                                                )
+                                            ) : (
+                                                <TableRow>
+                                                    <TableCell colSpan={4} className="h-24 text-center">No allocation history found.</TableCell>
                                                 </TableRow>
                                             )}
                                         </TableBody>
