@@ -14,6 +14,19 @@ export default async function CoursesPage() {
   const appName = companyDetails?.appName || 'CuittoTraining';
   const courses = await getCoursesWithCurrentPrices();
 
+  const gradeOrder = ['E', 'D', 'C', 'B', 'A', 'AR'];
+  const sortedCourses = courses.sort((a, b) => {
+    const gradeA = a.courseCode ? gradeOrder.indexOf(a.courseCode.toUpperCase()) : -1;
+    const gradeB = b.courseCode ? gradeOrder.indexOf(b.courseCode.toUpperCase()) : -1;
+
+    // Handle cases where a course might not have a grade code or a standard one
+    if (gradeA === -1 && gradeB === -1) return a.name.localeCompare(b.name); // Sort alphabetically if both are ungraded
+    if (gradeA === -1) return 1; // Ungraded courses go to the end
+    if (gradeB === -1) return -1; // Ungraded courses go to the end
+
+    return gradeA - gradeB;
+  });
+
   const getCourseHint = (courseName: string): string => {
       const upperCaseName = courseName.toUpperCase();
       if (upperCaseName.includes("AR")) return "armed response";
@@ -109,8 +122,8 @@ export default async function CoursesPage() {
             </p>
           </div>
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-             {courses.length > 0 ? (
-                courses.map((course) => (
+             {sortedCourses.length > 0 ? (
+                sortedCourses.map((course) => (
                  <Link key={course.id} href={`/courses/${course.id}`} className="flex flex-col">
                   <Card className="flex-1 flex flex-col overflow-hidden transition-all hover:shadow-lg hover:-translate-y-1">
                     <div className="relative h-48 w-full">
