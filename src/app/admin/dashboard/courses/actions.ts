@@ -15,7 +15,6 @@ const CourseSchema = z.object({
   description: z.string().optional(),
   courseCode: z.string().min(1, 'Course code is required.'),
   price: z.coerce.number().positive('Price must be a positive number.'),
-  psiraPrice: z.coerce.number().min(0, 'PSIRA Price must be a positive number.').optional(),
   validFrom: z.string().min(1, 'Effective date is required.'),
 });
 
@@ -124,13 +123,7 @@ export async function addCourse(prevState: CourseActionState, formData: FormData
         courseCode: formData.get('courseCode'),
         price: formData.get('price'),
         validFrom: formData.get('validFrom'),
-        psiraPrice: formData.get('psiraPrice')
     };
-
-    // Only include psiraPrice if it's provided and not an empty string
-    if (rawData.psiraPrice === '' || rawData.psiraPrice === null) {
-        delete (rawData as any).psiraPrice;
-    }
 
     const validatedFields = CourseSchema.safeParse(rawData);
 
@@ -141,7 +134,7 @@ export async function addCourse(prevState: CourseActionState, formData: FormData
         };
     }
     
-    const { name, description, courseCode, price, validFrom, psiraPrice } = validatedFields.data;
+    const { name, description, courseCode, price, validFrom } = validatedFields.data;
 
     try {
         // 1. Create the course document with empty modules/assignments
@@ -153,9 +146,6 @@ export async function addCourse(prevState: CourseActionState, formData: FormData
             assignments: [],
             imageUrl: '',
         };
-        if (psiraPrice !== undefined) {
-            courseData.psiraPrice = psiraPrice;
-        }
 
         const courseRef = await addDoc(collection(firestore, 'courses'), courseData);
 

@@ -137,14 +137,6 @@ export default function AddCoursePage() {
                                    {state.errors?.validFrom && <p className="text-sm font-medium text-destructive">{state.errors.validFrom[0]}</p>}
                                </div>
                             </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="psiraPrice">PSIRA Price (Optional)</Label>
-                                <Input id="psiraPrice" name="psiraPrice" type="number" placeholder="0.00" step="0.01" />
-                                <p className="text-sm text-muted-foreground">
-                                    The separate registration fee for PSIRA for this course.
-                                </p>
-                                {state.errors?.psiraPrice && <p className="text-sm font-medium text-destructive">{state.errors.psiraPrice[0]}</p>}
-                            </div>
                         </CardContent>
                         <CardFooter>
                             <SubmitButton />
