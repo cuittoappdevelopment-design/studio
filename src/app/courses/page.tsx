@@ -128,7 +128,7 @@ export default async function CoursesPage() {
                   <Card className="flex-1 flex flex-col overflow-hidden transition-all hover:shadow-lg hover:-translate-y-1">
                     <div className="relative h-48 w-full">
                         <Image
-                            src="https://placehold.co/600x400.png"
+                            src=""
                             alt={course.name}
                             fill
                             className="object-cover"
