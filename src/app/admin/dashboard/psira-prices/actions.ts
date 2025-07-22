@@ -26,7 +26,11 @@ export type PsiraPriceActionState = {
 };
 
 export async function addPsiraReportPrice(prevState: PsiraPriceActionState, formData: FormData): Promise<PsiraPriceActionState> {
-    const validatedFields = PsiraReportPriceSchema.safeParse(Object.fromEntries(formData.entries()));
+    const rawData = {
+        price: formData.get('price'),
+        validFrom: formData.get('validFrom'),
+    };
+    const validatedFields = PsiraReportPriceSchema.safeParse(rawData);
 
     if (!validatedFields.success) {
         return {
