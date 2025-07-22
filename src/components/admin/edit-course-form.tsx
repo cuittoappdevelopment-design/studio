@@ -78,6 +78,15 @@ export default function EditCourseForm({ course }: { course: Course }) {
                 <Textarea id="description" name="description" defaultValue={course.description} rows={4} />
                 {state.errors?.description && <p className="text-sm font-medium text-destructive">{state.errors.description[0]}</p>}
             </div>
+            
+            <div className="space-y-2">
+                <Label htmlFor="psiraPrice">PSIRA Price (Optional)</Label>
+                <Input id="psiraPrice" name="psiraPrice" type="number" defaultValue={course.psiraPrice} placeholder="0.00" step="0.01" />
+                <p className="text-sm text-muted-foreground">
+                    The separate registration fee for PSIRA for this course.
+                </p>
+                {state.errors?.psiraPrice && <p className="text-sm font-medium text-destructive">{state.errors.psiraPrice[0]}</p>}
+            </div>
 
             <div className="space-y-2">
                 <Label htmlFor="image">Course Image</Label>

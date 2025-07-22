@@ -6,7 +6,8 @@ import { firestore } from '@/lib/firebase';
 import { collection, addDoc, getDocs, doc, getDoc, query, orderBy, updateDoc, where, runTransaction, deleteDoc } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
 import type { UserData } from '../actions';
-import { getCoursesWithCurrentPrices } from '../prices/actions';
+import { getCoursesWithCurrentPrices, type CourseWithPrice } from '../prices/actions';
+import { getCourseById } from '../courses/actions';
 import { format, parseISO } from 'date-fns';
 
 // --- Types ---
@@ -16,6 +17,8 @@ export type AllocatedCourse = {
     courseName: string;
     coursePrice: number;
     allocatedAmount: number;
+    psiraPrice?: number;
+    isPsiraIncluded?: boolean;
 };
 
 export type Payment = {
@@ -183,9 +186,9 @@ export async function getPaymentById(id: string): Promise<Payment | null> {
 }
 
 export async function allocatePayment(paymentId: string, prevState: AllocationState, formData: FormData): Promise<AllocationState> {
-    const rawData = formData.getAll('courseIds[]');
-    const courseIds = rawData.map(id => String(id));
-    
+    const rawData = Object.fromEntries(formData.entries());
+    const courseIds = (rawData['courseIds[]'] ? (Array.isArray(rawData['courseIds[]']) ? rawData['courseIds[]'] : [rawData['courseIds[]']]) : []).map(String);
+
     const validatedFields = AllocationSchema.safeParse({ courseIds });
 
     if (!validatedFields.success) {
@@ -207,12 +210,11 @@ export async function allocatePayment(paymentId: string, prevState: AllocationSt
         
         const coursesWithPrices = await getCoursesWithCurrentPrices();
 
-        // Get outstanding balances for this student, excluding the payment we are currently allocating
         const courseBalances = await getCourseBalancesForStudent(paymentData.studentId, paymentId);
 
         const coursesToAllocate = courseIds
             .map(id => coursesWithPrices.find(c => c.id === id && c.price !== undefined))
-            .filter((c): c is (typeof coursesWithPrices[0] & { price: number }) => !!c);
+            .filter((c): c is (CourseWithPrice & { price: number }) => !!c);
         
         if (coursesToAllocate.length !== courseIds.length) {
             return { error: 'One or more selected courses were not found or have no current price.' };
@@ -225,8 +227,12 @@ export async function allocatePayment(paymentId: string, prevState: AllocationSt
             if (remainingPayment <= 0.001) break;
 
             const coursePrice = course.price!;
-            // The amount to pay is either the previously calculated outstanding balance or the full price
-            const amountOwed = courseBalances.get(course.id) ?? coursePrice;
+            const isPsiraIncluded = rawData[`includePsira_${course.id}`] === 'true';
+            const psiraPrice = isPsiraIncluded ? (course.psiraPrice || 0) : 0;
+            
+            const amountOwedForCourseFee = courseBalances.get(course.id) ?? coursePrice;
+            const amountOwed = amountOwedForCourseFee + psiraPrice;
+            
             const amountToAllocate = Math.min(amountOwed, remainingPayment);
 
             const courseCodePart = course.courseCode || course.id.substring(0, 3);
@@ -238,6 +244,8 @@ export async function allocatePayment(paymentId: string, prevState: AllocationSt
                 courseName: course.name,
                 coursePrice: coursePrice,
                 allocatedAmount: amountToAllocate,
+                psiraPrice: course.psiraPrice,
+                isPsiraIncluded,
             });
 
             remainingPayment -= amountToAllocate;
@@ -290,27 +298,23 @@ export async function updatePayment(paymentId: string, prevState: PaymentActionS
         amount: newAmount,
     };
     
-    // Only update the slip if a new one was provided
     if (paymentSlipDataUri) {
         updateData.paymentSlipDataUri = paymentSlipDataUri;
     }
 
-    // If payment is allocated and amount has changed, re-calculate allocations
     if (paymentData.allocated && paymentData.amount !== newAmount) {
         let remainingPayment = newAmount;
         const newAllocationData: AllocatedCourse[] = [];
         
-        // Get outstanding balances for this student, excluding the payment being edited.
         const courseBalances = await getCourseBalancesForStudent(paymentData.studentId, paymentId);
         
         const coursesToReallocatePromises = (paymentData.courses || []).map(async (course) => {
-            const courseDocSnap = await getDoc(doc(firestore, 'courses', course.courseId));
-            if (!courseDocSnap.exists()) return null;
+            const courseData = await getCourseById(course.courseId);
             const coursePriceData = await getCoursesWithCurrentPrices();
             const currentCourseData = coursePriceData.find(c => c.id === course.courseId);
             return {
                 ...course,
-                ...courseDocSnap.data(),
+                ...courseData,
                 price: currentCourseData?.price
             };
         });
@@ -319,8 +323,13 @@ export async function updatePayment(paymentId: string, prevState: PaymentActionS
 
         for (const course of coursesToReallocate) {
             if (!course) continue;
-            // The amount owed is either the previously calculated outstanding balance or the full price
-            const amountOwed = courseBalances.get(course.courseId) ?? course.price ?? course.coursePrice;
+            const coursePrice = course.price ?? course.coursePrice;
+            const isPsiraIncluded = course.isPsiraIncluded || false;
+            const psiraPrice = isPsiraIncluded ? (course.psiraPrice || 0) : 0;
+            
+            const amountOwedForCourseFee = courseBalances.get(course.id) ?? coursePrice;
+            const amountOwed = amountOwedForCourseFee + psiraPrice;
+            
             const amountToAllocate = Math.min(amountOwed > 0 ? amountOwed : 0, remainingPayment > 0 ? remainingPayment : 0);
 
             newAllocationData.push({
@@ -357,11 +366,6 @@ export async function deletePayment(paymentId: string): Promise<PaymentActionSta
             return { error: 'Payment not found.' };
         }
         
-        // This logic is now handled in the UI component, but keeping it as a safeguard.
-        // if (paymentSnap.data().allocated) {
-        //     return { error: 'Cannot delete a payment that has already been allocated.' };
-        // }
-
         await deleteDoc(paymentRef);
         revalidatePath('/admin/dashboard/finance');
         return { message: 'Payment deleted successfully.' };
@@ -402,17 +406,22 @@ export async function getFullyPaidCourseIdsForStudent(studentId: string, payment
         });
         
         const coursesWithCurrentPrices = await getCoursesWithCurrentPrices();
-        const currentPricesMap = new Map<string, number>();
+        const currentPricesMap = new Map<string, { price: number, psiraPrice?: number }>();
         coursesWithCurrentPrices.forEach(course => {
             if (course.price !== undefined) {
-                currentPricesMap.set(course.id, course.price);
+                currentPricesMap.set(course.id, { price: course.price, psiraPrice: course.psiraPrice });
             }
         });
 
         for (const [courseId, totalPaid] of coursePaymentTotals.entries()) {
-            const currentPrice = currentPricesMap.get(courseId);
-            if (currentPrice !== undefined && totalPaid >= currentPrice - 0.001) {
-                fullyPaidCourseIds.add(courseId);
+            const courseInfo = currentPricesMap.get(courseId);
+            if (courseInfo) {
+                // To be fully paid, the total paid must cover the course price and the PSIRA price if applicable.
+                // Since we don't know from past allocations if PSIRA was included, we check against the max possible cost.
+                const maxCost = courseInfo.price + (courseInfo.psiraPrice || 0);
+                if (totalPaid >= maxCost - 0.001) {
+                    fullyPaidCourseIds.add(courseId);
+                }
             }
         }
 
@@ -441,7 +450,14 @@ export async function getCourseBalancesForStudent(studentId: string, paymentIdTo
             const payment = doc.data() as Payment;
             (payment.courses || []).forEach(allocation => {
                 const currentTotal = coursePaymentTotals.get(allocation.courseId) || 0;
-                coursePaymentTotals.set(allocation.courseId, currentTotal + allocation.allocatedAmount);
+                
+                let amountToCount = allocation.allocatedAmount;
+                // If psira was included, we must subtract it from the allocation to get the balance *for the course fee only*.
+                if (allocation.isPsiraIncluded && allocation.psiraPrice) {
+                    amountToCount -= allocation.psiraPrice;
+                }
+                
+                coursePaymentTotals.set(allocation.courseId, currentTotal + amountToCount);
             });
         });
 
@@ -449,9 +465,8 @@ export async function getCourseBalancesForStudent(studentId: string, paymentIdTo
 
         for (const course of coursesWithCurrentPrices) {
             if (course.price !== undefined) {
-                const totalPaid = coursePaymentTotals.get(course.id) || 0;
-                const balance = course.price - totalPaid;
-                // We want to return all balances, even if 0 or negative
+                const totalPaidForCourseFee = coursePaymentTotals.get(course.id) || 0;
+                const balance = course.price - totalPaidForCourseFee;
                 courseBalances.set(course.id, balance);
             }
         }
@@ -480,7 +495,6 @@ export async function getPaymentsForStudent(studentId: string): Promise<Payment[
             } as Payment;
         });
         
-        // Sort in code to avoid needing a composite index
         paymentsList.sort((a, b) => new Date(b.paymentDate).getTime() - new Date(a.paymentDate).getTime());
 
         return paymentsList;

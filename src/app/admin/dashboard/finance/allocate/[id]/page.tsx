@@ -1,13 +1,14 @@
 
 'use server';
 
-import { getPaymentById, getFullyPaidCourseIdsForStudent, getCourseBalancesForStudent } from '../../actions';
+import { getPaymentById, getCourseBalancesForStudent } from '../../actions';
 import { getCoursesWithCurrentPrices } from '../../../prices/actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import AllocationForm from '@/components/admin/allocation-form';
+import { getCourses, type Course } from '../../../courses/actions';
 
 export default async function AllocatePaymentPage({ params }: { params: { id: string }}) {
     const payment = await getPaymentById(params.id);
@@ -33,9 +34,18 @@ export default async function AllocatePaymentPage({ params }: { params: { id: st
         );
     }
 
+    const allCourses = await getCourses();
     const coursesWithPrices = await getCoursesWithCurrentPrices();
-    const paidCourseIdsSet = await getFullyPaidCourseIdsForStudent(payment.studentId, payment.id);
-    const paidCourseIds = Array.from(paidCourseIdsSet);
+
+    const coursesWithPsiraPrice = allCourses.map(course => {
+        const priceInfo = coursesWithPrices.find(cwp => cwp.id === course.id);
+        return {
+            ...course,
+            price: priceInfo?.price,
+        };
+    });
+
+    const paidCourseIdsSet = new Set<string>(); // We will let the form handle displaying paid courses
     const courseBalances = await getCourseBalancesForStudent(payment.studentId, payment.id);
 
     // Convert Map to a plain object for client component compatibility
@@ -54,8 +64,8 @@ export default async function AllocatePaymentPage({ params }: { params: { id: st
                 </div>
                 <AllocationForm 
                     payment={payment} 
-                    courses={coursesWithPrices} 
-                    paidCourseIds={paidCourseIds} 
+                    courses={coursesWithPsiraPrice} 
+                    paidCourseIds={Array.from(paidCourseIdsSet)} 
                     courseBalances={courseBalancesObject}
                 />
             </div>

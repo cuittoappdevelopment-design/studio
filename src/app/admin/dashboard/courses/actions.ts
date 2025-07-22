@@ -15,12 +15,14 @@ const CourseSchema = z.object({
   description: z.string().optional(),
   courseCode: z.string().min(1, 'Course code is required.'),
   price: z.coerce.number().positive('Price must be a positive number.'),
+  psiraPrice: z.coerce.number().min(0, 'PSIRA Price must be a positive number.').optional(),
   validFrom: z.string().min(1, 'Effective date is required.'),
 });
 
 const UpdateCourseSchema = z.object({
   name: z.string().min(1, 'Course name is required.'),
   description: z.string().optional(),
+  psiraPrice: z.coerce.number().min(0, 'PSIRA Price must be a positive number.').optional(),
   imageUrl: z.string().optional(),
 });
 
@@ -30,6 +32,7 @@ export type Course = z.infer<typeof CourseSchema> & {
     modules?: Module[];
     assignments?: Assignment[];
     imageUrl?: string;
+    psiraPrice?: number;
 };
 
 // --- Module Schema and Type ---
@@ -79,6 +82,7 @@ export type CourseActionState = {
     courseCode?: string[];
     price?: string[];
     validFrom?: string[];
+    psiraPrice?: string[];
   }
 };
 
@@ -114,13 +118,21 @@ export type CourseModuleActionState = {
  * Adds a new course to the database. Modules and assignments can be added later.
  */
 export async function addCourse(prevState: CourseActionState, formData: FormData): Promise<CourseActionState> {
-    const validatedFields = CourseSchema.safeParse({
+    const rawData = {
         name: formData.get('name'),
         description: formData.get('description'),
         courseCode: formData.get('courseCode'),
         price: formData.get('price'),
         validFrom: formData.get('validFrom'),
-    });
+        psiraPrice: formData.get('psiraPrice')
+    };
+
+    // Only include psiraPrice if it's provided and not an empty string
+    if (rawData.psiraPrice === '' || rawData.psiraPrice === null) {
+        delete (rawData as any).psiraPrice;
+    }
+
+    const validatedFields = CourseSchema.safeParse(rawData);
 
     if (!validatedFields.success) {
         return {
@@ -129,11 +141,11 @@ export async function addCourse(prevState: CourseActionState, formData: FormData
         };
     }
     
-    const { name, description, courseCode, price, validFrom } = validatedFields.data;
+    const { name, description, courseCode, price, validFrom, psiraPrice } = validatedFields.data;
 
     try {
         // 1. Create the course document with empty modules/assignments
-        const courseData = {
+        const courseData: any = {
             name,
             description: description || '',
             courseCode,
@@ -141,6 +153,10 @@ export async function addCourse(prevState: CourseActionState, formData: FormData
             assignments: [],
             imageUrl: '',
         };
+        if (psiraPrice !== undefined) {
+            courseData.psiraPrice = psiraPrice;
+        }
+
         const courseRef = await addDoc(collection(firestore, 'courses'), courseData);
 
         // 2. Add the initial price for the course
@@ -171,7 +187,14 @@ export async function updateCourse(courseId: string, prevState: CourseActionStat
     const rawData: { [key: string]: any } = {
         name: formData.get('name'),
         description: formData.get('description'),
+        psiraPrice: formData.get('psiraPrice')
     };
+    
+    if (rawData.psiraPrice === '' || rawData.psiraPrice === null) {
+        delete rawData.psiraPrice;
+    } else {
+         rawData.psiraPrice = Number(rawData.psiraPrice);
+    }
     
     const imageFile = formData.get('image') as File | undefined;
     if (imageFile && imageFile.size > 0) {
@@ -234,6 +257,7 @@ export async function getCourses(): Promise<Course[]> {
             modules: doc.data().modules || [],
             assignments: doc.data().assignments || [],
             imageUrl: doc.data().imageUrl,
+            psiraPrice: doc.data().psiraPrice,
         }));
         return coursesList as Course[];
     } catch (e) {
@@ -260,6 +284,7 @@ export async function getCourseById(id: string): Promise<Course | null> {
                 modules: data.modules || [],
                 assignments: data.assignments || [],
                 imageUrl: data.imageUrl,
+                psiraPrice: data.psiraPrice,
             } as Course;
         }
         return null;

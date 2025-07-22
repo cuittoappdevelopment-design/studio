@@ -102,7 +102,7 @@ export default function AddCoursePage() {
                             </div>
 
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                <div className="space-y-2">
+                               <div className="space-y-2">
                                    <Label htmlFor="price">Initial Price</Label>
                                    <Input id="price" name="price" type="number" placeholder="0.00" required step="0.01" />
                                    {state.errors?.price && <p className="text-sm font-medium text-destructive">{state.errors.price[0]}</p>}
@@ -136,6 +136,14 @@ export default function AddCoursePage() {
                                    </Popover>
                                    {state.errors?.validFrom && <p className="text-sm font-medium text-destructive">{state.errors.validFrom[0]}</p>}
                                </div>
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="psiraPrice">PSIRA Price (Optional)</Label>
+                                <Input id="psiraPrice" name="psiraPrice" type="number" placeholder="0.00" step="0.01" />
+                                <p className="text-sm text-muted-foreground">
+                                    The separate registration fee for PSIRA for this course.
+                                </p>
+                                {state.errors?.psiraPrice && <p className="text-sm font-medium text-destructive">{state.errors.psiraPrice[0]}</p>}
                             </div>
                         </CardContent>
                         <CardFooter>
