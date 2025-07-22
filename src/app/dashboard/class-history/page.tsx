@@ -5,13 +5,13 @@
 import { useState, useEffect } from 'react';
 import { getUserProfileByEmail, getStudentDashboardData } from '../profile/actions';
 import type { UserData } from '@/app/admin/dashboard/actions';
-import type { Payment } from '@/app/admin/dashboard/finance/actions';
+import type { Payment, AllocatedCourse } from '@/app/admin/dashboard/finance/actions';
 import type { ClassData } from '@/app/admin/dashboard/classes/actions';
 import type { AllClassResults } from '@/app/admin/dashboard/classes/[id]/results/actions';
 import type { CourseWithPrice } from '@/app/admin/dashboard/prices/actions';
 import Link from 'next/link';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { AlertCircle, History, School, CheckCircle, Clock, Wallet, FileText, Award, ChevronDown } from 'lucide-react';
+import { AlertCircle, History, School, CheckCircle, Clock, Wallet, FileText, Award, ChevronDown, Tag } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -41,28 +41,19 @@ function HistorySkeleton() {
     )
 }
 
-const calculateStudentAverage = (courseModules: any[], studentResults: any): number | null => {
-    if (!courseModules || courseModules.length === 0 || !studentResults) return null;
-    
-    const calculateModuleAverage = (finalMark?: number, practicalMark?: number): number | null => {
-        const marks = [];
-        if (finalMark !== undefined && finalMark !== null) marks.push(finalMark);
-        if (practicalMark !== undefined && practicalMark !== null) marks.push(practicalMark);
-        if (marks.length === 0) return null;
-        const sum = marks.reduce((acc, mark) => acc + mark, 0);
-        return sum / marks.length;
-    };
-
-    const moduleAverages = courseModules.map(module => {
-        const moduleResult = studentResults.modules?.[module.id];
-        if (!moduleResult) return null;
-        return calculateModuleAverage(moduleResult.finalMark, moduleResult.practicalMark);
-    }).filter((avg): avg is number => avg !== null);
-
-    if (moduleAverages.length === 0) return null;
-    const sum = moduleAverages.reduce((acc, avg) => acc + avg, 0);
-    return sum / moduleAverages.length;
-};
+function getMethodBadgeVariant(method: string) {
+    switch (method) {
+        case 'Card':
+            return 'default';
+        case 'Bank Transfer':
+            return 'secondary';
+        case 'Cash':
+        case 'Other':
+            return 'outline';
+        default:
+            return 'outline';
+    }
+}
 
 
 function getClassStatus(startDate: string, endDate: string): { text: 'Upcoming' | 'Active' | 'Completed'; icon: React.ReactNode; className: string } {
@@ -91,7 +82,6 @@ export default function ClassHistoryPage() {
     const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const [courseDetails, setCourseDetails] = useState<Record<string, any>>({});
     
 
      useEffect(() => {
@@ -110,16 +100,6 @@ export default function ClassHistoryPage() {
                 if (profile?.roles.includes('student')) {
                     const data = await getStudentDashboardData(profile.id);
                     setDashboardData(data);
-                    
-                    const courseDataMap: Record<string, any> = {};
-                    for (const cls of data.classHistory) {
-                        if (!courseDataMap[cls.courseId]) {
-                            const course = await getCourseById(cls.courseId);
-                            courseDataMap[cls.courseId] = course;
-                        }
-                    }
-                    setCourseDetails(courseDataMap);
-
                 } else if (!profile) {
                     setError('Could not find a profile for the logged-in user.');
                 }
@@ -138,6 +118,13 @@ export default function ClassHistoryPage() {
     const isStudent = user?.roles.includes('student');
 
     const coursePriceMap = new Map(dashboardData?.coursesWithPrices.map(c => [c.id, c.price]));
+    const totalPayments = dashboardData?.paymentHistory.reduce((sum, payment) => sum + payment.amount, 0) || 0;
+    const totalCourseCost = dashboardData?.classHistory.reduce((sum, cls) => {
+        const price = coursePriceMap.get(cls.courseId) || 0;
+        return sum + price;
+    }, 0) || 0;
+    const balance = totalCourseCost - totalPayments;
+
 
     return (
         <div className="p-4 md:p-8">
@@ -168,6 +155,34 @@ export default function ClassHistoryPage() {
                         <>
                             <Card>
                                 <CardHeader>
+                                    <CardTitle className="flex items-center gap-2"><Tag className="h-6 w-6" /> Financial Summary</CardTitle>
+                                </CardHeader>
+                                <CardContent className="grid gap-4 sm:grid-cols-3">
+                                    <div className="space-y-1 rounded-md border p-3 bg-muted/25">
+                                        <Label className="text-muted-foreground">Total Course Cost</Label>
+                                        <p className="font-mono text-xl font-semibold">{(totalCourseCost).toFixed(2)}</p>
+                                    </div>
+                                    <div className="space-y-1 rounded-md border p-3 bg-muted/25">
+                                        <Label className="text-muted-foreground">Total Payments Made</Label>
+                                        <p className="font-mono text-xl font-semibold text-green-600">{(totalPayments).toFixed(2)}</p>
+                                    </div>
+                                    <div className="space-y-1 rounded-md border p-3 bg-muted/25">
+                                        <Label className="text-muted-foreground">
+                                            {balance > 0.001 ? 'Outstanding Balance' : (balance < -0.001 ? 'Credit Balance' : 'Account Balance')}
+                                        </Label>
+                                        <p className={cn(
+                                            "font-mono text-xl font-semibold",
+                                            balance > 0.001 && "text-destructive",
+                                            balance < -0.001 && "text-green-600"
+                                        )}>
+                                            {Math.abs(balance).toFixed(2)}
+                                        </p>
+                                    </div>
+                                </CardContent>
+                            </Card>
+
+                            <Card>
+                                <CardHeader>
                                     <CardTitle className="flex items-center gap-2"><School className="h-6 w-6" /> Class Enrollment History</CardTitle>
                                 </CardHeader>
                                 <CardContent className="p-0">
@@ -176,7 +191,6 @@ export default function ClassHistoryPage() {
                                             <TableRow>
                                                 <TableHead>Course</TableHead>
                                                 <TableHead>Dates</TableHead>
-                                                <TableHead className="text-right">Price</TableHead>
                                                 <TableHead>Status</TableHead>
                                                 <TableHead>Results</TableHead>
                                                 <TableHead className="text-center">Actions</TableHead>
@@ -184,20 +198,16 @@ export default function ClassHistoryPage() {
                                         </TableHeader>
                                         <TableBody>
                                             {dashboardData.classHistory.length > 0 ? (
-                                                dashboardData.classHistory.map((cls) => {
+                                                dashboardData.classHistory.sort((a,b) => parseISO(b.startDate).getTime() - parseISO(a.startDate).getTime()).map((cls) => {
                                                     const status = getClassStatus(cls.startDate, cls.endDate);
                                                     const isCompleted = status.text === 'Completed';
                                                     const studentResult = dashboardData.allResults[cls.id]?.[user.id];
                                                     const hasResults = studentResult && Object.keys(studentResult.modules || {}).length > 0;
-                                                    const price = coursePriceMap.get(cls.courseId);
                                                     
                                                     return (
                                                         <TableRow key={cls.id}>
                                                             <TableCell><div className="font-medium">{cls.courseName}</div></TableCell>
                                                             <TableCell>{format(parseISO(cls.startDate), 'dd MMM yyyy')} - {format(parseISO(cls.endDate), 'dd MMM yyyy')}</TableCell>
-                                                            <TableCell className="text-right font-mono">
-                                                                {price !== undefined ? price.toFixed(2) : 'N/A'}
-                                                            </TableCell>
                                                             <TableCell><Badge variant="outline" className={status.className}>{status.icon}{status.text}</Badge></TableCell>
                                                             <TableCell>
                                                                 {hasResults ? (
@@ -241,7 +251,7 @@ export default function ClassHistoryPage() {
                                                 })
                                             ) : (
                                                 <TableRow>
-                                                    <TableCell colSpan={6} className="h-24 text-center">No class history found.</TableCell>
+                                                    <TableCell colSpan={5} className="h-24 text-center">No class history found.</TableCell>
                                                 </TableRow>
                                             )}
                                         </TableBody>
@@ -251,27 +261,48 @@ export default function ClassHistoryPage() {
                             
                             <Card>
                                 <CardHeader>
-                                    <CardTitle className="flex items-center gap-2"><Wallet className="h-6 w-6" /> Payment History</CardTitle>
+                                    <CardTitle className="flex items-center gap-2"><Wallet className="h-6 w-6" /> Payment & Allocation History</CardTitle>
                                 </CardHeader>
                                 <CardContent className="p-0">
                                     <Table>
                                         <TableHeader>
                                             <TableRow>
                                                 <TableHead>Date</TableHead>
-                                                <TableHead className="text-right">Amount</TableHead>
+                                                <TableHead>Method</TableHead>
+                                                <TableHead className="text-right">Amount Paid</TableHead>
+                                                <TableHead>Allocated To</TableHead>
+                                                <TableHead className="text-right">Allocated Amount</TableHead>
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
                                             {dashboardData.paymentHistory.length > 0 ? (
-                                                dashboardData.paymentHistory.map((payment) => (
-                                                    <TableRow key={payment.id}>
-                                                        <TableCell>{format(parseISO(payment.paymentDate), 'dd MMM yyyy')}</TableCell>
-                                                        <TableCell className="text-right font-mono">{payment.amount.toFixed(2)}</TableCell>
-                                                    </TableRow>
-                                                ))
+                                                dashboardData.paymentHistory.flatMap((payment, pIndex) => 
+                                                    (payment.courses && payment.courses.length > 0) ? (
+                                                        payment.courses.map((course, cIndex) => (
+                                                            <TableRow key={`${payment.id}-${course.allocationId || cIndex}`}>
+                                                                {cIndex === 0 && (
+                                                                    <>
+                                                                        <TableCell rowSpan={payment.courses?.length} className="align-top">{format(parseISO(payment.paymentDate), 'dd MMM yyyy')}</TableCell>
+                                                                        <TableCell rowSpan={payment.courses?.length} className="align-top"><Badge variant={getMethodBadgeVariant(payment.paymentMethod)}>{payment.paymentMethod}</Badge></TableCell>
+                                                                        <TableCell rowSpan={payment.courses?.length} className="text-right font-mono align-top">{payment.amount.toFixed(2)}</TableCell>
+                                                                    </>
+                                                                )}
+                                                                <TableCell>{course.courseName}</TableCell>
+                                                                <TableCell className="text-right font-mono">{course.allocatedAmount.toFixed(2)}</TableCell>
+                                                            </TableRow>
+                                                        ))
+                                                    ) : (
+                                                         <TableRow key={payment.id}>
+                                                             <TableCell>{format(parseISO(payment.paymentDate), 'dd MMM yyyy')}</TableCell>
+                                                             <TableCell><Badge variant={getMethodBadgeVariant(payment.paymentMethod)}>{payment.paymentMethod}</Badge></TableCell>
+                                                             <TableCell className="text-right font-mono">{payment.amount.toFixed(2)}</TableCell>
+                                                             <TableCell colSpan={2} className="text-muted-foreground">Unallocated</TableCell>
+                                                         </TableRow>
+                                                    )
+                                                )
                                             ) : (
                                                 <TableRow>
-                                                    <TableCell colSpan={2} className="h-24 text-center">No payment history found.</TableCell>
+                                                    <TableCell colSpan={5} className="h-24 text-center">No payment history found.</TableCell>
                                                 </TableRow>
                                             )}
                                         </TableBody>
