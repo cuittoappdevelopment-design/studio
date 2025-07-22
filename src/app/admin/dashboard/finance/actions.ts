@@ -237,9 +237,8 @@ export async function allocatePayment(paymentId: string, prevState: AllocationSt
             });
             remainingPayment -= amountToAllocate;
 
-            // Handle PSIRA fee if checked and there's a valid price
-            const isPsiraIncluded = rawData[`includePsira_${course.id}`] === 'true';
-            if (isPsiraIncluded && currentPsiraPrice && remainingPayment > 0.001) {
+            // Handle PSIRA fee if there's a valid price. It's now mandatory.
+            if (currentPsiraPrice && remainingPayment > 0.001) {
                 const psiraFee = currentPsiraPrice.price;
                 const psiraAmountToAllocate = Math.min(psiraFee, remainingPayment);
                 

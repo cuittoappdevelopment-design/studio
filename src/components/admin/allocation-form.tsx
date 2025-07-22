@@ -16,7 +16,6 @@ import { allocatePayment, type AllocationState, type Payment } from '@/app/admin
 import { type CourseWithPrice } from '@/app/admin/dashboard/prices/actions';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { Checkbox } from '@/components/ui/checkbox';
 import { cn } from '@/lib/utils';
 import { type Course } from '@/app/admin/dashboard/courses/actions';
 
@@ -66,7 +65,6 @@ export default function AllocationForm({
     
     const [selectedCourses, setSelectedCourses] = useState<(Course & { price?: number })[]>([]);
     const [courseToAdd, setCourseToAdd] = useState<string>('');
-    const [includePsira, setIncludePsira] = useState<Record<string, boolean>>({});
     
     const paidCourseIdsSet = useMemo(() => new Set(paidCourseIds), [paidCourseIds]);
     
@@ -93,7 +91,7 @@ export default function AllocationForm({
             });
             remainingPayment -= courseAmountToAllocate;
             
-            if (includePsira[course.id] && currentPsiraPrice && remainingPayment > 0.001) {
+            if (currentPsiraPrice && remainingPayment > 0.001) {
                 const psiraFee = currentPsiraPrice;
                 const psiraAmountToAllocate = Math.min(psiraFee, remainingPayment);
                 
@@ -114,7 +112,7 @@ export default function AllocationForm({
         const paymentBalance = payment.amount - totalAllocated;
 
         return { breakdown: breakdownItems, totalAllocated, paymentBalance };
-    }, [selectedCourses, payment.amount, courseBalances, includePsira, currentPsiraPrice]);
+    }, [selectedCourses, payment.amount, courseBalances, currentPsiraPrice]);
 
     const totalCoursePrice = breakdown.reduce((sum, item) => sum + item.outstandingBalanceBefore, 0);
     const isOverAllocationAttempt = totalCoursePrice > payment.amount;
@@ -130,22 +128,12 @@ export default function AllocationForm({
         const course = courses.find(c => c.id === courseToAdd);
         if (course && !selectedCourses.some(sc => sc.id === course.id)) {
             setSelectedCourses(prev => [...prev, course]);
-            setIncludePsira(prev => ({...prev, [course.id]: false}));
             setCourseToAdd('');
         }
     };
 
     const handleRemoveCourse = (courseId: string) => {
         setSelectedCourses(prev => prev.filter(c => c.id !== courseId));
-        setIncludePsira(prev => {
-            const newPsira = {...prev};
-            delete newPsira[courseId];
-            return newPsira;
-        })
-    };
-    
-    const handlePsiraToggle = (courseId: string, checked: boolean) => {
-        setIncludePsira(prev => ({...prev, [courseId]: checked}));
     };
 
     const availableCourses = courses.filter(
@@ -159,7 +147,7 @@ export default function AllocationForm({
             <form action={formAction}>
                 <CardHeader>
                     <CardTitle>Allocate Payment</CardTitle>
-                    <CardDescription>Allocate this payment to one or more courses.</CardDescription>
+                    <CardDescription>Allocate this payment to one or more courses. The PSIRA fee will be automatically included.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
                     {state?.error && (
@@ -229,9 +217,6 @@ export default function AllocationForm({
                     {selectedCourses.map(course => (
                         <input key={course.id} type="hidden" name={`courseIds[]`} value={course.id} />
                     ))}
-                    {Object.entries(includePsira).map(([courseId, isIncluded]) => (
-                        isIncluded && <input key={courseId} type="hidden" name={`includePsira_${courseId}`} value="true" />
-                    ))}
 
 
                     <div className="mt-4 space-y-2">
@@ -244,19 +229,8 @@ export default function AllocationForm({
                                             <p className="font-medium">{course.name}</p>
                                             <p className="text-xs text-muted-foreground">
                                                 Price: {(course.price || 0).toFixed(2)}
+                                                {currentPsiraPrice && ` + PSIRA: ${currentPsiraPrice.toFixed(2)}`}
                                             </p>
-                                             {currentPsiraPrice && (
-                                                <div className="flex items-center space-x-2 mt-1.5">
-                                                    <Checkbox
-                                                        id={`psira-${course.id}`}
-                                                        checked={includePsira[course.id]}
-                                                        onCheckedChange={(checked) => handlePsiraToggle(course.id, !!checked)}
-                                                    />
-                                                    <Label htmlFor={`psira-${course.id}`} className="text-xs font-normal">
-                                                        Include PSIRA Fee ({currentPsiraPrice.toFixed(2)})
-                                                    </Label>
-                                                </div>
-                                            )}
                                         </div>
                                         <div className="flex items-center gap-2">
                                             <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleRemoveCourse(course.id)}>
