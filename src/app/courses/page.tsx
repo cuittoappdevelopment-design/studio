@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { getCompanyDetails } from '@/app/admin/dashboard/company/actions';
 import { getCoursesWithCurrentPrices } from '@/app/admin/dashboard/prices/actions';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
+import { Separator } from '@/components/ui/separator';
 
 export default async function CoursesPage() {
   const companyDetails = await getCompanyDetails();
@@ -124,42 +125,60 @@ export default async function CoursesPage() {
           </div>
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
              {sortedCourses.length > 0 ? (
-                sortedCourses.map((course) => (
-                 <Link key={course.id} href={`/courses/${course.id}`} className="flex flex-col">
-                  <Card className="flex-1 flex flex-col overflow-hidden transition-all hover:shadow-lg hover:-translate-y-1">
-                    <div className="relative h-48 w-full">
-                        <Image
-                            src={course.imageUrl || "https://placehold.co/600x400.png"}
-                            alt={course.name}
-                            fill
-                            className="object-cover"
-                            data-ai-hint={getCourseHint(course.name)}
-                        />
-                    </div>
-                    <CardHeader>
-                      <div className="flex items-start justify-between gap-2">
-                        <CardTitle className="text-lg">{course.name}</CardTitle>
-                        {course.courseCode && <Badge variant="secondary" className="whitespace-nowrap">{course.courseCode}</Badge>}
-                      </div>
-                    </CardHeader>
-                    <CardContent className="flex-1 flex flex-col justify-between">
-                      <p className="text-sm text-muted-foreground mb-4 line-clamp-3">{course.description || 'No description available.'}</p>
-                       <div className="space-y-3 border-t pt-3 mt-auto">
-                        <div className="flex items-center gap-2 text-sm">
-                            <ListOrdered className="h-4 w-4 text-muted-foreground"/>
-                            <span className="text-muted-foreground">{(course.modules || []).length} Modules</span>
-                        </div>
-                         <div className="flex items-center gap-2 text-sm">
-                            <Tag className="h-4 w-4 text-muted-foreground"/>
-                            <span className="text-muted-foreground font-semibold">
-                                {course.price !== undefined ? `R ${course.price.toFixed(2)}` : 'Contact for price'}
-                            </span>
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                 </Link>
-                ))
+                sortedCourses.map((course) => {
+                    const totalPrice = (course.price || 0) + (course.psiraPrice || 0);
+                    return (
+                        <Link key={course.id} href={`/courses/${course.id}`} className="flex flex-col">
+                        <Card className="flex-1 flex flex-col overflow-hidden transition-all hover:shadow-lg hover:-translate-y-1">
+                            <div className="relative h-48 w-full">
+                                <Image
+                                    src={course.imageUrl || "https://placehold.co/600x400.png"}
+                                    alt={course.name}
+                                    fill
+                                    className="object-cover"
+                                    data-ai-hint={getCourseHint(course.name)}
+                                />
+                            </div>
+                            <CardHeader>
+                            <div className="flex items-start justify-between gap-2">
+                                <CardTitle className="text-lg">{course.name}</CardTitle>
+                                {course.courseCode && <Badge variant="secondary" className="whitespace-nowrap">{course.courseCode}</Badge>}
+                            </div>
+                            </CardHeader>
+                            <CardContent className="flex-1 flex flex-col justify-between">
+                            <p className="text-sm text-muted-foreground mb-4 line-clamp-3">{course.description || 'No description available.'}</p>
+                            <div className="space-y-3 border-t pt-3 mt-auto">
+                                <div className="flex items-center gap-2 text-sm">
+                                    <ListOrdered className="h-4 w-4 text-muted-foreground"/>
+                                    <span className="text-muted-foreground">{(course.modules || []).length} Modules</span>
+                                </div>
+                                <div className="space-y-1 text-sm">
+                                    {course.price !== undefined && (
+                                        <div className="flex justify-between items-center text-muted-foreground">
+                                            <span>Course Price:</span>
+                                            <span className="font-mono">R {course.price.toFixed(2)}</span>
+                                        </div>
+                                    )}
+                                     {course.psiraPrice !== undefined && course.psiraPrice > 0 && (
+                                        <div className="flex justify-between items-center text-muted-foreground">
+                                            <span>PSIRA Price:</span>
+                                            <span className="font-mono">R {course.psiraPrice.toFixed(2)}</span>
+                                        </div>
+                                    )}
+                                    <Separator />
+                                    <div className="flex justify-between items-center font-semibold">
+                                        <span>Total Price:</span>
+                                        <span className="font-mono text-base">
+                                            {totalPrice > 0 ? `R ${totalPrice.toFixed(2)}` : 'Contact for price'}
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                            </CardContent>
+                        </Card>
+                        </Link>
+                    )
+                })
             ) : (
                 <div className="col-span-full text-center py-12 text-muted-foreground">
                     <p>No courses have been created yet. Please check back later.</p>

@@ -1,4 +1,5 @@
 
+
 'use server';
 
 import { z } from 'zod';
@@ -19,7 +20,7 @@ export type CoursePrice = z.infer<typeof CoursePriceSchema> & {
     createdAt: string;
 };
 
-export type CourseWithPrice = Course & { price?: number };
+export type CourseWithPrice = Course & { price?: number; psiraPrice?: number; };
 
 
 export type CoursePriceActionState = {
@@ -176,22 +177,23 @@ export async function getCoursesWithCurrentPrices(): Promise<CourseWithPrice[]> 
 
         const coursesWithPrices: CourseWithPrice[] = courses.map(course => {
             const coursePrices = pricesByCourseId.get(course.id);
-            if (!coursePrices) {
-                return { ...course, price: undefined };
+            let currentPrice: number | undefined;
+
+            if (coursePrices) {
+                const now = new Date();
+                const validPrices = coursePrices.filter(p => parseISO(p.validFrom) <= now);
+                
+                if (validPrices.length > 0) {
+                    validPrices.sort((a, b) => new Date(b.validFrom).getTime() - new Date(a.validFrom).getTime());
+                    currentPrice = validPrices[0].price;
+                }
             }
 
-            const now = new Date();
-            const validPrices = coursePrices.filter(p => parseISO(p.validFrom) <= now);
-            
-            if (validPrices.length === 0) {
-                return { ...course, price: undefined };
-            }
-
-            validPrices.sort((a, b) => new Date(b.validFrom).getTime() - new Date(a.validFrom).getTime());
-            
-            const currentPrice = validPrices[0].price;
-
-            return { ...course, price: currentPrice };
+            return { 
+                ...course, 
+                price: currentPrice,
+                psiraPrice: course.psiraPrice 
+            };
         });
 
         return coursesWithPrices;
