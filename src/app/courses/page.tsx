@@ -1,4 +1,5 @@
 
+
 import Link from 'next/link';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
@@ -128,7 +129,7 @@ export default async function CoursesPage() {
                   <Card className="flex-1 flex flex-col overflow-hidden transition-all hover:shadow-lg hover:-translate-y-1">
                     <div className="relative h-48 w-full">
                         <Image
-                            src="https://placehold.co/600x400.png"
+                            src={course.name.toUpperCase().includes("GRADE E") ? "/images/grade-e-security.jpg" : "https://placehold.co/600x400.png"}
                             alt={course.name}
                             fill
                             className="object-cover"
