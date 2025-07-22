@@ -1,43 +1,73 @@
-
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
     
-    // Allow admin users full access to all collections
-    match /{document=**} {
-      allow read, write: if request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.roles[0] == 'admin';
+    // Helper function to check if user has the admin role.
+    function isAdmin() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.roles.hasAny(['admin']);
     }
 
-    // Allow public read access to courses
+    // By default, deny all reads and writes
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Allow anyone to read course data and company details for public-facing pages.
     match /courses/{courseId} {
       allow get: if true;
     }
-    
-    // Allow public read access to course prices
-    match /coursePrices/{priceId} {
-      allow get: if true;
-    }
-
-    // Allow public read access to modules
-    match /modules/{moduleId} {
-      allow get: if true;
-    }
-
-    // Allow public read access to company details
     match /settings/companyDetails {
       allow get: if true;
     }
+    match /coursePrices/{priceId} {
+      allow list: if true;
+    }
+     match /modules/{moduleId} {
+      allow get: if true;
+    }
 
-    // Allow authenticated users to read and write to the psiraReportPrices collection
-    match /psiraReportPrices/{priceId} {
-      allow read, write: if request.auth != null;
+    // Allow authenticated users to read their own user document.
+    // Allow admins to read/write any user document.
+    match /users/{userId} {
+      allow get: if request.auth.uid == userId;
+      allow read, write: if isAdmin();
     }
     
-    // Allow users to be created
-    match /users/{userId} {
-      allow create: if true;
-      allow read, update, delete: if request.auth != null && request.auth.uid == userId;
+    // Admins can read/write all other collections.
+    match /assignments/{docId} {
+      allow read, write: if isAdmin() || hasRole('supervisor');
     }
+    match /classes/{docId} {
+      allow read, write: if isAdmin() || hasRole('supervisor') || hasRole('admin_clerk');
+    }
+     match /classResults/{docId} {
+      allow read, write: if isAdmin() || hasRole('supervisor') || hasRole('admin_clerk');
+    }
+    match /courses/{docId} {
+      allow write: if isAdmin() || hasRole('supervisor');
+    }
+    match /modules/{docId} {
+       allow write: if isAdmin() || hasRole('supervisor');
+    }
+    match /payments/{docId} {
+      allow read, write: if isAdmin();
+    }
+    match /psiraReportPrices/{docId} {
+      allow read, write: if isAdmin();
+    }
+    match /counters/{docId} {
+      allow read, write: if request.auth != null; // Allow any authenticated user to increment counters
+    }
+    match /settings/{docId} {
+        allow read, write: if isAdmin();
+    }
+     match /sampleDocuments/{docId} {
+      allow read, write: if isAdmin() || hasRole('supervisor');
+    }
+    match /attendance/{docId} {
+       allow read, write: if isAdmin() || hasRole('supervisor') || hasRole('admin_clerk');
+    }
+    
   }
 }
