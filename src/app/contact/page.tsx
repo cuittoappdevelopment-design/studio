@@ -1,15 +1,106 @@
+'use client';
+
+import { useActionState, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import { useFormStatus } from 'react-dom';
 import { Button } from '@/components/ui/button';
-import { Target, Mail, Phone, MapPin, Menu } from 'lucide-react';
+import { Target, Mail, Phone, MapPin, Menu, Loader2, AlertCircle, CheckCircle } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import type { CompanyDetails } from '@/app/admin/dashboard/company/actions';
 import { getCompanyDetails } from '@/app/admin/dashboard/company/actions';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { sendContactMessage, type ContactState } from './actions';
 
-export default async function ContactPage() {
-  const companyDetails = await getCompanyDetails();
+function SubmitButton() {
+  const { pending } = useFormStatus();
+
+  return (
+    <Button type="submit" className="w-full" disabled={pending}>
+       {pending ? (
+        <>
+          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+          Sending...
+        </>
+      ) : (
+        'Send Message'
+      )}
+    </Button>
+  );
+}
+
+const initialState: ContactState = {
+    message: null,
+    error: null,
+};
+
+function ContactForm() {
+    const formRef = useRef<HTMLFormElement>(null);
+    const [state, formAction] = useActionState(sendContactMessage, initialState);
+
+    useEffect(() => {
+        if (state?.message) {
+            formRef.current?.reset();
+        }
+    }, [state]);
+
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>Get in Touch</CardTitle>
+                <CardDescription>Fill out the form below and we'll get back to you as soon as possible.</CardDescription>
+            </CardHeader>
+            <CardContent>
+                <form ref={formRef} action={formAction} className="space-y-4">
+                    {state?.error && (
+                        <Alert variant="destructive">
+                            <AlertCircle className="h-4 w-4" />
+                            <AlertTitle>Error</AlertTitle>
+                            <AlertDescription>{state.error}</AlertDescription>
+                        </Alert>
+                    )}
+                    {state?.message && (
+                         <Alert variant="default" className="bg-green-50 border-green-200 text-green-800 dark:bg-green-950 dark:border-green-800 dark:text-green-200 [&>svg]:text-green-600">
+                            <CheckCircle className="h-4 w-4" />
+                            <AlertTitle>Success</AlertTitle>
+                            <AlertDescription>{state.message}</AlertDescription>
+                        </Alert>
+                    )}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                            <Label htmlFor="first-name">First Name</Label>
+                            <Input id="first-name" name="first-name" placeholder="John" required />
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="last-name">Last Name</Label>
+                            <Input id="last-name" name="last-name" placeholder="Doe" required />
+                        </div>
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="email">Email</Label>
+                        <Input id="email" name="email" type="email" placeholder="john.doe@example.com" required />
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="message">Message</Label>
+                        <Textarea id="message" name="message" placeholder="Your message here..." rows={5} required />
+                    </div>
+                    <SubmitButton />
+                </form>
+            </CardContent>
+        </Card>
+    )
+}
+
+export default function ContactPage() {
+  const [companyDetails, setCompanyDetails] = React.useState<CompanyDetails | null>(null);
+
+  React.useEffect(() => {
+    getCompanyDetails().then(setCompanyDetails);
+  }, []);
+  
   const appName = companyDetails?.appName || 'CuittoTraining';
 
   return (
@@ -96,35 +187,7 @@ export default async function ContactPage() {
             </p>
           </div>
           <div className="grid gap-12 md:grid-cols-2 max-w-4xl mx-auto">
-            <Card>
-                <CardHeader>
-                    <CardTitle>Get in Touch</CardTitle>
-                    <CardDescription>Fill out the form below and we'll get back to you as soon as possible.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <form className="space-y-4">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <div className="space-y-2">
-                                <Label htmlFor="first-name">First Name</Label>
-                                <Input id="first-name" placeholder="John" />
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="last-name">Last Name</Label>
-                                <Input id="last-name" placeholder="Doe" />
-                            </div>
-                        </div>
-                        <div className="space-y-2">
-                            <Label htmlFor="email">Email</Label>
-                            <Input id="email" type="email" placeholder="john.doe@example.com" />
-                        </div>
-                        <div className="space-y-2">
-                            <Label htmlFor="message">Message</Label>
-                            <Textarea id="message" placeholder="Your message here..." rows={5} />
-                        </div>
-                        <Button type="submit" className="w-full">Send Message</Button>
-                    </form>
-                </CardContent>
-            </Card>
+            <ContactForm />
             <div className="space-y-8">
                 <Card>
                     <CardHeader>
