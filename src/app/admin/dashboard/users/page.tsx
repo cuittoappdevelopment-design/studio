@@ -2,6 +2,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { getUsers, UserData, addStudentRoleToUser } from '@/app/admin/dashboard/actions';
 import {
   Table,
@@ -63,6 +64,7 @@ function getRoleBadgeVariant(role: 'admin' | 'student' | 'employee' | 'user' | '
 
 function AddStudentRoleButton({ userId, userName, onRoleAdded }: { userId: string, userName: string, onRoleAdded: () => void }) {
     const { toast } = useToast();
+    const router = useRouter();
     const [loading, setLoading] = useState(false);
 
     const handleMakeStudent = async () => {
@@ -74,6 +76,9 @@ function AddStudentRoleButton({ userId, userName, onRoleAdded }: { userId: strin
         } else {
             toast({ title: 'Success', description: result.message });
             onRoleAdded();
+            if (result.userId) {
+                router.push(`/admin/dashboard/students/${result.userId}/edit`);
+            }
         }
     };
 
@@ -89,7 +94,7 @@ function AddStudentRoleButton({ userId, userName, onRoleAdded }: { userId: strin
                 <AlertDialogHeader>
                     <AlertDialogTitle>Are you sure?</AlertDialogTitle>
                     <AlertDialogDescription>
-                        This will add the 'student' role to "{userName}" and assign them a new student number. This action cannot be undone.
+                        This will add the 'student' role to "{userName}". You will be redirected to complete their student details.
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>

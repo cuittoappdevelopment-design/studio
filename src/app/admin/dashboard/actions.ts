@@ -33,6 +33,7 @@ const userSchema = z.object({
 export type UserState = {
     message?: string | null;
     error?: string | null;
+    userId?: string | null;
 };
 
 export async function addUser(prevState: UserState, formData: FormData): Promise<UserState> {
@@ -260,7 +261,7 @@ export async function addStudentRoleToUser(userId: string): Promise<UserState> {
 
         revalidatePath('/admin/dashboard/users');
 
-        return { message: `Successfully added student role to ${userData.name}. Their new student number is ${newStudentNumber}.` };
+        return { message: `Successfully added student role to ${userData.name}. Please complete their student details.`, userId: userId };
     } catch (e) {
         console.error('Error adding student role:', e);
         if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
