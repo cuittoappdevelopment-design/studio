@@ -2,7 +2,7 @@
 
 import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
-import { doc, getDoc, updateDoc } from 'firebase/firestore';
+import { doc, getDoc, updateDoc, collection, query, where, getDocs } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
 import type { UserData } from '@/app/admin/dashboard/actions';
 
@@ -79,6 +79,22 @@ export async function updateStudent(prevState: StudentUpdateState, formData: For
     const name = `${firstName} ${surname}`;
 
     try {
+        const usersRef = collection(firestore, 'users');
+
+        // Check for email uniqueness
+        const emailQuery = query(usersRef, where('email', '==', email));
+        const emailSnapshot = await getDocs(emailQuery);
+        if (!emailSnapshot.empty && emailSnapshot.docs[0].id !== id) {
+            return { error: 'This email address is already in use by another user.' };
+        }
+
+        // Check for identity number uniqueness
+        const idQuery = query(usersRef, where('identityNumber', '==', identityNumber));
+        const idSnapshot = await getDocs(idQuery);
+        if (!idSnapshot.empty && idSnapshot.docs[0].id !== id) {
+            return { error: 'This identity number is already in use by another user.' };
+        }
+
         const userRef = doc(firestore, 'users', id);
         await updateDoc(userRef, {
             name,
