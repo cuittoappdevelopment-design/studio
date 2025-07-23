@@ -4,10 +4,11 @@
 
 import { useActionState, useEffect, useState, useMemo, startTransition, useRef } from 'react';
 import { useFormStatus } from 'react-dom';
+import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
-import { Loader2, UserPlus, AlertCircle, CheckCircle, PlusCircle, Trash2 } from 'lucide-react';
+import { Loader2, UserPlus, AlertCircle, CheckCircle, PlusCircle, Trash2, Pencil } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { enrollStudentInClasses, getClassesForStudent, type ClassData } from '@/app/admin/dashboard/classes/actions';
 import type { EnrollmentState } from '@/app/admin/dashboard/classes/actions';
@@ -52,8 +53,10 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
     const formRef = useRef<HTMLFormElement>(null);
 
     const [selectedStudentId, setSelectedStudentId] = useState<string>('');
+    const [selectedStudent, setSelectedStudent] = useState<UserData | null>(null);
     const [enrolledClasses, setEnrolledClasses] = useState<ClassData[]>([]);
     const [isLoadingClasses, setIsLoadingClasses] = useState(false);
+    const [validationError, setValidationError] = useState<string | null>(null);
     
     const [classesToEnroll, setClassesToEnroll] = useState<(ClassData & { price?: number; courseCode?: string | null })[]>([]);
     const [classToAdd, setClassToAdd] = useState<string>('');
@@ -78,8 +81,21 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
     }, [state?.message]);
     
     const handleStudentChange = (studentId: string) => {
+        setValidationError(null);
         setSelectedStudentId(studentId);
-        setClassesToEnroll([]); 
+        setClassesToEnroll([]);
+
+        const student = students.find(s => s.id === studentId);
+        if (student) {
+            setSelectedStudent(student);
+            // Validation check
+            if (!student.identityNumber || !student.address || !student.cellNumber) {
+                setValidationError(`Student "${student.name}" has incomplete details. Please update their identity number, address, and cell number before enrolling.`);
+            }
+        } else {
+            setSelectedStudent(null);
+        }
+
         startTransition(() => {
             fetchEnrolledCourses(studentId);
         });
@@ -122,7 +138,7 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
             }
         });
         
-        const nextGradeCode = highestGradeIndex !== -1 ? gradeSequence[highestGradeIndex + 1] : null;
+        const nextGradeCode = highestGradeIndex !== -1 && highestGradeIndex < gradeSequence.length -1 ? gradeSequence[highestGradeIndex + 1] : null;
         
         return allAvailableClasses.filter(cls => {
             const isAlreadySelected = combinedEnrollments.some(c => c.id === cls.id);
@@ -133,19 +149,17 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
             
             const startsAfter = isAfter(parseISO(cls.startDate), latestEndDate);
             
-            // If there's a next required grade, only allow that grade. Otherwise (if student is at highest grade or history is invalid), no new grades are available sequentially.
             if (nextGradeCode) {
                 const currentGradeCode = cls.courseCode?.toUpperCase();
                 const isNextSequentialGrade = currentGradeCode === nextGradeCode;
                 return startsAfter && isNextSequentialGrade;
             }
-            
-            // If a student has no valid history with course codes, allow them to enroll in any course to start
+
             if (highestGradeIndex === -1) {
                 return startsAfter;
             }
-
-            return false; // No more sequential grades available
+            
+            return false;
         });
 
     }, [selectedStudentId, allAvailableClasses, enrolledClasses, classesToEnroll]);
@@ -208,7 +222,23 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
                         </Select>
                     </div>
 
-                    {selectedStudentId && (
+                    {validationError && (
+                         <Alert variant="destructive">
+                            <AlertCircle className="h-4 w-4" />
+                            <AlertTitle>Incomplete Student Profile</AlertTitle>
+                            <AlertDescription>
+                                {validationError}
+                                <Button asChild variant="secondary" size="sm" className="mt-2">
+                                    <Link href={`/admin/dashboard/students/${selectedStudentId}/edit`}>
+                                        <Pencil className="mr-2 h-4 w-4" />
+                                        Update Details
+                                    </Link>
+                                </Button>
+                            </AlertDescription>
+                        </Alert>
+                    )}
+
+                    {selectedStudentId && !validationError && (
                         <>
                              {isLoadingClasses ? (
                                 <div className="space-y-2">
@@ -296,7 +326,7 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
                 </CardContent>
                 {selectedStudentId && sortedClassesToEnroll.length > 0 && (
                     <CardFooter>
-                        <SubmitButton />
+                        <SubmitButton disabled={!!validationError} />
                     </CardFooter>
                 )}
             </form>
