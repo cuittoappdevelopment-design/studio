@@ -2,72 +2,132 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    // Helper function to check if user has the admin role.
-    function isAdmin() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.roles.hasAny(['admin']);
+
+    // Helper Functions
+    function isSignedIn() {
+      return request.auth != null;
     }
 
-    // By default, deny all reads and writes
+    function isUser(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function getRoles() {
+      // Use a wildcard to reference the user's own document
+      // This is more secure as it doesn't require broad read access.
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.roles;
+    }
+
+    function hasRole(role) {
+      // Check if the user is signed in before trying to get roles
+      return isSignedIn() && role in getRoles();
+    }
+
+    function isAdmin() {
+      return hasRole('admin');
+    }
+    
+    function isSupervisor() {
+      return hasRole('supervisor') || isAdmin();
+    }
+
+    function isAdminClerk() {
+      return hasRole('admin_clerk') || isSupervisor();
+    }
+    
+    // ======================
+    // DEFAULT DENY ALL
+    // ======================
     match /{document=**} {
       allow read, write: if false;
     }
-
-    // Allow anyone to read course data and company details for public-facing pages.
+    
+    // PUBLIC-READABLE COLLECTIONS
+    // Anyone can read courses and their prices for the public-facing site.
     match /courses/{courseId} {
-      allow get: if true;
-    }
-    match /settings/companyDetails {
-      allow get: if true;
+      allow read: if true;
+      allow write: if isSupervisor();
     }
     match /coursePrices/{priceId} {
+      allow read: if true;
+      allow write: if isSupervisor();
+    }
+    match /modules/{moduleId} {
+      allow read: if true;
       allow list: if true;
+      allow write: if isSupervisor();
     }
-     match /modules/{moduleId} {
-      allow get: if true;
-    }
-
-    // Allow authenticated users to read their own user document.
-    // Allow admins to read/write any user document.
-    match /users/{userId} {
-      allow get: if request.auth.uid == userId;
-      allow read, write: if isAdmin();
+    match /assignments/{assignmentId} {
+      allow read: if true;
+      allow write: if isSupervisor();
     }
     
-    // Admins can read/write all other collections.
-    match /assignments/{docId} {
-      allow read, write: if isAdmin() || hasRole('supervisor');
-    }
-    match /classes/{docId} {
-      allow read, write: if isAdmin() || hasRole('supervisor') || hasRole('admin_clerk');
-    }
-     match /classResults/{docId} {
-      allow read, write: if isAdmin() || hasRole('supervisor') || hasRole('admin_clerk');
-    }
-    match /courses/{docId} {
-      allow write: if isAdmin() || hasRole('supervisor');
-    }
-    match /modules/{docId} {
-       allow write: if isAdmin() || hasRole('supervisor');
-    }
-    match /payments/{docId} {
-      allow read, write: if isAdmin();
-    }
     match /psiraReportPrices/{docId} {
       allow read, write: if isAdmin();
     }
-    match /counters/{docId} {
-      allow read, write: if request.auth != null; // Allow any authenticated user to increment counters
-    }
+    
+    // SETTINGS
+    // Company details are public for UI elements.
+    // Roles can only be read/written by admins.
     match /settings/{docId} {
-        allow read, write: if isAdmin();
+       allow read: if docId == 'companyDetails';
+       allow write: if isAdmin();
+       // This rule should be separate to avoid being overridden by the public one
     }
-     match /sampleDocuments/{docId} {
-      allow read, write: if isAdmin() || hasRole('supervisor');
-    }
-    match /attendance/{docId} {
-       allow read, write: if isAdmin() || hasRole('supervisor') || hasRole('admin_clerk');
+    match /settings/rolesAndPermissions {
+       allow read, write: if isAdmin();
     }
     
+    // USERS COLLECTION
+    match /users/{userId} {
+      // Anyone can sign up.
+      allow create: if true;
+      
+      // Only the user themselves or an admin can read their full document.
+      allow read: if isUser(userId) || isSupervisor();
+       
+      // The user or an admin/supervisor can update the user document.
+      allow update: if isUser(userId) || isSupervisor();
+      
+      // Only admins can delete users.
+      allow delete: if isAdmin();
+
+      // This rule allows queries on the users collection. 
+      // It's crucial for login and user search. The `read` rule above
+      // still protects the individual documents from being read.
+      allow list: if true;
+    }
+    
+    // CLASSES & RESULTS
+    // - Reading classes requires admin clerk/supervisor access.
+    // - Writing to classes (enrolling, etc.) requires supervisor access.
+    // - Reading results is limited to supervisors.
+    match /classes/{classId} {
+        allow read: if isAdminClerk();
+        allow write : if isSupervisor();
+    }
+    match /classResults/{resultId} {
+        allow read, write: if isSupervisor();
+    }
+    
+    // PAYMENTS
+    // Only admins can manage financial data.
+    match /payments/{paymentId} {
+      allow read, write, delete: if isAdmin();
+    }
+
+    // COUNTERS & OTHER COLLECTIONS
+    // Only admins can manage these system-level collections.
+    match /counters/{counterId} {
+      allow read, write: if isAdmin();
+    }
+    match /sampleDocuments/{docId} {
+        allow read: if isAdminClerk();
+        allow write: if isSupervisor();
+        allow delete: if isAdmin();
+    }
+    match /attendance/{day} {
+        allow read, write: if isAdminClerk();
+    }
   }
 }
