@@ -192,5 +192,3 @@ export default async function ModuleDetailPage({ params }: { params: { id: strin
     </div>
   );
 }
-
-
