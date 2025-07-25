@@ -25,18 +25,19 @@ service cloud.firestore {
     }
     
     function isSupervisor() {
-      return hasRole('supervisor') || isAdmin();
+      return hasRole('supervisor');
     }
 
     function isAdminClerk() {
-      return hasRole('admin_clerk') || isSupervisor();
+      return hasRole('admin_clerk');
     }
     
     // ======================
-    // DEFAULT DENY ALL
+    // MASTER ADMIN RULE
+    // Grants admins read/write access to ALL documents.
     // ======================
     match /{document=**} {
-      allow read, write: if false;
+      allow read, write: if isAdmin();
     }
     
     // PUBLIC-READABLE COLLECTIONS
@@ -56,64 +57,48 @@ service cloud.firestore {
       allow read: if true;
       allow write: if isSupervisor();
     }
-    
     match /psiraReportPrices/{docId} {
       allow read: if true;
-      allow write: if isAdmin();
     }
         
     // SETTINGS
     match /settings/{docId} {
        allow read: if docId == 'companyDetails';
-       allow write: if isAdmin();
     }
-    
     match /settings/rolesAndPermissions {
-   	  allow read, write: if isAdmin();
+   	  allow read: if isSupervisor();
     }
     
     // USERS COLLECTION
     match /users/{userId} {
-      // Anyone can sign up.
       allow create: if true;
-      
-      // The user, a supervisor, or an admin can read the document.
-      allow read: if isUser(userId) || isSupervisor();
-      
-      // The user or an admin/supervisor can update the user document.
+      allow read: if isUser(userId);
       allow update: if isUser(userId) || isSupervisor();
-      
-      // Only admins can delete users.
-      allow delete: if isAdmin();
-    
-      // Allows login queries and fetching user lists for admins.
-      // The more specific `read` rule above still protects individual documents.
       allow list: if true;
     }
     
     // CLASSES & RESULTS
     match /classes/{classId} {
         allow read: if isAdminClerk();
-        allow write : if isSupervisor();
+        allow write: if isSupervisor();
     }
     match /classResults/{resultId} {
-        allow read: if isSupervisor();
-        allow write: if isSupervisor();
+        allow read, write: if isSupervisor();
     }
     
     // PAYMENTS
     match /payments/{paymentId} {
-      allow read, write, delete: if isAdmin();
+      // All access is handled by the master admin rule.
+      // No additional rules needed if only admins access this.
     }
 
     // COUNTERS & OTHER COLLECTIONS
     match /counters/{counterId} {
-      allow read, write: if isAdmin();
+       // All access is handled by the master admin rule.
     }
     match /sampleDocuments/{docId} {
         allow read: if isAdminClerk();
         allow write: if isSupervisor();
-        allow delete: if isAdmin();
     }
     match /attendance/{day} {
         allow read, write: if isAdminClerk();
