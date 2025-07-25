@@ -3,9 +3,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // =====================================================================
     // Helper Functions
-    // =====================================================================
     function isSignedIn() {
       return request.auth != null;
     }
@@ -14,12 +12,15 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
-    function getUserData() {
+    function getRoles() {
+      if (!isSignedIn()) {
+        return {};
+      }
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
-
+    
     function hasRole(role) {
-      return isSignedIn() && role in getUserData().roles;
+      return isSignedIn() && role in getRoles().roles;
     }
 
     function isAdmin() {
@@ -34,10 +35,15 @@ service cloud.firestore {
       return hasRole('admin_clerk') || isSupervisor();
     }
     
-    // =====================================================================
-    // PUBLIC COLLECTIONS
-    // =====================================================================
-    // Anyone can read courses, modules, and prices for the public site.
+    // ======================
+    // DEFAULT DENY ALL
+    // ======================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+    
+    // PUBLIC-READABLE COLLECTIONS
+    // Anyone can read courses and their prices for the public-facing site.
     match /courses/{courseId} {
       allow read: if true;
       allow write: if isSupervisor();
@@ -51,70 +57,76 @@ service cloud.firestore {
       allow write: if isSupervisor();
     }
     match /assignments/{assignmentId} {
-      allow read: if isSupervisor(); // Assignments are not public
+      allow read: if true;
       allow write: if isSupervisor();
     }
     
     match /psiraReportPrices/{docId} {
-      allow read, write: if isAdmin();
+      allow read: if true;
+      allow write: if isAdmin();
     }
     
-    // Settings are public for UI elements, but only admins can write.
+    // SETTINGS
+    // Company details are public for UI elements.
+    // Roles can only be read/written by admins.
     match /settings/{docId} {
        allow read: if docId == 'companyDetails';
        allow write: if isAdmin();
-    }
-    match /settings/rolesAndPermissions {
-       allow read, write: if isAdmin();
+       allow list: if isAdmin();
+       // Allow reading roles and permissions only by admin
+       match /settings/rolesAndPermissions {
+         allow read, write: if isAdmin();
+       }
     }
     
-    // =====================================================================
-    // USER-SPECIFIC & ADMIN COLLECTIONS
-    // =====================================================================
+    // USERS COLLECTION
     match /users/{userId} {
-      // Allow anyone to create an account.
+      // Anyone can sign up.
       allow create: if true;
-      // Allow list for login checks. Read rule still protects data.
-      allow list: if true;
-      // Only the user or an admin can read their full document.
+      
+      // Only the user themselves or an admin can read their full document.
       allow read: if isUser(userId) || isSupervisor();
-      // The user or an admin can update their document.
+       
+      // The user or an admin/supervisor can update the user document.
       allow update: if isUser(userId) || isSupervisor();
+      
       // Only admins can delete users.
       allow delete: if isAdmin();
+
+      // Allows list queries needed by the app, but read rules still protect individual documents.
+      allow list: if isAdminClerk();
     }
     
+    // CLASSES & RESULTS
+    // - Reading classes requires admin clerk/supervisor access.
+    // - Writing to classes (enrolling, etc.) requires supervisor access.
+    // - Reading results is limited to supervisors.
     match /classes/{classId} {
         allow read: if isAdminClerk();
         allow write : if isSupervisor();
     }
-    
     match /classResults/{resultId} {
         allow read, write: if isSupervisor();
     }
     
+    // PAYMENTS
+    // Only admins can manage financial data.
     match /payments/{paymentId} {
       allow read, write, delete: if isAdmin();
     }
 
+    // COUNTERS & OTHER COLLECTIONS
+    // Only admins can manage these system-level collections.
     match /counters/{counterId} {
       allow read, write: if isAdmin();
     }
-    
     match /sampleDocuments/{docId} {
         allow read: if isAdminClerk();
         allow write: if isSupervisor();
         allow delete: if isAdmin();
     }
-    
     match /attendance/{day} {
         allow read, write: if isAdminClerk();
     }
-
-    // --- DEFAULT DENY RULE ---
-    // This is not strictly necessary if all paths are covered,
-    // but it's good practice for security. It should be at the top level.
-    // However, since we have specific rules for each path, we can omit it
-    // as long as we ensure every collection has a rule.
   }
 }
