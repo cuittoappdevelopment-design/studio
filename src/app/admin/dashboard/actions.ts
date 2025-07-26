@@ -477,6 +477,48 @@ export async function clearGeneralUsers(prevState: DataClearState, formData: For
     }
 }
 
+export type UserDeleteState = {
+    message?: string | null;
+    error?: string | null;
+};
+
+export async function deleteGeneralUser(userId: string): Promise<UserDeleteState> {
+    if (!userId) {
+        return { error: 'User ID is missing.' };
+    }
+
+    try {
+        const userRef = doc(firestore, 'users', userId);
+        const userSnap = await getDoc(userRef);
+
+        if (!userSnap.exists()) {
+            return { error: 'User not found.' };
+        }
+
+        const userData = userSnap.data();
+        const roles: string[] = userData.roles || [];
+
+        const isGeneralUser = roles.length === 1 && roles.includes('user');
+        
+        if (!isGeneralUser) {
+            return { error: 'This action can only delete general users. This user has other roles.' };
+        }
+
+        await deleteDoc(userRef);
+
+        revalidatePath('/admin/dashboard/users');
+        return { message: `User ${userData.name} deleted successfully.` };
+
+    } catch (e) {
+        console.error('Error deleting user:', e);
+        if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
+            return { error: 'Database permission denied. Please check your Firestore security rules.' };
+        }
+        return { error: 'An unexpected error occurred while deleting the user.' };
+    }
+}
+
+
 export async function clearFinanceData(prevState: DataClearState, formData: FormData): Promise<DataClearState> {
     try {
         const paymentsRef = collection(firestore, 'payments');

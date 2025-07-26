@@ -3,7 +3,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { getUsers, UserData, addStudentRoleToUser } from '@/app/admin/dashboard/actions';
+import { getUsers, UserData, addStudentRoleToUser, deleteGeneralUser } from '@/app/admin/dashboard/actions';
 import {
   Table,
   TableBody,
@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/table";
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { User, Building, Users, Pencil, PlusCircle, Loader2 } from 'lucide-react';
+import { User, Building, Users, Pencil, PlusCircle, Loader2, Trash2 } from 'lucide-react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import Link from 'next/link';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -108,6 +108,54 @@ function AddStudentRoleButton({ userId, userName, onRoleAdded }: { userId: strin
         </AlertDialog>
     );
 }
+
+function DeleteGeneralUserButton({ userId, userName, onUserDeleted }: { userId: string, userName: string, onUserDeleted: () => void }) {
+    const { toast } = useToast();
+    const [loading, setLoading] = useState(false);
+
+    const handleDelete = async () => {
+        setLoading(true);
+        const result = await deleteGeneralUser(userId);
+        setLoading(false);
+        if (result.error) {
+            toast({ variant: 'destructive', title: 'Error', description: result.error });
+        } else {
+            toast({ title: 'Success', description: result.message });
+            onUserDeleted();
+        }
+    };
+
+    return (
+        <AlertDialog>
+            <AlertDialogTrigger asChild>
+                <Button variant="outline" size="icon">
+                    <Trash2 className="h-4 w-4" />
+                    <span className="sr-only">Delete User</span>
+                </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        This action cannot be undone. This will permanently delete the user "{userName}".
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction
+                        onClick={handleDelete}
+                        disabled={loading}
+                        className={cn(buttonVariants({ variant: "destructive" }))}
+                    >
+                        {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        Delete User
+                    </AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+    );
+}
+
 
 export default function ViewUsersPage() {
   const [users, setUsers] = useState<UserData[]>([]);
@@ -345,7 +393,10 @@ export default function ViewUsersPage() {
                         </div>
                       </TableCell>
                       <TableCell>
-                        <AddStudentRoleButton userId={user.docId} userName={user.name} onRoleAdded={fetchUsers} />
+                        <div className="flex items-center gap-2">
+                            <AddStudentRoleButton userId={user.docId} userName={user.name} onRoleAdded={fetchUsers} />
+                            <DeleteGeneralUserButton userId={user.docId} userName={user.name} onUserDeleted={fetchUsers} />
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))
