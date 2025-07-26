@@ -69,26 +69,35 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
     try {
         const usersRef = collection(firestore, 'users');
         
-        // 1. Explicitly check if the user *already* has the role we're trying to add.
-        const roleCheckQuery = query(usersRef, where('email', '==', email), where('roles', 'array-contains', role));
-        const roleCheckSnapshot = await getDocs(roleCheckQuery);
+        // Check for existing email to decide whether to update or create.
+        const emailQuery = query(usersRef, where('email', '==', email));
+        const emailSnapshot = await getDocs(emailQuery);
+        const existingUserDoc = emailSnapshot.empty ? null : emailSnapshot.docs[0];
 
-        if (!roleCheckSnapshot.empty) {
-             return { error: `This user is already registered as a ${role}.` };
+        // Check for existing Identity Number, but only if it's provided.
+        if (identityNumber) {
+            const idQuery = query(usersRef, where('identityNumber', '==', identityNumber));
+            const idSnapshot = await getDocs(idQuery);
+            if (!idSnapshot.empty) {
+                // An ID number exists. Check if it belongs to the same user we found via email.
+                const userWithId = idSnapshot.docs[0];
+                if (!existingUserDoc || userWithId.id !== existingUserDoc.id) {
+                     return { error: `This Identity Number is already registered to another user (${userWithId.data().name}).` };
+                }
+            }
         }
 
-        // 2. Check if a user with this email exists to decide whether to update or create.
-        const q = query(usersRef, where('email', '==', email));
-        const querySnapshot = await getDocs(q);
 
-        if (!querySnapshot.empty) {
+        if (existingUserDoc) {
             // User exists, so we update them by adding the new role.
-            const userDoc = querySnapshot.docs[0];
-            const existingUserData = userDoc.data();
-            const userRoles = existingUserData.roles || [];
+            const existingUserData = existingUserDoc.data();
+
+            if (existingUserData.roles && existingUserData.roles.includes(role)) {
+                return { error: `This user is already registered as a ${role}.` };
+            }
 
             const updateData: { [key: string]: any } = {
-                roles: [...userRoles, role],
+                roles: [...(existingUserData.roles || []), role],
             };
             
             if (idPhotoDataUri) {
@@ -142,7 +151,7 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
                 newNumber = newEmployeeNumber;
             }
             
-            await updateDoc(userDoc.ref, updateData);
+            await updateDoc(existingUserDoc.ref, updateData);
             const numberType = role === 'student' ? 'student number' : 'employee number';
             return { message: `Successfully added ${role} role to user ${email}. Their new ${numberType} is ${newNumber}.` };
 
