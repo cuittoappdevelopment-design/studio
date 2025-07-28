@@ -6,7 +6,7 @@ import { useActionState, useState } from 'react';
 import { useFormStatus } from 'react-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Loader2, AlertCircle, CheckCircle, Trash2 } from 'lucide-react';
+import { Loader2, AlertCircle, CheckCircle, Trash2, ChevronDown } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
   AlertDialog,
@@ -22,14 +22,50 @@ import {
 import { clearSelectedData, type DataClearState } from '@/app/admin/dashboard/actions';
 import { Checkbox } from '../ui/checkbox';
 import { Label } from '../ui/label';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/collapsible';
 
 const dataCategories = [
-    { id: 'students_employees', label: 'Student & Employee Data', description: 'Deletes all users who are only students or employees. For admins, it only removes their student/employee roles.' },
-    { id: 'general_users', label: 'General User Accounts', description: 'Deletes all users who signed up but are not students, employees, or admins.' },
-    { id: 'courses', label: 'Course Management Data', description: 'Deletes all courses, master modules, master assignments, and course pricing.' },
-    { id: 'classes', label: 'Class & Result Data', description: 'Deletes all class schedules, student enrollments, and captured results.' },
-    { id: 'finance', label: 'Financial Data', description: 'Deletes all payment history and allocation records.' },
-    { id: 'company', label: 'Company Details', description: 'Deletes all public-facing company details (name, logo, address, etc.).' },
+    { 
+        id: 'user_data', 
+        label: 'User Data',
+        description: 'Manage all user-related information.',
+        subcategories: [
+            { id: 'students', label: 'Students', description: 'Deletes all users with the student role.'},
+            { id: 'employees', label: 'Employees', description: 'Deletes all users with the employee role.'},
+            { id: 'general_users', label: 'General Users', description: 'Deletes users with only the "user" role.'}
+        ]
+    },
+    { 
+        id: 'course_data', 
+        label: 'Course Management Data',
+        description: 'Manage all course creation and pricing data.',
+        subcategories: [
+            { id: 'courses', label: 'Courses', description: 'Deletes all created courses and their attached modules/assignments.' },
+            { id: 'master_modules', label: 'Master Modules', description: 'Deletes all master module templates.' },
+            { id: 'master_assignments', label: 'Master Assignments', description: 'Deletes all master assignment templates.' },
+            { id: 'course_prices', label: 'Course Prices', description: 'Deletes the price history for all courses.' },
+            { id: 'psira_prices', label: 'PSIRA Prices', description: 'Deletes the price history for PSIRA reports.' },
+        ]
+    },
+    { 
+        id: 'class_data', 
+        label: 'Class & Result Data',
+        description: 'Manage all class scheduling and student result data.',
+        subcategories: [
+            { id: 'classes', label: 'Classes', description: 'Deletes all scheduled classes and their enrollments.' },
+            { id: 'class_results', label: 'Class Results', description: 'Deletes all captured module results for all classes.' },
+        ]
+    },
+    { 
+        id: 'other_data', 
+        label: 'Other Data',
+        description: 'Manage other types of application data.',
+        subcategories: [
+            { id: 'finance', label: 'Financial Data', description: 'Deletes all payment and allocation records.' },
+            { id: 'company_details', label: 'Company Details', description: 'Deletes public company details (name, logo, etc.).' },
+            { id: 'sample_documents', label: 'Sample Documents', description: 'Deletes all uploaded sample documents.' },
+        ]
+    },
 ];
 
 function ClearDataSubmitButton({ disabled }: { disabled: boolean }) {
@@ -82,6 +118,18 @@ export default function SettingsPage({ isAdmin }: SettingsPageProps) {
         }
         return newSet;
     });
+  };
+  
+  const handleParentCheckboxChange = (category: typeof dataCategories[0], checked: boolean) => {
+      setSelectedCategories(prev => {
+        const newSet = new Set(prev);
+        if (checked) {
+            category.subcategories.forEach(sub => newSet.add(sub.id));
+        } else {
+            category.subcategories.forEach(sub => newSet.delete(sub.id));
+        }
+        return newSet;
+      });
   };
 
   const isDevelopment = process.env.NODE_ENV === 'development';
@@ -143,25 +191,62 @@ export default function SettingsPage({ isAdmin }: SettingsPageProps) {
                 </Alert>
             )}
 
-            <div className="space-y-4 rounded-lg border p-4">
-                 {dataCategories.map(category => (
-                    <div key={category.id} className="flex items-start space-x-3">
-                        <Checkbox 
-                            id={category.id} 
-                            name="categories"
-                            value={category.id}
-                            onCheckedChange={(checked) => handleCheckboxChange(category.id, !!checked)}
-                        />
-                        <div className="grid gap-1.5 leading-none">
-                            <Label htmlFor={category.id} className="cursor-pointer font-semibold">
-                                {category.label}
-                            </Label>
-                            <p className="text-sm text-muted-foreground">
-                                {category.description}
-                            </p>
-                        </div>
-                    </div>
-                 ))}
+            <div className="space-y-2">
+                 {dataCategories.map(category => {
+                    const areAllSubcategoriesSelected = category.subcategories.every(sub => selectedCategories.has(sub.id));
+                    const isIndeterminate = !areAllSubcategoriesSelected && category.subcategories.some(sub => selectedCategories.has(sub.id));
+
+                    return (
+                        <Collapsible key={category.id} className="space-y-2 border rounded-lg p-4">
+                            <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-3">
+                                    <Checkbox 
+                                        id={category.id} 
+                                        checked={areAllSubcategoriesSelected}
+                                        onCheckedChange={(checked) => handleParentCheckboxChange(category, !!checked)}
+                                        aria-label={`Select all ${category.label}`}
+                                        data-state={isIndeterminate ? 'indeterminate' : (areAllSubcategoriesSelected ? 'checked' : 'unchecked')}
+                                    />
+                                    <div className="grid gap-1.5 leading-none">
+                                        <Label htmlFor={category.id} className="cursor-pointer font-semibold text-base">
+                                            {category.label}
+                                        </Label>
+                                        <p className="text-sm text-muted-foreground">
+                                            {category.description}
+                                        </p>
+                                    </div>
+                                </div>
+                                <CollapsibleTrigger asChild>
+                                    <Button variant="ghost" size="sm" className="w-9 p-0">
+                                        <ChevronDown className="h-4 w-4" />
+                                        <span className="sr-only">Toggle</span>
+                                    </Button>
+                                </CollapsibleTrigger>
+                            </div>
+                            <CollapsibleContent className="space-y-3 pl-8 pt-2">
+                                {category.subcategories.map(subcategory => (
+                                    <div key={subcategory.id} className="flex items-start space-x-3">
+                                        <Checkbox 
+                                            id={subcategory.id} 
+                                            name="categories"
+                                            value={subcategory.id}
+                                            checked={selectedCategories.has(subcategory.id)}
+                                            onCheckedChange={(checked) => handleCheckboxChange(subcategory.id, !!checked)}
+                                        />
+                                        <div className="grid gap-1.5 leading-none">
+                                            <Label htmlFor={subcategory.id} className="cursor-pointer font-normal">
+                                                {subcategory.label}
+                                            </Label>
+                                            <p className="text-sm text-muted-foreground">
+                                                {subcategory.description}
+                                            </p>
+                                        </div>
+                                    </div>
+                                ))}
+                            </CollapsibleContent>
+                        </Collapsible>
+                    )
+                 })}
             </div>
 
             <AlertDialog>
