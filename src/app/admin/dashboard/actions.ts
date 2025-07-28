@@ -397,47 +397,94 @@ export type DataClearState = {
   error?: string | null;
 };
 
-export async function clearStudentAndEmployeeData(prevState: DataClearState, formData: FormData): Promise<DataClearState> {
+export async function clearSelectedData(prevState: DataClearState, formData: FormData): Promise<DataClearState> {
+    const selectedCategories = formData.getAll('categories') as string[];
+
+    if (selectedCategories.length === 0) {
+        return { error: 'Please select at least one data category to clear.' };
+    }
+
     try {
-        const usersRef = collection(firestore, 'users');
-        const querySnapshot = await getDocs(usersRef);
-
         const batch = writeBatch(firestore);
+        const clearedCategories: string[] = [];
 
-        for (const doc of querySnapshot.docs) {
-            const userData = doc.data();
-            const roles: string[] = userData.roles || [];
-
-            const isAdmin = roles.includes('admin');
-            
-            if (isAdmin) {
-                // User is an admin. Remove student/employee roles but keep the user.
-                const newRoles = roles.filter(role => role === 'admin' || role === 'user');
-                if (newRoles.length < roles.length) { // Only update if there were changes
-                    const updateData: any = { roles: newRoles };
-                    if (userData.studentNumber) {
-                        updateData.studentNumber = deleteField();
+        // Clear Students & Employees
+        if (selectedCategories.includes('students_employees')) {
+            const usersRef = collection(firestore, 'users');
+            const usersSnapshot = await getDocs(usersRef);
+            for (const userDoc of usersSnapshot.docs) {
+                const userData = userDoc.data();
+                const roles: string[] = userData.roles || [];
+                const isAdmin = roles.includes('admin');
+                
+                if (isAdmin) {
+                    const newRoles = roles.filter(role => role === 'admin' || role === 'user');
+                    if (newRoles.length < roles.length) {
+                        const updateData: any = { roles: newRoles };
+                        if (userData.studentNumber) updateData.studentNumber = deleteField();
+                        if (userData.employeeNumber) updateData.employeeNumber = deleteField();
+                        batch.update(userDoc.ref, updateData);
                     }
-                    if (userData.employeeNumber) {
-                        updateData.employeeNumber = deleteField();
-                    }
-                    batch.update(doc.ref, updateData);
-                }
-            } else {
-                // User is not an admin. Delete them if they are a student or employee.
-                if (roles.includes('student') || roles.includes('employee')) {
-                    batch.delete(doc.ref);
+                } else if (roles.includes('student') || roles.includes('employee')) {
+                    batch.delete(userDoc.ref);
                 }
             }
+            clearedCategories.push('Student & Employee Data');
         }
 
-        await batch.commit();
+        // Clear General Users
+        if (selectedCategories.includes('general_users')) {
+            const usersRef = collection(firestore, 'users');
+            const usersSnapshot = await getDocs(usersRef);
+            for (const userDoc of usersSnapshot.docs) {
+                const userData = userDoc.data();
+                const roles: string[] = userData.roles || [];
+                const isGeneralUser = roles.length === 1 && roles.includes('user');
+                if (isGeneralUser) {
+                    batch.delete(userDoc.ref);
+                }
+            }
+            clearedCategories.push('General User Data');
+        }
 
-        revalidatePath('/admin/dashboard/users');
-        revalidatePath('/admin/dashboard/students');
-        revalidatePath('/admin/dashboard/employees');
-        
-        return { message: 'Student and employee data cleared. Admin users were preserved.' };
+        // Clear Financial Data
+        if (selectedCategories.includes('finance')) {
+            const paymentsSnapshot = await getDocs(collection(firestore, 'payments'));
+            paymentsSnapshot.forEach(doc => batch.delete(doc.ref));
+            clearedCategories.push('Financial Data');
+        }
+
+        // Clear Class Data
+        if (selectedCategories.includes('classes')) {
+            const classesSnapshot = await getDocs(collection(firestore, 'classes'));
+            const classResultsSnapshot = await getDocs(collection(firestore, 'classResults'));
+            classesSnapshot.forEach(doc => batch.delete(doc.ref));
+            classResultsSnapshot.forEach(doc => batch.delete(doc.ref));
+            clearedCategories.push('Class & Result Data');
+        }
+
+        // Clear Course Management Data
+        if (selectedCategories.includes('courses')) {
+            const collectionsToClear = ['courses', 'modules', 'assignments', 'coursePrices'];
+            const snapshots = await Promise.all(collectionsToClear.map(coll => getDocs(collection(firestore, coll))));
+            snapshots.forEach(snapshot => snapshot.forEach(doc => batch.delete(doc.ref)));
+            clearedCategories.push('Course Management Data');
+        }
+
+        // Clear Company Data
+        if (selectedCategories.includes('company')) {
+            const companyDetailsRef = doc(firestore, 'settings', 'companyDetails');
+            batch.delete(companyDetailsRef);
+            clearedCategories.push('Company Details');
+        }
+
+        if (clearedCategories.length > 0) {
+            await batch.commit();
+            revalidatePath('/admin/dashboard', 'layout');
+            return { message: `Successfully cleared the following categories: ${clearedCategories.join(', ')}.` };
+        }
+
+        return { message: 'No data categories were selected for clearing.' };
     } catch (e) {
         console.error('Error clearing data: ', e);
         if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
@@ -447,44 +494,6 @@ export async function clearStudentAndEmployeeData(prevState: DataClearState, for
     }
 }
 
-export async function clearGeneralUsers(prevState: DataClearState, formData: FormData): Promise<DataClearState> {
-    try {
-        const usersRef = collection(firestore, 'users');
-        const querySnapshot = await getDocs(usersRef);
-
-        const batch = writeBatch(firestore);
-        let usersDeleted = 0;
-
-        for (const doc of querySnapshot.docs) {
-            const userData = doc.data();
-            const roles: string[] = userData.roles || [];
-
-            // A "general user" has the 'user' role but is NOT an admin, student, or employee.
-            const isGeneralUser = roles.length === 1 && roles.includes('user');
-            
-            if (isGeneralUser) {
-                batch.delete(doc.ref);
-                usersDeleted++;
-            }
-        }
-
-        if (usersDeleted === 0) {
-            return { message: 'No general users found to clear.' };
-        }
-
-        await batch.commit();
-
-        revalidatePath('/admin/dashboard/users');
-        
-        return { message: `Successfully cleared ${usersDeleted} general user(s).` };
-    } catch (e) {
-        console.error('Error clearing general users: ', e);
-        if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
-            return { error: 'Database permission denied. Please check your Firestore security rules.' };
-        }
-        return { error: 'An unexpected error occurred while clearing general users.' };
-    }
-}
 
 export type UserDeleteState = {
     message?: string | null;
@@ -524,133 +533,6 @@ export async function deleteGeneralUser(userId: string): Promise<UserDeleteState
             return { error: 'Database permission denied. Please check your Firestore security rules.' };
         }
         return { error: 'An unexpected error occurred while deleting the user.' };
-    }
-}
-
-
-export async function clearFinanceData(prevState: DataClearState, formData: FormData): Promise<DataClearState> {
-    try {
-        const paymentsRef = collection(firestore, 'payments');
-        const querySnapshot = await getDocs(paymentsRef);
-
-        if (querySnapshot.empty) {
-            return { message: 'There is no financial data to clear.' };
-        }
-
-        const batch = writeBatch(firestore);
-
-        querySnapshot.forEach(doc => {
-            batch.delete(doc.ref);
-        });
-
-        await batch.commit();
-
-        revalidatePath('/admin/dashboard/finance');
-        
-        return { message: 'All payment and allocation history has been cleared successfully.' };
-    } catch (e) {
-        console.error('Error clearing finance data: ', e);
-        if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
-            return { error: 'Database permission denied. Please check your Firestore security rules.' };
-        }
-        return { error: 'An unexpected error occurred while clearing financial data.' };
-    }
-}
-
-export async function clearClassData(prevState: DataClearState, formData: FormData): Promise<DataClearState> {
-    try {
-        const classesRef = collection(firestore, 'classes');
-        const classesSnapshot = await getDocs(classesRef);
-
-        const classResultsRef = collection(firestore, 'classResults');
-        const classResultsSnapshot = await getDocs(classResultsRef);
-
-        if (classesSnapshot.empty && classResultsSnapshot.empty) {
-            return { message: 'There is no class or result data to clear.' };
-        }
-
-        const batch = writeBatch(firestore);
-
-        classesSnapshot.forEach(doc => {
-            batch.delete(doc.ref);
-        });
-
-        classResultsSnapshot.forEach(doc => {
-            batch.delete(doc.ref);
-        });
-
-        await batch.commit();
-
-        revalidatePath('/admin/dashboard/classes');
-        
-        return { message: 'All class schedules, enrollments, and captured results have been cleared successfully.' };
-    } catch (e) {
-        console.error('Error clearing class data: ', e);
-        if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
-            return { error: 'Database permission denied. Please check your Firestore security rules.' };
-        }
-        return { error: 'An unexpected error occurred while clearing class data.' };
-    }
-}
-
-
-export async function clearCourseManagementData(prevState: DataClearState, formData: FormData): Promise<DataClearState> {
-    const collectionsToClear = ['courses', 'modules', 'assignments', 'coursePrices'];
-
-    try {
-        const snapshots = await Promise.all(collectionsToClear.map(coll => getDocs(collection(firestore, coll))));
-        const isEmpty = snapshots.every(snapshot => snapshot.empty);
-        
-        if (isEmpty) {
-            return { message: 'There is no course management data to clear.' };
-        }
-        
-        const batch = writeBatch(firestore);
-        
-        snapshots.forEach(snapshot => {
-            snapshot.forEach(doc => {
-                batch.delete(doc.ref);
-            });
-        });
-
-        await batch.commit();
-
-        revalidatePath('/admin/dashboard/courses');
-        revalidatePath('/admin/dashboard/modules');
-        revalidatePath('/admin/dashboard/assignments');
-        revalidatePath('/admin/dashboard/prices');
-        
-        return { message: 'All course management data (courses, modules, assignments, and prices) has been cleared successfully.' };
-    } catch (e) {
-        console.error('Error clearing course management data: ', e);
-        if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
-            return { error: 'Database permission denied. Please check your Firestore security rules.' };
-        }
-        return { error: 'An unexpected error occurred while clearing course data.' };
-    }
-}
-
-export async function clearCompanyData(prevState: DataClearState, formData: FormData): Promise<DataClearState> {
-    try {
-        const companyDetailsRef = doc(firestore, 'settings', 'companyDetails');
-        const docSnap = await getDoc(companyDetailsRef);
-
-        if (!docSnap.exists()) {
-            return { message: 'There is no company data to clear.' };
-        }
-
-        await deleteDoc(companyDetailsRef);
-
-        revalidatePath('/', 'layout');
-        revalidatePath('/admin/dashboard/company');
-        
-        return { message: 'Company details have been cleared successfully.' };
-    } catch (e) {
-        console.error('Error clearing company data: ', e);
-        if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
-            return { error: 'Database permission denied. Please check your Firestore security rules.' };
-        }
-        return { error: 'An unexpected error occurred while clearing company data.' };
     }
 }
 
