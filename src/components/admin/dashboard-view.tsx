@@ -68,7 +68,17 @@ function ChartSkeleton() {
 }
 
 const CustomTick = ({ x, y, payload }: any) => {
+    // Defensive check to ensure payload and its nested payload exist
+    if (!payload || !payload.payload) {
+        return null;
+    }
     const { grade, startDate } = payload.payload;
+
+    // Defensive check for startDate before formatting
+    if (!startDate) {
+        return null;
+    }
+
     const formattedDate = format(parseISO(startDate), 'dd MMM');
     return (
       <g transform={`translate(${x},${y})`}>
