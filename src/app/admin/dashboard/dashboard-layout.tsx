@@ -16,6 +16,7 @@ import {
   SidebarFooter,
   SidebarSeparator,
   SidebarTrigger,
+  useSidebar,
 } from '@/components/ui/sidebar';
 import { User, Building, LogOut, Users, Settings, Briefcase, BookCopy, Presentation, Landmark, LayoutDashboard, UserPlus, FileText } from 'lucide-react';
 import { Logo } from '@/components/logo';
@@ -23,32 +24,28 @@ import { logout } from './actions';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { CompanyDetails } from './company/actions';
 
-export default function AdminDashboardClientLayout({
-  children,
-  companyDetails
-}: {
-  children: React.ReactNode;
-  companyDetails: CompanyDetails | null;
-}) {
+function DashboardNav({ companyDetails, role }: { companyDetails: CompanyDetails | null; role: string | null }) {
   const pathname = usePathname();
+  const { setOpenMobile } = useSidebar();
   const router = useRouter();
-  const [role, setRole] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const userRole = localStorage.getItem('loggedInUserRole');
-    setRole(userRole);
-    setLoading(false);
-    // If no role, they shouldn't be here.
-    if (!userRole) {
-      router.push('/admin/login');
+    if (role !== null) {
+      setLoading(false);
     }
-  }, [router]);
+  }, [role]);
 
   const handleLogout = async () => {
     localStorage.removeItem('loggedInUserEmail');
     localStorage.removeItem('loggedInUserRole');
+    setOpenMobile(false);
     await logout();
+  };
+
+  const handleLinkClick = (href: string) => {
+    setOpenMobile(false);
+    router.push(href);
   };
 
   const menuItems = [
@@ -68,8 +65,7 @@ export default function AdminDashboardClientLayout({
   const visibleMenuItems = menuItems.filter(item => role && item.roles.includes(role));
 
   return (
-    <SidebarProvider>
-      <Sidebar>
+    <div className="flex flex-col h-svh">
         <SidebarHeader className="flex items-center justify-between">
           <Logo appName={companyDetails?.appName} logoUrl={companyDetails?.logoUrl} />
            <div className="hidden md:block">
@@ -88,7 +84,7 @@ export default function AdminDashboardClientLayout({
               visibleMenuItems.map(item => (
                 <SidebarMenuItem key={item.href}>
                   <SidebarMenuButton
-                    asChild
+                    onClick={() => handleLinkClick(item.href)}
                     isActive={
                         item.href === '/admin/dashboard'
                         ? pathname === item.href
@@ -96,10 +92,8 @@ export default function AdminDashboardClientLayout({
                     }
                     tooltip={item.label}
                   >
-                    <Link href={item.href}>
-                      {item.icon}
-                      <span>{item.label}</span>
-                    </Link>
+                    {item.icon}
+                    <span>{item.label}</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))
@@ -117,6 +111,35 @@ export default function AdminDashboardClientLayout({
                 </SidebarMenuItem>
             </SidebarMenu>
         </SidebarFooter>
+    </div>
+  )
+}
+
+
+export default function AdminDashboardClientLayout({
+  children,
+  companyDetails
+}: {
+  children: React.ReactNode;
+  companyDetails: CompanyDetails | null;
+}) {
+  const router = useRouter();
+  const [role, setRole] = useState<string | null>(null);
+
+  useEffect(() => {
+    const userRole = localStorage.getItem('loggedInUserRole');
+    setRole(userRole);
+    // If no role, they shouldn't be here.
+    if (!userRole) {
+      router.push('/admin/login');
+    }
+  }, [router]);
+
+
+  return (
+    <SidebarProvider>
+      <Sidebar>
+        <DashboardNav companyDetails={companyDetails} role={role} />
       </Sidebar>
       <SidebarInset>
         <div className="flex h-12 items-center gap-2 border-b bg-background px-2 md:hidden">
