@@ -545,12 +545,19 @@ export async function deleteGeneralUser(userId: string): Promise<UserDeleteState
     }
 }
 
+export type ClassEnrollmentStats = {
+    name: string;
+    grade: string;
+    enrolled: number;
+    available: number;
+};
+
 export type DashboardStats = {
     totalStudents: number;
     totalEmployees: number;
     totalCourses: number;
     activeClasses: number;
-    studentsPerGrade: { grade: string, count: number }[];
+    classEnrollment: ClassEnrollmentStats[];
 };
 
 export async function getDashboardStats(): Promise<DashboardStats> {
@@ -565,13 +572,18 @@ export async function getDashboardStats(): Promise<DashboardStats> {
         const totalEmployees = allUsers.filter(u => u.roles.includes('employee')).length;
         const totalCourses = courses.length;
 
-        const studentsPerGradeMap = new Map<string, number>();
+        const classEnrollment: ClassEnrollmentStats[] = [];
 
         const activeClasses = classes.filter(c => {
-            // Aggregate students per grade
-            const grade = c.courseCode || 'Other';
-            const currentCount = studentsPerGradeMap.get(grade) || 0;
-            studentsPerGradeMap.set(grade, currentCount + (c.enrolledStudents?.length || 0));
+            const enrolled = c.enrolledStudents?.length || 0;
+            const available = c.classCapacity - enrolled;
+            
+            classEnrollment.push({
+                name: c.courseName,
+                grade: c.courseCode || 'Other',
+                enrolled: enrolled,
+                available: available,
+            });
 
             // Determine if class is active
             const now = new Date();
@@ -582,22 +594,21 @@ export async function getDashboardStats(): Promise<DashboardStats> {
         }).length;
         
         const gradeOrder = ['E', 'D', 'C', 'B', 'A', 'AR'];
-        const studentsPerGrade = Array.from(studentsPerGradeMap.entries())
-            .map(([grade, count]) => ({ grade, count }))
-            .sort((a, b) => {
-                const indexA = gradeOrder.indexOf(a.grade);
-                const indexB = gradeOrder.indexOf(b.grade);
-                if (indexA === -1) return 1;
-                if (indexB === -1) return -1;
-                return indexA - indexB;
-            });
+        classEnrollment.sort((a, b) => {
+            const indexA = gradeOrder.indexOf(a.grade);
+            const indexB = gradeOrder.indexOf(b.grade);
+            if (indexA === -1) return 1;
+            if (indexB === -1) return -1;
+            if (indexA !== indexB) return indexA - indexB;
+            return a.name.localeCompare(b.name);
+        });
 
         return {
             totalStudents,
             totalEmployees,
             totalCourses,
             activeClasses,
-            studentsPerGrade,
+            classEnrollment,
         };
     } catch (e) {
         console.error("Error fetching dashboard stats:", e);
@@ -607,7 +618,7 @@ export async function getDashboardStats(): Promise<DashboardStats> {
             totalEmployees: 0,
             totalCourses: 0,
             activeClasses: 0,
-            studentsPerGrade: [],
+            classEnrollment: [],
         };
     }
 }

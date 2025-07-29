@@ -15,12 +15,28 @@ import {
   ChartTooltipContent,
 } from "@/components/ui/chart"
 
+const gradeColors: { [key: string]: string } = {
+  E: "hsl(var(--chart-1))",
+  D: "hsl(var(--chart-2))",
+  C: "hsl(var(--chart-3))",
+  B: "hsl(var(--chart-4))",
+  A: "hsl(var(--chart-5))",
+  AR: "hsl(var(--foreground))",
+  Other: "hsl(var(--muted-foreground))",
+};
+
 const chartConfig = {
-  students: {
-    label: "Students",
-    color: "hsl(var(--chart-1))",
-  },
-} satisfies ChartConfig
+  enrolled: { label: "Enrolled" },
+  available: { label: "Available" },
+  E: { label: "Grade E", color: gradeColors.E },
+  D: { label: "Grade D", color: gradeColors.D },
+  C: { label: "Grade C", color: gradeColors.C },
+  B: { label: "Grade B", color: gradeColors.B },
+  A: { label: "Grade A", color: gradeColors.A },
+  AR: { label: "Armed Response", color: gradeColors.AR },
+  Other: { label: "Other", color: gradeColors.Other },
+} satisfies ChartConfig;
+
 
 function StatCardSkeleton() {
     return (
@@ -121,28 +137,37 @@ export default function DashboardView() {
             </div>
              <Card>
                 <CardHeader>
-                    <CardTitle>Students per Grade</CardTitle>
+                    <CardTitle>Class Enrollment Status</CardTitle>
+                    <CardDescription>Each bar represents a class, showing enrolled students vs. available spots.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    {(stats?.studentsPerGrade && stats.studentsPerGrade.length > 0) ? (
-                        <ChartContainer config={chartConfig} className="h-64 w-full">
-                            <BarChart data={stats.studentsPerGrade} accessibilityLayer>
+                    {(stats?.classEnrollment && stats.classEnrollment.length > 0) ? (
+                        <ChartContainer config={chartConfig} className="h-72 w-full">
+                            <BarChart data={stats.classEnrollment} accessibilityLayer>
                                 <CartesianGrid vertical={false} />
                                 <XAxis
-                                    dataKey="grade"
+                                    dataKey="name"
                                     tickLine={false}
                                     tickMargin={10}
                                     axisLine={false}
-                                    tickFormatter={(value) => value}
+                                    tickFormatter={(value) => value.slice(0, 15) + (value.length > 15 ? '...' : '')}
                                 />
                                 <YAxis />
-                                <ChartTooltip content={<ChartTooltipContent />} />
-                                <Bar dataKey="count" fill="var(--color-students)" radius={4} />
+                                <ChartTooltip 
+                                    content={<ChartTooltipContent />} 
+                                    cursor={{ fill: 'hsl(var(--muted))' }}
+                                />
+                                <Bar dataKey="enrolled" stackId="a" radius={[0, 0, 4, 4]}>
+                                    {stats.classEnrollment.map((entry, index) => (
+                                        <YAxis key={`cell-${index}`} fill={gradeColors[entry.grade] || gradeColors.Other} />
+                                    ))}
+                                </Bar>
+                                <Bar dataKey="available" stackId="a" fill="hsl(var(--muted))" radius={[4, 4, 0, 0]} />
                             </BarChart>
                         </ChartContainer>
                     ) : (
                          <div className="text-center py-12 text-muted-foreground">
-                            <p>No student enrollment data available to display.</p>
+                            <p>No class enrollment data available to display.</p>
                         </div>
                     )}
                 </CardContent>
