@@ -7,7 +7,7 @@ import { getDashboardStats, type DashboardStats } from '@/app/admin/dashboard/ac
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Users, Building, BookCopy, Presentation } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis, Legend } from "recharts"
 import {
   ChartConfig,
   ChartContainer,
@@ -122,12 +122,13 @@ export default function DashboardView() {
                     <StatCardSkeleton />
                 </div>
                  <ChartSkeleton />
+                 <ChartSkeleton />
             </div>
         );
     }
     
     return (
-        <div className="space-y-4">
+        <div className="space-y-8">
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
                 <Card>
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -201,6 +202,45 @@ export default function DashboardView() {
                     ) : (
                          <div className="text-center py-12 text-muted-foreground">
                             <p>No class enrollment data available to display.</p>
+                        </div>
+                    )}
+                </CardContent>
+            </Card>
+
+            <Card>
+                <CardHeader>
+                    <CardTitle>Monthly Enrollment by Grade</CardTitle>
+                    <CardDescription>Total number of students enrolled each month, broken down by grade.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    {(stats?.monthlyEnrollmentByGrade && stats.monthlyEnrollmentByGrade.length > 0) ? (
+                        <ChartContainer config={chartConfig} className="h-72 w-full">
+                            <BarChart data={stats.monthlyEnrollmentByGrade} accessibilityLayer>
+                                <CartesianGrid vertical={false} />
+                                <XAxis
+                                    dataKey="month"
+                                    tickLine={false}
+                                    tickMargin={10}
+                                    axisLine={false}
+                                />
+                                <YAxis />
+                                <ChartTooltip
+                                    cursor={false}
+                                    content={<ChartTooltipContent indicator="dot" />}
+                                />
+                                <Legend />
+                                <Bar dataKey="E" stackId="a" fill={gradeColors.E} radius={[4, 4, 0, 0]} />
+                                <Bar dataKey="D" stackId="a" fill={gradeColors.D} />
+                                <Bar dataKey="C" stackId="a" fill={gradeColors.C} />
+                                <Bar dataKey="B" stackId="a" fill={gradeColors.B} />
+                                <Bar dataKey="A" stackId="a" fill={gradeColors.A} />
+                                <Bar dataKey="AR" stackId="a" fill={gradeColors.AR} />
+                                <Bar dataKey="Other" stackId="a" fill={gradeColors.Other} />
+                            </BarChart>
+                        </ChartContainer>
+                    ) : (
+                        <div className="text-center py-12 text-muted-foreground">
+                            <p>No monthly enrollment data to display.</p>
                         </div>
                     )}
                 </CardContent>
