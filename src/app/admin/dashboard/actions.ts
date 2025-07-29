@@ -550,6 +550,7 @@ export type DashboardStats = {
     totalEmployees: number;
     totalCourses: number;
     activeClasses: number;
+    studentsPerGrade: { grade: string, count: number }[];
 };
 
 export async function getDashboardStats(): Promise<DashboardStats> {
@@ -563,19 +564,40 @@ export async function getDashboardStats(): Promise<DashboardStats> {
         const totalStudents = allUsers.filter(u => u.roles.includes('student')).length;
         const totalEmployees = allUsers.filter(u => u.roles.includes('employee')).length;
         const totalCourses = courses.length;
+
+        const studentsPerGradeMap = new Map<string, number>();
+
         const activeClasses = classes.filter(c => {
+            // Aggregate students per grade
+            const grade = c.courseCode || 'Other';
+            const currentCount = studentsPerGradeMap.get(grade) || 0;
+            studentsPerGradeMap.set(grade, currentCount + (c.enrolledStudents?.length || 0));
+
+            // Determine if class is active
             const now = new Date();
             if (!c.startDate || !c.endDate) return false;
             const start = parseISO(c.startDate);
             const end = endOfDay(parseISO(c.endDate));
             return !isBefore(now, start) && !isAfter(now, end);
         }).length;
+        
+        const gradeOrder = ['E', 'D', 'C', 'B', 'A', 'AR'];
+        const studentsPerGrade = Array.from(studentsPerGradeMap.entries())
+            .map(([grade, count]) => ({ grade, count }))
+            .sort((a, b) => {
+                const indexA = gradeOrder.indexOf(a.grade);
+                const indexB = gradeOrder.indexOf(b.grade);
+                if (indexA === -1) return 1;
+                if (indexB === -1) return -1;
+                return indexA - indexB;
+            });
 
         return {
             totalStudents,
             totalEmployees,
             totalCourses,
             activeClasses,
+            studentsPerGrade,
         };
     } catch (e) {
         console.error("Error fetching dashboard stats:", e);
@@ -585,6 +607,7 @@ export async function getDashboardStats(): Promise<DashboardStats> {
             totalEmployees: 0,
             totalCourses: 0,
             activeClasses: 0,
+            studentsPerGrade: [],
         };
     }
 }
