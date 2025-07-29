@@ -68,11 +68,20 @@ function ChartSkeleton() {
 }
 
 const CustomTick = ({ x, y, payload }: any) => {
-    // Defensive check to ensure payload and its nested payload exist
-    if (!payload || !payload.payload) {
+    // Defensive check to ensure payload and its nested value exist
+    if (!payload || !payload.value) {
         return null;
     }
-    const { grade, startDate } = payload.payload;
+    
+    // Find the corresponding chart data entry using the payload value (which is the dataKey 'name')
+    const chartData = payload.parent.props.data;
+    const dataEntry = chartData.find((entry: any) => entry.name === payload.value);
+    
+    if (!dataEntry) {
+        return null;
+    }
+
+    const { grade, startDate } = dataEntry;
 
     // Defensive check for startDate before formatting
     if (!startDate) {
