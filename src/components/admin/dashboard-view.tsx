@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -6,13 +7,14 @@ import { getDashboardStats, type DashboardStats } from '@/app/admin/dashboard/ac
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Users, Building, BookCopy, Presentation } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis, LabelList } from "recharts"
 import {
   ChartConfig,
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent,
 } from "@/components/ui/chart"
+import { format, parseISO } from 'date-fns';
 
 const gradeColors: { [key: string]: string } = {
   E: "hsl(var(--chart-1))",
@@ -65,6 +67,18 @@ function ChartSkeleton() {
     )
 }
 
+const CustomTick = ({ x, y, payload }: any) => {
+    const { grade, startDate } = payload.payload;
+    const formattedDate = format(parseISO(startDate), 'dd MMM');
+    return (
+      <g transform={`translate(${x},${y})`}>
+        <text x={0} y={0} dy={16} textAnchor="middle" fill="#666" fontSize={12}>
+          <tspan x="0" dy="0">{grade}</tspan>
+          <tspan x="0" dy="15">{formattedDate}</tspan>
+        </text>
+      </g>
+    );
+};
 
 export default function DashboardView() {
     const [stats, setStats] = useState<DashboardStats | null>(null);
@@ -141,15 +155,17 @@ export default function DashboardView() {
                 </CardHeader>
                 <CardContent>
                     {(stats?.classEnrollment && stats.classEnrollment.length > 0) ? (
-                        <ChartContainer config={chartConfig} className="h-72 w-full">
-                            <BarChart data={stats.classEnrollment} accessibilityLayer>
+                        <ChartContainer config={chartConfig} className="h-[20rem] w-full">
+                            <BarChart data={stats.classEnrollment} accessibilityLayer barSize={20}>
                                 <CartesianGrid vertical={false} />
                                 <XAxis
                                     dataKey="name"
                                     tickLine={false}
                                     tickMargin={10}
                                     axisLine={false}
-                                    tickFormatter={(value) => value.slice(0, 15) + (value.length > 15 ? '...' : '')}
+                                    tick={<CustomTick />}
+                                    height={50}
+                                    interval={0}
                                 />
                                 <YAxis />
                                 <ChartTooltip 

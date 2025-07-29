@@ -548,6 +548,7 @@ export async function deleteGeneralUser(userId: string): Promise<UserDeleteState
 export type ClassEnrollmentStats = {
     name: string;
     grade: string;
+    startDate: string;
     enrolled: number;
     available: number;
 };
@@ -581,6 +582,7 @@ export async function getDashboardStats(): Promise<DashboardStats> {
             classEnrollment.push({
                 name: c.courseName,
                 grade: c.courseCode || 'Other',
+                startDate: c.startDate,
                 enrolled: enrolled,
                 available: available,
             });
