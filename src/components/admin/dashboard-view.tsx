@@ -67,15 +67,15 @@ function ChartSkeleton() {
     )
 }
 
-const CustomTick = ({ x, y, payload }: any) => {
+const CustomTick = (props: any) => {
+    const { x, y, payload, data } = props;
+    
     // Defensive check to ensure payload and its nested value exist
-    if (!payload || !payload.value) {
+    if (!payload || typeof payload.value === 'undefined') {
         return null;
     }
     
-    // Find the corresponding chart data entry using the payload value (which is the dataKey 'name')
-    const chartData = payload.parent.props.data;
-    const dataEntry = chartData.find((entry: any) => entry.name === payload.value);
+    const dataEntry = data.find((entry: any) => entry.name === payload.value);
     
     if (!dataEntry) {
         return null;
@@ -83,7 +83,6 @@ const CustomTick = ({ x, y, payload }: any) => {
 
     const { grade, startDate } = dataEntry;
 
-    // Defensive check for startDate before formatting
     if (!startDate) {
         return null;
     }
@@ -182,7 +181,7 @@ export default function DashboardView() {
                                     tickLine={false}
                                     tickMargin={10}
                                     axisLine={false}
-                                    tick={<CustomTick />}
+                                    tick={<CustomTick data={stats.classEnrollment}/>}
                                     height={50}
                                     interval={0}
                                 />
