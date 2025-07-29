@@ -7,7 +7,7 @@ import { getDashboardStats, type DashboardStats } from '@/app/admin/dashboard/ac
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Users, Building, BookCopy, Presentation } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis, LabelList } from "recharts"
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 import {
   ChartConfig,
   ChartContainer,
@@ -166,7 +166,7 @@ export default function DashboardView() {
                 <CardContent>
                     {(stats?.classEnrollment && stats.classEnrollment.length > 0) ? (
                         <ChartContainer config={chartConfig} className="h-[20rem] w-full">
-                            <BarChart data={stats.classEnrollment} accessibilityLayer barSize={20}>
+                            <BarChart data={stats.classEnrollment} accessibilityLayer>
                                 <CartesianGrid vertical={false} />
                                 <XAxis
                                     dataKey="name"
