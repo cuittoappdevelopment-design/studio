@@ -554,8 +554,8 @@ export type ClassEnrollmentStats = {
     available: number;
 };
 
-export type MonthlyEnrollment = {
-    month: string;
+export type YearlyEnrollment = {
+    year: string;
     E?: number;
     D?: number;
     C?: number;
@@ -571,7 +571,7 @@ export type DashboardStats = {
     totalCourses: number;
     activeClasses: number;
     classEnrollment: ClassEnrollmentStats[];
-    monthlyEnrollmentByGrade: MonthlyEnrollment[];
+    yearlyEnrollmentByGrade: YearlyEnrollment[];
 };
 
 export async function getDashboardStats(): Promise<DashboardStats> {
@@ -587,7 +587,7 @@ export async function getDashboardStats(): Promise<DashboardStats> {
         const totalCourses = courses.length;
 
         const classEnrollment: ClassEnrollmentStats[] = [];
-        const monthlyEnrollmentMap = new Map<string, MonthlyEnrollment>();
+        const yearlyEnrollmentMap = new Map<string, YearlyEnrollment>();
 
 
         const activeClasses = classes.filter(c => {
@@ -603,17 +603,16 @@ export async function getDashboardStats(): Promise<DashboardStats> {
                 available: available,
             });
 
-            // Process monthly enrollment data
+            // Process yearly enrollment data
             const startDate = parseISO(c.startDate);
-            const monthKey = format(startDate, 'yyyy-MM');
-            const monthLabel = format(startDate, 'MMM yyyy');
-            const grade = (c.courseCode || 'Other') as keyof Omit<MonthlyEnrollment, 'month'>;
+            const yearKey = format(startDate, 'yyyy');
+            const grade = (c.courseCode || 'Other') as keyof Omit<YearlyEnrollment, 'year'>;
 
-            if (!monthlyEnrollmentMap.has(monthKey)) {
-                monthlyEnrollmentMap.set(monthKey, { month: monthLabel });
+            if (!yearlyEnrollmentMap.has(yearKey)) {
+                yearlyEnrollmentMap.set(yearKey, { year: yearKey });
             }
-            const monthData = monthlyEnrollmentMap.get(monthKey)!;
-            monthData[grade] = (monthData[grade] || 0) + enrolled;
+            const yearData = yearlyEnrollmentMap.get(yearKey)!;
+            yearData[grade] = (yearData[grade] || 0) + enrolled;
 
             // Determine if class is active
             const now = new Date();
@@ -633,8 +632,8 @@ export async function getDashboardStats(): Promise<DashboardStats> {
             return a.name.localeCompare(b.name);
         });
 
-        const monthlyEnrollmentByGrade = Array.from(monthlyEnrollmentMap.values()).sort((a, b) => {
-            return parseISO(a.month.split(' ').reverse().join('-')).getTime() - parseISO(b.month.split(' ').reverse().join('-')).getTime();
+        const yearlyEnrollmentByGrade = Array.from(yearlyEnrollmentMap.values()).sort((a, b) => {
+            return a.year.localeCompare(b.year);
         });
 
         return {
@@ -643,7 +642,7 @@ export async function getDashboardStats(): Promise<DashboardStats> {
             totalCourses,
             activeClasses,
             classEnrollment,
-            monthlyEnrollmentByGrade,
+            yearlyEnrollmentByGrade,
         };
     } catch (e) {
         console.error("Error fetching dashboard stats:", e);
@@ -654,7 +653,7 @@ export async function getDashboardStats(): Promise<DashboardStats> {
             totalCourses: 0,
             activeClasses: 0,
             classEnrollment: [],
-            monthlyEnrollmentByGrade: [],
+            yearlyEnrollmentByGrade: [],
         };
     }
 }

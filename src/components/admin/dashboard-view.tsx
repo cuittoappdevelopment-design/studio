@@ -7,7 +7,7 @@ import { getDashboardStats, type DashboardStats } from '@/app/admin/dashboard/ac
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Users, Building, BookCopy, Presentation } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis, Legend } from "recharts"
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis, Legend, LabelList } from "recharts"
 import {
   ChartConfig,
   ChartContainer,
@@ -70,11 +70,11 @@ function ChartSkeleton() {
 const CustomTick = (props: any) => {
     const { x, y, payload, data } = props;
     
-    // Defensive check to ensure payload and its nested value exist
     if (!payload || typeof payload.value === 'undefined') {
         return null;
     }
     
+    // Find the corresponding chart data entry using the payload value (which is the dataKey 'name')
     const dataEntry = data.find((entry: any) => entry.name === payload.value);
     
     if (!dataEntry) {
@@ -175,7 +175,7 @@ export default function DashboardView() {
                 <CardContent>
                     {(stats?.classEnrollment && stats.classEnrollment.length > 0) ? (
                         <ChartContainer config={chartConfig} className="h-[20rem] w-full">
-                            <BarChart data={stats.classEnrollment} accessibilityLayer>
+                            <BarChart data={stats.classEnrollment} accessibilityLayer barSize={20}>
                                 <CartesianGrid vertical={false} />
                                 <XAxis
                                     dataKey="name"
@@ -188,13 +188,43 @@ export default function DashboardView() {
                                 />
                                 <YAxis />
                                 <ChartTooltip 
-                                    content={<ChartTooltipContent />} 
+                                    content={({ active, payload }) => {
+                                      if (active && payload && payload.length) {
+                                        const data = payload[0].payload;
+                                        return (
+                                          <div className="rounded-lg border bg-background p-2 shadow-sm">
+                                            <div className="grid grid-cols-2 gap-2">
+                                              <div className="flex flex-col">
+                                                <span className="text-[0.70rem] uppercase text-muted-foreground">Class</span>
+                                                <span className="font-bold">{data.name}</span>
+                                              </div>
+                                              <div className="flex flex-col">
+                                                <span className="text-[0.70rem] uppercase text-muted-foreground">Dates</span>
+                                                <span className="font-bold text-muted-foreground">
+                                                  {format(parseISO(data.startDate), "dd MMM")} - {format(parseISO(data.endDate), "dd MMM")}
+                                                </span>
+                                              </div>
+                                              <div className="flex flex-col">
+                                                <span className="text-[0.70rem] uppercase text-muted-foreground">Enrolled</span>
+                                                <span className="font-bold">{data.enrolled}</span>
+                                              </div>
+                                               <div className="flex flex-col">
+                                                <span className="text-[0.70rem] uppercase text-muted-foreground">Available</span>
+                                                <span className="font-bold">{data.available}</span>
+                                              </div>
+                                            </div>
+                                          </div>
+                                        )
+                                      }
+                                      return null
+                                    }} 
                                     cursor={{ fill: 'hsl(var(--muted))' }}
                                 />
                                 <Bar dataKey="enrolled" stackId="a" radius={[0, 0, 4, 4]}>
-                                    {stats.classEnrollment.map((entry, index) => (
+                                     {stats.classEnrollment.map((entry, index) => (
                                         <YAxis key={`cell-${index}`} fill={gradeColors[entry.grade] || gradeColors.Other} />
                                     ))}
+                                    <LabelList dataKey="enrolled" position="insideTop" offset={10} className="fill-background" fontSize={12} />
                                 </Bar>
                                 <Bar dataKey="available" stackId="a" fill="hsl(var(--muted))" radius={[4, 4, 0, 0]} />
                             </BarChart>
@@ -209,16 +239,16 @@ export default function DashboardView() {
 
             <Card>
                 <CardHeader>
-                    <CardTitle>Monthly Enrollment by Grade</CardTitle>
-                    <CardDescription>Total number of students enrolled each month, broken down by grade.</CardDescription>
+                    <CardTitle>Yearly Enrollment by Grade</CardTitle>
+                    <CardDescription>Total number of students enrolled each year, broken down by grade.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    {(stats?.monthlyEnrollmentByGrade && stats.monthlyEnrollmentByGrade.length > 0) ? (
+                    {(stats?.yearlyEnrollmentByGrade && stats.yearlyEnrollmentByGrade.length > 0) ? (
                         <ChartContainer config={chartConfig} className="h-72 w-full">
-                            <BarChart data={stats.monthlyEnrollmentByGrade} accessibilityLayer>
+                            <BarChart data={stats.yearlyEnrollmentByGrade} accessibilityLayer>
                                 <CartesianGrid vertical={false} />
                                 <XAxis
-                                    dataKey="month"
+                                    dataKey="year"
                                     tickLine={false}
                                     tickMargin={10}
                                     axisLine={false}
@@ -240,7 +270,7 @@ export default function DashboardView() {
                         </ChartContainer>
                     ) : (
                         <div className="text-center py-12 text-muted-foreground">
-                            <p>No monthly enrollment data to display.</p>
+                            <p>No yearly enrollment data to display.</p>
                         </div>
                     )}
                 </CardContent>
