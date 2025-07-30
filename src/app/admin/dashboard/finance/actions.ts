@@ -47,8 +47,11 @@ export type Refund = {
   studentName: string;
   studentNumber: string;
   creditBalance: number;
-  deductionPercentage: number;
-  deductionAmount: number;
+  refundType: 'standard' | 'full' | 'custom';
+  refundTo: 'student' | 'company';
+  deductionPercentage?: number;
+  deductionAmount?: number;
+  customAmount?: number;
   refundAmount: number;
   refundDate: string;
   refundedById: string;
@@ -87,9 +90,24 @@ const ProcessRefundSchema = z.object({
     refundedById: z.string().min(1, 'Please select the employee processing the refund.'),
     notes: z.string().optional(),
     creditBalance: z.coerce.number(),
-    deductionPercentage: z.coerce.number(),
-    deductionAmount: z.coerce.number(),
+    
+    refundType: z.enum(['standard', 'full', 'custom']),
+    refundTo: z.enum(['student', 'company']),
+    
+    // Optional fields based on refundType
+    deductionPercentage: z.coerce.number().optional(),
+    deductionAmount: z.coerce.number().optional(),
+    customAmount: z.coerce.number().optional(),
+
     refundAmount: z.coerce.number(),
+}).refine(data => {
+    if (data.refundType === 'custom' && data.customAmount !== undefined) {
+        return data.customAmount <= data.creditBalance;
+    }
+    return true;
+}, {
+    message: 'Custom refund amount cannot exceed the credit balance.',
+    path: ['customAmount'],
 });
 
 const AllocationSchema = z.object({
@@ -537,10 +555,19 @@ export async function processRefund(prevState: RefundActionState, formData: Form
     const validatedFields = ProcessRefundSchema.safeParse(rawData);
 
     if (!validatedFields.success) {
-        return { error: 'Invalid refund data.' };
+        console.error("Refund validation failed:", validatedFields.error.flatten().fieldErrors);
+        return { error: 'Invalid refund data.', errors: validatedFields.error.flatten().fieldErrors };
     }
 
-    const { studentId, refundedById, creditBalance, deductionPercentage, deductionAmount, refundAmount, notes } = validatedFields.data;
+    const { 
+        studentId, 
+        refundedById, 
+        creditBalance, 
+        refundType, 
+        refundTo,
+        refundAmount,
+        notes 
+    } = validatedFields.data;
 
     try {
         const [studentSnap, employeeSnap] = await Promise.all([
@@ -559,8 +586,11 @@ export async function processRefund(prevState: RefundActionState, formData: Form
             studentName: student.name,
             studentNumber: student.studentNumber || 'N/A',
             creditBalance,
-            deductionPercentage,
-            deductionAmount,
+            refundType,
+            refundTo,
+            deductionPercentage: validatedFields.data.deductionPercentage,
+            deductionAmount: validatedFields.data.deductionAmount,
+            customAmount: validatedFields.data.customAmount,
             refundAmount,
             notes: notes || '',
             refundDate: new Date().toISOString(),
@@ -571,16 +601,16 @@ export async function processRefund(prevState: RefundActionState, formData: Form
 
         await addDoc(collection(firestore, 'refunds'), refundData);
         
-        // This part is tricky. How to "use up" the credit?
-        // We'll create a "negative" payment to balance the books.
+        const amountToDebit = refundType === 'full' ? refundAmount : creditBalance;
+        
         const negativePaymentData = {
             studentId,
             studentName: student.name,
             studentNumber: student.studentNumber || 'N/A',
-            amount: -creditBalance, // Negative amount
+            amount: -amountToDebit, // Negative amount
             paymentDate: new Date().toISOString(),
             paymentMethod: 'Other',
-            notes: `Refund processed. Original credit: ${creditBalance.toFixed(2)}. Deducted: ${deductionAmount.toFixed(2)}. Refunded: ${refundAmount.toFixed(2)}.`,
+            notes: `Refund processed. Type: ${refundType}. To: ${refundTo}. Amount: ${refundAmount.toFixed(2)}.`,
             bankReference: 'REFUND',
             companyReference: 'REFUND',
             createdAt: new Date().toISOString(),

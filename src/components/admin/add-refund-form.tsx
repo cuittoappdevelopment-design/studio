@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useActionState, useEffect, useMemo, useRef, useState } from 'react';
@@ -16,6 +17,7 @@ import type { RefundDeduction } from '@/app/admin/dashboard/settings/refund-dedu
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '../ui/textarea';
 import { Separator } from '../ui/separator';
+import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
 
 const initialState: RefundActionState = {
   message: null,
@@ -55,50 +57,44 @@ export default function AddRefundForm({ students, studentCreditMap, employees, c
 
     const [selectedStudentId, setSelectedStudentId] = useState('');
     const [selectedEmployeeId, setSelectedEmployeeId] = useState('');
+    const [refundType, setRefundType] = useState<'standard' | 'full' | 'custom'>('standard');
+    const [refundTo, setRefundTo] = useState<'student' | 'company'>('student');
+    const [customAmount, setCustomAmount] = useState<number | string>('');
 
     useEffect(() => {
-        if (state.message) {
+        if (state.message && !state.error) {
             router.push('/admin/dashboard/finance/refund-history');
         }
-    }, [state.message, router]);
+    }, [state.message, state.error, router]);
 
     const creditBalance = useMemo(() => {
         return studentCreditMap.get(selectedStudentId) || 0;
     }, [selectedStudentId, studentCreditMap]);
 
     const { deductionAmount, finalRefundAmount, deductionReason } = useMemo(() => {
+        if (refundType === 'full') {
+            return { deductionAmount: 0, finalRefundAmount: creditBalance, deductionReason: 'Full refund processed.' };
+        }
+        if (refundType === 'custom') {
+            const customVal = Number(customAmount);
+            if (isNaN(customVal) || customVal < 0) return { deductionAmount: 0, finalRefundAmount: 0, deductionReason: 'Invalid amount' };
+            if (customVal > creditBalance) return { deductionAmount: 0, finalRefundAmount: 0, deductionReason: 'Amount exceeds credit' };
+            return { deductionAmount: creditBalance - customVal, finalRefundAmount: customVal, deductionReason: 'Custom amount specified.' };
+        }
+        
+        // Standard deduction logic
         const percentage = currentDeduction?.percentage || 0;
         const minimumAmount = currentDeduction?.minimumAmount || 0;
-
-        if (creditBalance <= 0) {
-            return { deductionAmount: 0, finalRefundAmount: 0, deductionReason: '' };
-        }
         
-        if (creditBalance < minimumAmount) {
-             return { 
-                deductionAmount: creditBalance,
-                finalRefundAmount: 0,
-                deductionReason: `Credit (${creditBalance.toFixed(2)}) is less than minimum deduction.`
-            };
-        }
-
+        if (creditBalance <= 0) return { deductionAmount: 0, finalRefundAmount: 0, deductionReason: '' };
+        if (creditBalance < minimumAmount) return { deductionAmount: creditBalance, finalRefundAmount: 0, deductionReason: `Credit (${creditBalance.toFixed(2)}) is less than minimum deduction.` };
+        
         const calculatedByPercentage = (creditBalance * percentage) / 100;
+        if (calculatedByPercentage < minimumAmount) return { deductionAmount: minimumAmount, finalRefundAmount: creditBalance - minimumAmount, deductionReason: `Minimum deduction of ${minimumAmount.toFixed(2)} applied.` };
         
-        if (calculatedByPercentage < minimumAmount) {
-            return {
-                deductionAmount: minimumAmount,
-                finalRefundAmount: creditBalance - minimumAmount,
-                deductionReason: `Minimum deduction of ${minimumAmount.toFixed(2)} applied.`
-            };
-        }
+        return { deductionAmount: calculatedByPercentage, finalRefundAmount: creditBalance - calculatedByPercentage, deductionReason: `Standard ${percentage}% deduction applied.` };
 
-        return {
-            deductionAmount: calculatedByPercentage,
-            finalRefundAmount: creditBalance - calculatedByPercentage,
-            deductionReason: `Standard ${percentage}% deduction applied.`
-        };
-
-    }, [creditBalance, currentDeduction]);
+    }, [creditBalance, currentDeduction, refundType, customAmount]);
 
 
     return (
@@ -113,27 +109,22 @@ export default function AddRefundForm({ students, studentCreditMap, employees, c
                 <CardContent className="space-y-6">
                     {state.error && <Alert variant="destructive"><AlertCircle className="h-4 w-4" /><AlertTitle>Error</AlertTitle><AlertDescription>{state.error}</AlertDescription></Alert>}
                     
-                    {!currentDeduction && (
-                        <Alert>
-                            <AlertCircle className="h-4 w-4" />
-                            <AlertTitle>No Deduction Set</AlertTitle>
-                            <AlertDescription>No active refund deduction found in settings. The deduction will be 0.</AlertDescription>
-                        </Alert>
-                    )}
-
                     <input type="hidden" name="studentId" value={selectedStudentId} />
                     <input type="hidden" name="refundedById" value={selectedEmployeeId} />
                     <input type="hidden" name="creditBalance" value={creditBalance} />
-                    <input type="hidden" name="deductionPercentage" value={currentDeduction?.percentage || 0} />
-                    <input type="hidden" name="deductionAmount" value={deductionAmount} />
                     <input type="hidden" name="refundAmount" value={finalRefundAmount} />
+                    
+                    <input type="hidden" name="refundType" value={refundType} />
+                    <input type="hidden" name="refundTo" value={refundTo} />
+                    {refundType === 'standard' && <input type="hidden" name="deductionPercentage" value={currentDeduction?.percentage || 0} />}
+                    {refundType === 'standard' && <input type="hidden" name="deductionAmount" value={deductionAmount} />}
+                    {refundType === 'custom' && <input type="hidden" name="customAmount" value={Number(customAmount)} />}
+
 
                     <div className="space-y-2">
                         <Label htmlFor="studentId">Student with Credit</Label>
                         <Select name="studentId_display" required value={selectedStudentId} onValueChange={setSelectedStudentId}>
-                            <SelectTrigger id="studentId">
-                                <SelectValue placeholder="Select a student..." />
-                            </SelectTrigger>
+                            <SelectTrigger id="studentId"><SelectValue placeholder="Select a student..." /></SelectTrigger>
                             <SelectContent>
                                 {students.length > 0 ? (
                                     students.map(student => (
@@ -148,18 +139,41 @@ export default function AddRefundForm({ students, studentCreditMap, employees, c
                         </Select>
                     </div>
 
+                    {selectedStudentId && (
+                        <>
+                            <div className="space-y-3">
+                                <Label>Refund Type</Label>
+                                <RadioGroup value={refundType} onValueChange={(v) => setRefundType(v as any)} className="flex flex-col sm:flex-row gap-4">
+                                    <div className="flex items-center space-x-2"><RadioGroupItem value="standard" id="type-standard" /><Label htmlFor="type-standard">Standard Deduction</Label></div>
+                                    <div className="flex items-center space-x-2"><RadioGroupItem value="full" id="type-full" /><Label htmlFor="type-full">Full Refund</Label></div>
+                                    <div className="flex items-center space-x-2"><RadioGroupItem value="custom" id="type-custom" /><Label htmlFor="type-custom">Custom Amount</Label></div>
+                                </RadioGroup>
+                            </div>
+
+                            {refundType === 'custom' && (
+                                <div className="space-y-2">
+                                    <Label htmlFor="customAmount">Custom Refund Amount</Label>
+                                    <Input id="customAmount" name="customAmount_display" type="number" step="0.01" value={customAmount} onChange={(e) => setCustomAmount(e.target.value)} placeholder="0.00" />
+                                    {state.errors?.customAmount && <p className="text-sm font-medium text-destructive">{state.errors.customAmount[0]}</p>}
+                                </div>
+                            )}
+
+                             <div className="space-y-3">
+                                <Label>Refund To</Label>
+                                <RadioGroup value={refundTo} onValueChange={(v) => setRefundTo(v as any)} className="flex items-center gap-4">
+                                    <div className="flex items-center space-x-2"><RadioGroupItem value="student" id="to-student" /><Label htmlFor="to-student">Student</Label></div>
+                                    <div className="flex items-center space-x-2"><RadioGroupItem value="company" id="to-company" /><Label htmlFor="to-company">Company</Label></div>
+                                </RadioGroup>
+                            </div>
+                        </>
+                    )}
+
                     <div className="space-y-2">
                         <Label htmlFor="refundedById">Refunded By</Label>
                         <Select name="refundedById_display" required value={selectedEmployeeId} onValueChange={setSelectedEmployeeId}>
-                            <SelectTrigger id="refundedById">
-                                <SelectValue placeholder="Select an employee..." />
-                            </SelectTrigger>
+                            <SelectTrigger id="refundedById"><SelectValue placeholder="Select an employee..." /></SelectTrigger>
                             <SelectContent>
-                                {employees.map(employee => (
-                                    <SelectItem key={employee.id} value={employee.id}>
-                                        {employee.name}
-                                    </SelectItem>
-                                ))}
+                                {employees.map(employee => ( <SelectItem key={employee.id} value={employee.id}>{employee.name}</SelectItem>))}
                             </SelectContent>
                         </Select>
                     </div>
@@ -179,8 +193,7 @@ export default function AddRefundForm({ students, studentCreditMap, employees, c
                         </div>
                         <div className="flex justify-between text-sm">
                             <span className="text-muted-foreground">
-                                Deduction
-                                {deductionReason && <span className="text-xs"> ({deductionReason})</span>}
+                                Deduction {deductionReason && <span className="text-xs">({deductionReason})</span>}
                             </span>
                             <span className="font-mono text-destructive">- {deductionAmount.toFixed(2)}</span>
                         </div>
@@ -194,7 +207,7 @@ export default function AddRefundForm({ students, studentCreditMap, employees, c
 
                 </CardContent>
                 <CardFooter>
-                    <SubmitButton disabled={!selectedStudentId || !selectedEmployeeId || creditBalance <= 0} />
+                    <SubmitButton disabled={!selectedStudentId || !selectedEmployeeId || creditBalance <= 0 || finalRefundAmount < 0} />
                 </CardFooter>
             </form>
         </Card>

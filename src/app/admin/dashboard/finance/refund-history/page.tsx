@@ -10,6 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { format, parseISO } from 'date-fns';
 import { ArrowLeft, History } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Badge } from '@/components/ui/badge';
 
 function PageSkeleton() {
     return (
@@ -70,8 +71,8 @@ export default function RefundHistoryPage() {
                                 <TableRow>
                                     <TableHead>Student</TableHead>
                                     <TableHead>Refund Date</TableHead>
+                                    <TableHead>Type</TableHead>
                                     <TableHead className="text-right">Credit Balance</TableHead>
-                                    <TableHead className="text-right">Deducted ({allRefunds[0]?.deductionPercentage || 0}%)</TableHead>
                                     <TableHead className="text-right">Amount Refunded</TableHead>
                                     <TableHead>Refunded By</TableHead>
                                     <TableHead>Notes</TableHead>
@@ -86,8 +87,10 @@ export default function RefundHistoryPage() {
                                                 <div className="text-xs text-muted-foreground">{refund.studentNumber}</div>
                                             </TableCell>
                                             <TableCell>{format(parseISO(refund.refundDate), 'dd MMM yyyy')}</TableCell>
+                                            <TableCell>
+                                                <Badge variant="outline" className="capitalize">{refund.refundType}</Badge>
+                                            </TableCell>
                                             <TableCell className="text-right font-mono">{refund.creditBalance.toFixed(2)}</TableCell>
-                                            <TableCell className="text-right font-mono text-destructive">{refund.deductionAmount.toFixed(2)}</TableCell>
                                             <TableCell className="text-right font-mono font-semibold">{refund.refundAmount.toFixed(2)}</TableCell>
                                             <TableCell>{refund.refundedByName}</TableCell>
                                             <TableCell className="text-sm text-muted-foreground">{refund.notes || 'N/A'}</TableCell>
