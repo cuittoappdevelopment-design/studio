@@ -7,7 +7,7 @@ import EditClassForm from '@/components/admin/edit-class-form';
 import ManageEnrollment from '@/components/admin/manage-enrollment';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { ArrowLeft, Pencil, Users, BookCheck, FileText, UserCheck, Award } from 'lucide-react';
+import { ArrowLeft, Pencil, Users, BookCheck, FileText, UserCheck, Award, FileBadge } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 import type { ClassData } from '@/app/admin/dashboard/classes/actions';
@@ -114,6 +114,22 @@ export default function ClassManagementView({
                 >
                     <FileText className="mr-4 h-6 w-6" />
                     View Results Summary
+                </Link>
+                <Link
+                    href={`/admin/dashboard/classes/${classData.id}/psira-submissions`}
+                    aria-disabled={!isCompleted}
+                    tabIndex={!isCompleted ? -1 : undefined}
+                    onClick={(e) => {
+                        if (!isCompleted) e.preventDefault();
+                    }}
+                    className={cn(
+                        buttonVariants({ variant: 'outline' }),
+                        'h-20 text-lg',
+                        !isCompleted && 'pointer-events-none opacity-50'
+                    )}
+                >
+                    <FileBadge className="mr-4 h-6 w-6" />
+                    PSIRA Submissions
                 </Link>
                 <Link
                     href={`/admin/dashboard/classes/${classData.id}/student-results`}

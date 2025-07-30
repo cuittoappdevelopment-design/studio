@@ -1,7 +1,7 @@
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { FileText, ArrowRight, ScanLine } from 'lucide-react';
+import { FileText, ArrowRight, ScanLine, FileBadge } from 'lucide-react';
 import Link from 'next/link';
 
 export default function ReportsPage() {
@@ -26,6 +26,22 @@ export default function ReportsPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
+            <div className="flex items-center justify-between p-4 border rounded-lg gap-4">
+                <div className="flex items-center gap-4 flex-grow">
+                    <FileBadge className="h-6 w-6 text-primary" />
+                    <div>
+                        <p className="font-semibold">PSIRA Submissions Report</p>
+                        <p className="text-sm text-muted-foreground">View a summary of all student course results submitted to PSIRA.</p>
+                    </div>
+                </div>
+                <div className="flex items-center gap-2 flex-shrink-0">
+                    <Button asChild variant="outline" size="sm">
+                        <Link href="/admin/dashboard/reports/psira-submissions-report">
+                            View Report <ArrowRight className="ml-2 h-4 w-4" />
+                        </Link>
+                    </Button>
+                </div>
+            </div>
              <div className="flex items-center justify-between p-4 border rounded-lg gap-4">
                 <div className="flex items-center gap-4 flex-grow">
                     <ScanLine className="h-6 w-6 text-primary" />
