@@ -96,7 +96,8 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
     const isEmployee = student.roles.includes('employee');
     const isUserOnly = student.roles.includes('user') && !isStudent && !isEmployee;
 
-    const totalPayments = paymentHistory.reduce((sum, payment) => sum + payment.amount, 0);
+    const positivePayments = paymentHistory.filter(p => p.amount >= 0);
+    const totalPayments = positivePayments.reduce((sum, payment) => sum + payment.amount, 0);
 
     const allAllocations: AllocationRecord[] = paymentHistory
         .flatMap(payment => 
@@ -347,8 +348,8 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
-                                    {paymentHistory.length > 0 ? (
-                                        paymentHistory.map((payment) => (
+                                    {positivePayments.length > 0 ? (
+                                        positivePayments.map((payment) => (
                                             <TableRow key={payment.id}>
                                                 <TableCell className="font-mono">{payment.paymentNumber ?? 'N/A'}</TableCell>
                                                 <TableCell>{format(parseISO(payment.paymentDate), 'dd MMM yyyy')}</TableCell>

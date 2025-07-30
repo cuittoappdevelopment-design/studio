@@ -27,6 +27,7 @@ function PaymentHistoryContent() {
     const filterStatus = searchParams.get('status') || 'all';
     const itemsPerPage = Number(searchParams.get('per_page')) || 10;
     const currentPage = Number(searchParams.get('page')) || 1;
+    const viewAll = searchParams.get('view') === 'all';
 
     useEffect(() => {
         getPayments().then(data => {
@@ -69,7 +70,7 @@ function PaymentHistoryContent() {
                 icon={<Landmark className="h-6 w-6" />}
                 payments={filteredPayments}
                 initialPage={currentPage}
-                initialItemsPerPage={itemsPerPage}
+                itemsPerPage={viewAll ? filteredPayments.length : itemsPerPage}
             />
         </div>
     );
