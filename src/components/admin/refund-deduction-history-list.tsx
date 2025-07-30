@@ -41,6 +41,7 @@ export default function RefundDeductionHistoryList({ deductions }: { deductions:
                     <TableHeader>
                         <TableRow>
                             <TableHead>Percentage</TableHead>
+                            <TableHead>Minimum Amount</TableHead>
                             <TableHead>Effective From</TableHead>
                             <TableHead>Status</TableHead>
                             <TableHead className="text-right">Actions</TableHead>
@@ -60,6 +61,9 @@ export default function RefundDeductionHistoryList({ deductions }: { deductions:
                                 <TableRow key={deduction.id} className={isActive ? 'bg-secondary' : ''}>
                                     <TableCell className="font-mono font-semibold">
                                         {deduction.percentage}%
+                                    </TableCell>
+                                     <TableCell className="font-mono font-semibold">
+                                        R {deduction.minimumAmount.toFixed(2)}
                                     </TableCell>
                                     <TableCell>
                                         {format(validFromDate, 'dd MMM yyyy')}

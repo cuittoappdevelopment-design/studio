@@ -66,9 +66,40 @@ export default function AddRefundForm({ students, studentCreditMap, employees, c
         return studentCreditMap.get(selectedStudentId) || 0;
     }, [selectedStudentId, studentCreditMap]);
 
-    const deductionPercentage = currentDeduction?.percentage || 0;
-    const deductionAmount = (creditBalance * deductionPercentage) / 100;
-    const refundAmount = creditBalance - deductionAmount;
+    const { deductionAmount, finalRefundAmount, deductionReason } = useMemo(() => {
+        const percentage = currentDeduction?.percentage || 0;
+        const minimumAmount = currentDeduction?.minimumAmount || 0;
+
+        if (creditBalance <= 0) {
+            return { deductionAmount: 0, finalRefundAmount: 0, deductionReason: '' };
+        }
+        
+        if (creditBalance < minimumAmount) {
+             return { 
+                deductionAmount: creditBalance,
+                finalRefundAmount: 0,
+                deductionReason: `Credit (${creditBalance.toFixed(2)}) is less than minimum deduction.`
+            };
+        }
+
+        const calculatedByPercentage = (creditBalance * percentage) / 100;
+        
+        if (calculatedByPercentage < minimumAmount) {
+            return {
+                deductionAmount: minimumAmount,
+                finalRefundAmount: creditBalance - minimumAmount,
+                deductionReason: `Minimum deduction of ${minimumAmount.toFixed(2)} applied.`
+            };
+        }
+
+        return {
+            deductionAmount: calculatedByPercentage,
+            finalRefundAmount: creditBalance - calculatedByPercentage,
+            deductionReason: `Standard ${percentage}% deduction applied.`
+        };
+
+    }, [creditBalance, currentDeduction]);
+
 
     return (
         <Card>
@@ -86,16 +117,16 @@ export default function AddRefundForm({ students, studentCreditMap, employees, c
                         <Alert>
                             <AlertCircle className="h-4 w-4" />
                             <AlertTitle>No Deduction Set</AlertTitle>
-                            <AlertDescription>No active refund deduction found in settings. The deduction will be 0%.</AlertDescription>
+                            <AlertDescription>No active refund deduction found in settings. The deduction will be 0.</AlertDescription>
                         </Alert>
                     )}
 
                     <input type="hidden" name="studentId" value={selectedStudentId} />
                     <input type="hidden" name="refundedById" value={selectedEmployeeId} />
                     <input type="hidden" name="creditBalance" value={creditBalance} />
-                    <input type="hidden" name="deductionPercentage" value={deductionPercentage} />
+                    <input type="hidden" name="deductionPercentage" value={currentDeduction?.percentage || 0} />
                     <input type="hidden" name="deductionAmount" value={deductionAmount} />
-                    <input type="hidden" name="refundAmount" value={refundAmount} />
+                    <input type="hidden" name="refundAmount" value={finalRefundAmount} />
 
                     <div className="space-y-2">
                         <Label htmlFor="studentId">Student with Credit</Label>
@@ -147,13 +178,16 @@ export default function AddRefundForm({ students, studentCreditMap, employees, c
                             <span className="font-mono">{creditBalance.toFixed(2)}</span>
                         </div>
                         <div className="flex justify-between text-sm">
-                            <span className="text-muted-foreground">Deduction ({deductionPercentage}%):</span>
+                            <span className="text-muted-foreground">
+                                Deduction
+                                {deductionReason && <span className="text-xs"> ({deductionReason})</span>}
+                            </span>
                             <span className="font-mono text-destructive">- {deductionAmount.toFixed(2)}</span>
                         </div>
                         <Separator />
                          <div className="flex justify-between font-semibold text-lg">
                             <span>Final Refund Amount:</span>
-                            <span className="font-mono">{refundAmount.toFixed(2)}</span>
+                            <span className="font-mono">{finalRefundAmount.toFixed(2)}</span>
                         </div>
                     </div>
 

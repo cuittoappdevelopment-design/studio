@@ -9,6 +9,7 @@ import { parseISO } from 'date-fns';
 
 const RefundDeductionSchema = z.object({
   percentage: z.coerce.number().min(0, 'Percentage must be 0 or greater.').max(100, 'Percentage cannot exceed 100.'),
+  minimumAmount: z.coerce.number().min(0, 'Minimum amount must be a positive number.'),
   validFrom: z.string().min(1, 'Effective date is required.'),
 });
 
@@ -22,6 +23,7 @@ export type RefundDeductionActionState = {
   error?: string | null;
   errors?: {
     percentage?: string[];
+    minimumAmount?: string[];
     validFrom?: string[];
   }
 };
@@ -29,6 +31,7 @@ export type RefundDeductionActionState = {
 export async function addRefundDeduction(prevState: RefundDeductionActionState, formData: FormData): Promise<RefundDeductionActionState> {
     const rawData = {
         percentage: formData.get('percentage'),
+        minimumAmount: formData.get('minimumAmount'),
         validFrom: formData.get('validFrom'),
     };
     const validatedFields = RefundDeductionSchema.safeParse(rawData);
@@ -40,11 +43,12 @@ export async function addRefundDeduction(prevState: RefundDeductionActionState, 
         };
     }
     
-    const { percentage, validFrom } = validatedFields.data;
+    const { percentage, minimumAmount, validFrom } = validatedFields.data;
 
     try {
         const deductionData = {
             percentage,
+            minimumAmount,
             validFrom,
             createdAt: new Date().toISOString(),
         };
@@ -52,7 +56,7 @@ export async function addRefundDeduction(prevState: RefundDeductionActionState, 
         await addDoc(collection(firestore, 'refundDeductions'), deductionData);
         
         revalidatePath('/admin/dashboard/settings/refund-deductions');
-        return { message: `New Refund Deduction of ${percentage}% has been successfully added.` };
+        return { message: `New Refund Deduction of ${percentage}% (min. ${minimumAmount.toFixed(2)}) has been successfully added.` };
     } catch (e) {
         console.error('Error adding refund deduction:', e);
         if (e instanceof Error && e.message.includes('permission-denied')) {
@@ -134,12 +138,13 @@ export async function updateRefundDeduction(deductionId: string, prevState: Refu
         };
     }
 
-    const { percentage, validFrom } = validatedFields.data;
+    const { percentage, minimumAmount, validFrom } = validatedFields.data;
 
     try {
         const deductionRef = doc(firestore, 'refundDeductions', deductionId);
         await updateDoc(deductionRef, {
             percentage,
+            minimumAmount,
             validFrom
         });
 

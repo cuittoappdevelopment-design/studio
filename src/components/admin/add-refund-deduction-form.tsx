@@ -84,11 +84,19 @@ export default function AddRefundDeductionForm({ onSuccess }: AddRefundDeduction
                         </Alert>
                     )}
 
-                    <div className="space-y-2">
-                       <Label htmlFor="percentage">Deduction Percentage (%)</Label>
-                       <Input id="percentage" name="percentage" type="number" placeholder="e.g., 10" required min="0" max="100" />
-                       {state.errors?.percentage && <p className="text-sm font-medium text-destructive">{state.errors.percentage[0]}</p>}
-                   </div>
+                    <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                            <Label htmlFor="percentage">Deduction Percentage (%)</Label>
+                            <Input id="percentage" name="percentage" type="number" placeholder="e.g., 10" required min="0" max="100" />
+                            {state.errors?.percentage && <p className="text-sm font-medium text-destructive">{state.errors.percentage[0]}</p>}
+                        </div>
+                         <div className="space-y-2">
+                            <Label htmlFor="minimumAmount">Minimum Amount</Label>
+                            <Input id="minimumAmount" name="minimumAmount" type="number" placeholder="e.g., 50.00" required min="0" step="0.01" />
+                            {state.errors?.minimumAmount && <p className="text-sm font-medium text-destructive">{state.errors.minimumAmount[0]}</p>}
+                        </div>
+                    </div>
+
 
                     <div className="space-y-2">
                         <Label htmlFor="validFrom">Effective From</Label>
