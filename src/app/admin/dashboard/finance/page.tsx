@@ -23,7 +23,7 @@ export default function FinanceManagementPage() {
         if (filterStatus !== 'all') {
             params.append('status', filterStatus);
         }
-        if (itemsPerPage !== '10') {
+        if (itemsPerPage && itemsPerPage !== '10') {
             params.append('per_page', itemsPerPage);
         }
         return params.toString();
@@ -103,17 +103,16 @@ export default function FinanceManagementPage() {
                                     </Select>
                                 </div>
                                 <div className="flex-grow">
-                                    <Label htmlFor="items-per-page-filter">Items per Page</Label>
-                                    <Select value={itemsPerPage} onValueChange={setItemsPerPage}>
-                                        <SelectTrigger id="items-per-page-filter" className="w-full mt-1">
-                                            <SelectValue />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="10">10</SelectItem>
-                                            <SelectItem value="25">25</SelectItem>
-                                            <SelectItem value="50">50</SelectItem>
-                                        </SelectContent>
-                                    </Select>
+                                    <Label htmlFor="items-per-page-input">Items per Page</Label>
+                                    <Input
+                                        id="items-per-page-input"
+                                        type="number"
+                                        placeholder="10"
+                                        className="w-full mt-1"
+                                        value={itemsPerPage}
+                                        onChange={(e) => setItemsPerPage(e.target.value)}
+                                        min="1"
+                                    />
                                 </div>
                             </div>
                         </div>
