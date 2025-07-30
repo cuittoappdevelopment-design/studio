@@ -41,7 +41,11 @@ const initialState: RefundDeductionActionState = {
   errors: {},
 };
 
-export default function AddRefundDeductionForm() {
+type AddRefundDeductionFormProps = {
+    onSuccess: () => void;
+};
+
+export default function AddRefundDeductionForm({ onSuccess }: AddRefundDeductionFormProps) {
     const formRef = useRef<HTMLFormElement>(null);
     const [state, formAction] = useActionState(addRefundDeduction, initialState);
     
@@ -51,8 +55,9 @@ export default function AddRefundDeductionForm() {
         if (state.message) {
             formRef.current?.reset();
             setValidFrom(new Date());
+            onSuccess();
         }
-    }, [state.message]);
+    }, [state.message, onSuccess]);
 
     return (
         <Card>

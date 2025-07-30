@@ -1,6 +1,7 @@
+
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { getRefundDeductions, type RefundDeduction } from './actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -50,19 +51,23 @@ export default function ManageRefundDeductionsPage() {
     const [role, setRole] = useState<string | null>(null);
     const router = useRouter();
 
+    const fetchDeductions = useCallback(async () => {
+        setLoading(true);
+        const fetchedDeductions = await getRefundDeductions();
+        setDeductions(fetchedDeductions);
+        setLoading(false);
+    }, []);
+
     useEffect(() => {
         const userRole = localStorage.getItem('loggedInUserRole');
         setRole(userRole);
 
         if (userRole === 'admin') {
-            getRefundDeductions().then(fetchedDeductions => {
-                setDeductions(fetchedDeductions);
-                setLoading(false);
-            });
+            fetchDeductions();
         } else {
             setLoading(false);
         }
-    }, []);
+    }, [fetchDeductions]);
 
 
     if (loading) {
@@ -103,7 +108,7 @@ export default function ManageRefundDeductionsPage() {
                 </div>
                 
                 <div className="grid md:grid-cols-2 gap-8 items-start">
-                    <AddRefundDeductionForm />
+                    <AddRefundDeductionForm onSuccess={fetchDeductions} />
                     <RefundDeductionHistoryList deductions={deductions} />
                 </div>
 
