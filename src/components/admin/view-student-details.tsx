@@ -115,7 +115,7 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
     const coursesWithPricesMap = new Map(coursesWithPrices.map(c => [c.id, { price: c.price, psiraPrice: c.psiraPrice }]));
     
     const { totalCourseCost, totalPsiraFees } = classHistory.reduce((acc, cls) => {
-        const courseInfo = coursesWithPricesMap.get(cls.courseId);
+        const courseInfo = coursesWithPrices.find(c => c.id === cls.courseId);
         acc.totalCourseCost += courseInfo?.price || 0;
         acc.totalPsiraFees += courseInfo?.psiraPrice || 0;
         return acc;
@@ -457,3 +457,5 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
         </div>
     );
 }
+
+    
