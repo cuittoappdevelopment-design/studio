@@ -114,15 +114,15 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
 
     const coursesWithPricesMap = new Map(coursesWithPrices.map(c => [c.id, { price: c.price, psiraPrice: c.psiraPrice }]));
     
-    const totalCourseCost = classHistory.reduce((sum, cls) => {
+    const { totalCourseCost, totalPsiraFees } = classHistory.reduce((acc, cls) => {
         const courseInfo = coursesWithPricesMap.get(cls.courseId);
-        const coursePrice = courseInfo?.price || 0;
-        const psiraPrice = courseInfo?.psiraPrice || 0;
-        return sum + coursePrice + psiraPrice;
-    }, 0);
-
-
-    const balance = totalCourseCost - totalPayments;
+        acc.totalCourseCost += courseInfo?.price || 0;
+        acc.totalPsiraFees += courseInfo?.psiraPrice || 0;
+        return acc;
+    }, { totalCourseCost: 0, totalPsiraFees: 0 });
+    
+    const totalCost = totalCourseCost + totalPsiraFees;
+    const balance = totalCost - totalPayments;
 
 
     return (
@@ -226,10 +226,14 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
                             <CardHeader>
                                 <CardTitle className="flex items-center gap-2"><Tag className="h-6 w-6" /> Financial Summary</CardTitle>
                             </CardHeader>
-                            <CardContent className="grid gap-4 sm:grid-cols-3">
+                            <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                                 <div className="space-y-1 rounded-md border p-3 bg-muted/25">
-                                    <Label className="text-muted-foreground">Total Course Cost</Label>
+                                    <Label className="text-muted-foreground">Total Course Fees</Label>
                                     <p className="font-mono text-xl font-semibold">{totalCourseCost.toFixed(2)}</p>
+                                </div>
+                                <div className="space-y-1 rounded-md border p-3 bg-muted/25">
+                                    <Label className="text-muted-foreground">Total PSIRA Fees</Label>
+                                    <p className="font-mono text-xl font-semibold">{totalPsiraFees.toFixed(2)}</p>
                                 </div>
                                 <div className="space-y-1 rounded-md border p-3 bg-muted/25">
                                     <Label className="text-muted-foreground">Total Payments Made</Label>
