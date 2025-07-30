@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { PlusCircle, History, Landmark, Undo2, MinusCircle, Wallet, Search, ArrowRight } from 'lucide-react';
@@ -9,11 +9,22 @@ import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { getUsers, type UserData } from '../actions';
+import { Combobox } from '@/components/ui/combobox';
 
 export default function FinanceManagementPage() {
     const [searchTerm, setSearchTerm] = useState('');
     const [filterStatus, setFilterStatus] = useState<'all' | 'allocated' | 'unallocated'>('all');
     const [itemsPerPage, setItemsPerPage] = useState('10');
+    const [students, setStudents] = useState<UserData[]>([]);
+    const [loadingStudents, setLoadingStudents] = useState(true);
+
+    useEffect(() => {
+        getUsers().then(users => {
+            setStudents(users.filter(u => u.roles.includes('student')));
+            setLoadingStudents(false);
+        });
+    }, []);
 
     const buildQueryString = () => {
         const params = new URLSearchParams();
@@ -28,6 +39,11 @@ export default function FinanceManagementPage() {
         }
         return params.toString();
     };
+
+    const studentOptions = students.map(student => ({
+        value: student.name, // Use name for search term
+        label: `${student.name} (${student.studentNumber})`,
+    }));
 
     return (
         <div className="p-4 md:p-8">
@@ -77,16 +93,14 @@ export default function FinanceManagementPage() {
                          <div className="p-4 border rounded-lg bg-muted/50 space-y-4">
                             <h4 className="font-semibold">Filter Criteria</h4>
                             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                                <div className="relative flex-grow">
+                                <div className="flex-grow">
                                     <Label htmlFor="search-input">Search Student</Label>
-                                    <Search className="absolute left-2.5 bottom-2.5 h-4 w-4 text-muted-foreground" />
-                                    <Input
-                                        id="search-input"
-                                        type="search"
-                                        placeholder="Search by name or number..."
-                                        className="pl-8 w-full mt-1"
+                                     <Combobox
+                                        options={studentOptions}
                                         value={searchTerm}
-                                        onChange={(e) => setSearchTerm(e.target.value)}
+                                        onSelect={setSearchTerm}
+                                        placeholder="Select a student..."
+                                        searchPlaceholder="Search students..."
                                     />
                                 </div>
                                 <div className="flex-grow">
