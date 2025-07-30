@@ -63,7 +63,7 @@ export default function RefundDeductionHistoryList({ deductions }: { deductions:
                                         {deduction.percentage}%
                                     </TableCell>
                                      <TableCell className="font-mono font-semibold">
-                                        R {deduction.minimumAmount.toFixed(2)}
+                                        R {(deduction.minimumAmount || 0).toFixed(2)}
                                     </TableCell>
                                     <TableCell>
                                         {format(validFromDate, 'dd MMM yyyy')}
