@@ -150,6 +150,7 @@ export default function ManageDeductionsPage() {
                                     <TableRow>
                                         <TableHead>Name</TableHead>
                                         <TableHead className="text-right">Amount</TableHead>
+                                        <TableHead>Effective From</TableHead>
                                         <TableHead>Status</TableHead>
                                         <TableHead className="text-right">Actions</TableHead>
                                     </TableRow>
@@ -166,6 +167,7 @@ export default function ManageDeductionsPage() {
                                                 <TableRow key={deduction.id} className={isActive ? 'bg-secondary' : ''}>
                                                     <TableCell className="font-medium">{deduction.name}</TableCell>
                                                     <TableCell className="text-right font-mono">R{deduction.amount.toFixed(2)}</TableCell>
+                                                    <TableCell>{format(validFromDate, 'dd MMM yyyy')}</TableCell>
                                                     <TableCell>
                                                         {isActive ? (
                                                             <Badge><CheckCircle className="mr-2 h-4 w-4" />Active</Badge>
@@ -202,7 +204,7 @@ export default function ManageDeductionsPage() {
                                         })
                                     ) : (
                                         <TableRow>
-                                            <TableCell colSpan={4} className="h-24 text-center">No deductions created yet.</TableCell>
+                                            <TableCell colSpan={5} className="h-24 text-center">No deductions created yet.</TableCell>
                                         </TableRow>
                                     )}
                                 </TableBody>
