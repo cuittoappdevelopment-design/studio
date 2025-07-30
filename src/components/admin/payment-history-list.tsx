@@ -9,10 +9,12 @@ import { format, parseISO } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
 import { Button } from '../ui/button';
-import { ArrowRight, Eye, Pencil } from 'lucide-react';
+import { ArrowRight, Eye, Pencil, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+
 
 function getMethodBadgeVariant(method: string) {
     switch (method) {
@@ -33,6 +35,7 @@ interface PaymentHistoryListProps {
     description: string;
     icon: React.ReactNode;
     payments: Payment[];
+    children?: React.ReactNode;
 }
 
 function FormattedDate({ dateString }: { dateString: string }) {
@@ -51,11 +54,22 @@ export default function PaymentHistoryList({
     title, 
     description,
     icon,
-    payments
+    payments,
+    children,
 }: PaymentHistoryListProps) {
     const [isSheetViewVisible, setIsSheetViewVisible] = useState(false);
     const [viewingSheetUri, setViewingSheetUri] = useState<string | null>(null);
     const [zoomLevel, setZoomLevel] = useState([1]);
+    
+    // Pagination state
+    const [currentPage, setCurrentPage] = useState(1);
+    const [itemsPerPage, setItemsPerPage] = useState(10);
+    const totalPages = Math.ceil(payments.length / itemsPerPage);
+    const paginatedPayments = payments.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [itemsPerPage, payments]);
 
     const handleViewSheetClick = (imageUri: string) => {
         setViewingSheetUri(imageUri);
@@ -63,38 +77,28 @@ export default function PaymentHistoryList({
         setIsSheetViewVisible(true);
     };
 
-    if (payments.length === 0) {
-        return (
-             <Card>
-                <CardHeader>
-                    <CardTitle className="flex items-center gap-2">{icon}{title}</CardTitle>
-                    <CardDescription>{description}</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <div className="text-center py-12 text-muted-foreground">
-                        <p>No payments have been recorded yet.</p>
-                    </div>
-                </CardContent>
-            </Card>
-        );
-    }
-
     return (
         <>
         <Card>
             <CardHeader>
-                <CardTitle className="flex items-center gap-2">{icon}{title}</CardTitle>
-                <CardDescription>{description}</CardDescription>
+                <div className="flex justify-between items-start">
+                    <div>
+                        <CardTitle className="flex items-center gap-2">{icon}{title}</CardTitle>
+                        <CardDescription>{description}</CardDescription>
+                    </div>
+                </div>
+                <div className="pt-4">
+                    {children}
+                </div>
             </CardHeader>
             <CardContent>
                 <Table>
                     <TableHeader>
                         <TableRow>
-                            <TableHead>Student Number</TableHead>
+                            <TableHead>Student</TableHead>
                             <TableHead>Payment Code</TableHead>
                             <TableHead>References</TableHead>
                             <TableHead>Payment Date</TableHead>
-                            <TableHead>Recorded Date</TableHead>
                             <TableHead>Method</TableHead>
                             <TableHead className="text-right">Amount</TableHead>
                             <TableHead>Status</TableHead>
@@ -102,23 +106,21 @@ export default function PaymentHistoryList({
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                         {payments.map((payment) => (
+                         {paginatedPayments.length > 0 ? paginatedPayments.map((payment) => (
                             <TableRow key={payment.id}>
                                 <TableCell>
-                                    <div className="font-medium">{payment.studentNumber}</div>
+                                    <div className="font-medium">{payment.studentName}</div>
+                                    <div className="text-xs text-muted-foreground">{payment.studentNumber}</div>
                                 </TableCell>
                                 <TableCell className="font-mono">
                                     {payment.paymentNumber ?? 'N/A'}
                                 </TableCell>
                                 <TableCell>
                                     <div className="text-xs text-muted-foreground">Bank: {payment.bankReference}</div>
-                                    <div className="text-xs text-muted-foreground">Company: {payment.companyReference}</div>
+                                    <div className="text-xs text-muted-foreground">Comp: {payment.companyReference}</div>
                                 </TableCell>
                                 <TableCell>
                                     {format(parseISO(payment.paymentDate), 'dd MMM yyyy')}
-                                </TableCell>
-                                <TableCell>
-                                    {payment.createdAt ? format(parseISO(payment.createdAt), 'dd MMM yyyy') : 'N/A'}
                                 </TableCell>
                                  <TableCell>
                                     <Badge variant={getMethodBadgeVariant(payment.paymentMethod)}>{payment.paymentMethod}</Badge>
@@ -163,9 +165,56 @@ export default function PaymentHistoryList({
                                     </div>
                                 </TableCell>
                             </TableRow>
-                         ))}
+                         )) : (
+                            <TableRow>
+                                <TableCell colSpan={8} className="h-24 text-center">
+                                    No payments match your criteria.
+                                </TableCell>
+                            </TableRow>
+                         )}
                     </TableBody>
                 </Table>
+                <div className="flex items-center justify-between p-4 border-t">
+                    <div className="text-sm text-muted-foreground">
+                        Showing {paginatedPayments.length} of {payments.length} results.
+                    </div>
+                    <div className="flex items-center gap-4">
+                        <div className="flex items-center gap-2">
+                           <Label htmlFor="items-per-page" className="text-sm">Rows per page:</Label>
+                            <Select value={String(itemsPerPage)} onValueChange={(value) => setItemsPerPage(Number(value))}>
+                                <SelectTrigger id="items-per-page" className="w-20">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="10">10</SelectItem>
+                                    <SelectItem value="25">25</SelectItem>
+                                    <SelectItem value="50">50</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <div className="text-sm text-muted-foreground">
+                            Page {currentPage} of {totalPages}
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <Button
+                                variant="outline"
+                                size="icon"
+                                onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                                disabled={currentPage === 1}
+                            >
+                                <ChevronLeft className="h-4 w-4" />
+                            </Button>
+                             <Button
+                                variant="outline"
+                                size="icon"
+                                onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                                disabled={currentPage === totalPages}
+                            >
+                                <ChevronRight className="h-4 w-4" />
+                            </Button>
+                        </div>
+                    </div>
+                </div>
             </CardContent>
         </Card>
 
