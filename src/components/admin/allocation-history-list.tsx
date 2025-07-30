@@ -20,6 +20,8 @@ interface AllocationHistoryListProps {
     payments: Payment[];
     emptyMessage: string;
     children?: React.ReactNode;
+    initialPage?: number;
+    itemsPerPage?: number;
 }
 
 type AllocationRecord = AllocatedCourse & {
@@ -32,11 +34,12 @@ export default function AllocationHistoryList({
     icon,
     payments,
     emptyMessage,
+    initialPage = 1,
+    itemsPerPage = 10,
 }: AllocationHistoryListProps) {
     
     // Pagination state
-    const [currentPage, setCurrentPage] = useState(1);
-    const [itemsPerPage, setItemsPerPage] = useState(10);
+    const [currentPage, setCurrentPage] = useState(initialPage);
 
     const allAllocations: AllocationRecord[] = payments.flatMap(payment => 
         (payment.courses || []).map(course => ({
@@ -127,19 +130,6 @@ export default function AllocationHistoryList({
                                 Showing {paginatedAllocations.length} of {allAllocations.length} results.
                             </div>
                             <div className="flex items-center gap-4">
-                                <div className="flex items-center gap-2">
-                                <Label htmlFor="items-per-page-alloc" className="text-sm">Rows per page:</Label>
-                                    <Select value={String(itemsPerPage)} onValueChange={(value) => setItemsPerPage(Number(value))}>
-                                        <SelectTrigger id="items-per-page-alloc" className="w-20">
-                                            <SelectValue />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="10">10</SelectItem>
-                                            <SelectItem value="25">25</SelectItem>
-                                            <SelectItem value="50">50</SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                </div>
                                 <div className="text-sm text-muted-foreground">
                                     Page {currentPage} of {totalPages}
                                 </div>

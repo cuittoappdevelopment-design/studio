@@ -3,7 +3,7 @@
 
 import { useState, useEffect, useMemo, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { getPayments } from '../actions';
+import { getPayments, type Payment } from '../actions';
 import AllocationHistoryList from '@/components/admin/allocation-history-list';
 import BackButton from '@/components/admin/back-button';
 import { History } from 'lucide-react';
@@ -20,11 +20,13 @@ function PageSkeleton() {
 
 function AllocationHistoryContent() {
     const searchParams = useSearchParams();
-    const [allPayments, setAllPayments] = useState([]);
+    const [allPayments, setAllPayments] = useState<Payment[]>([]);
     const [loading, setLoading] = useState(true);
 
     const searchTerm = searchParams.get('search') || '';
     const filterStatus = searchParams.get('status') || 'all';
+    const itemsPerPage = Number(searchParams.get('per_page')) || 10;
+    const currentPage = Number(searchParams.get('page')) || 1;
 
     useEffect(() => {
         getPayments().then(data => {
@@ -70,6 +72,8 @@ function AllocationHistoryContent() {
                 icon={<History className="h-6 w-6" />}
                 payments={filteredPayments}
                 emptyMessage="No payments have been allocated yet."
+                initialPage={currentPage}
+                itemsPerPage={itemsPerPage}
             />
         </div>
     );

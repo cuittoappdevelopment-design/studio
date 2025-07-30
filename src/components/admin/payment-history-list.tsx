@@ -14,7 +14,6 @@ import { ArrowRight, Eye, Pencil, ChevronLeft, ChevronRight } from 'lucide-react
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 
 function getMethodBadgeVariant(method: string) {
@@ -70,17 +69,9 @@ export default function PaymentHistoryList({
     
     // Pagination state
     const [currentPage, setCurrentPage] = useState(initialPage);
-    const [itemsPerPage, setItemsPerPage] = useState(initialItemsPerPage);
+    const itemsPerPage = initialItemsPerPage;
     const totalPages = Math.ceil(payments.length / itemsPerPage);
     const paginatedPayments = payments.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
-
-    const createQueryString = (paramsToUpdate: { [key: string]: string | number }) => {
-        const params = new URLSearchParams(searchParams);
-        for (const [key, value] of Object.entries(paramsToUpdate)) {
-            params.set(key, String(value));
-        }
-        return params.toString();
-    };
 
     useEffect(() => {
         setCurrentPage(1);
@@ -191,19 +182,6 @@ export default function PaymentHistoryList({
                         Showing {paginatedPayments.length} of {payments.length} results.
                     </div>
                     <div className="flex items-center gap-4">
-                        <div className="flex items-center gap-2">
-                           <Label htmlFor="items-per-page" className="text-sm">Rows per page:</Label>
-                            <Select value={String(itemsPerPage)} onValueChange={(value) => setItemsPerPage(Number(value))}>
-                                <SelectTrigger id="items-per-page" className="w-20">
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="10">10</SelectItem>
-                                    <SelectItem value="25">25</SelectItem>
-                                    <SelectItem value="50">50</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
                         <div className="text-sm text-muted-foreground">
                             Page {currentPage} of {totalPages}
                         </div>
