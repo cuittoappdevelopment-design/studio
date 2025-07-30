@@ -112,10 +112,10 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
             return dateB.getTime() - dateA.getTime();
         });
 
-    const coursesWithPricesMap = new Map(coursesWithPrices.map(c => [c.id, { price: c.price, psiraPrice: c.psiraPrice }]));
+    const coursesWithPricesMap = new Map(coursesWithPrices.map(c => [c.id, c]));
     
     const { totalCourseCost, totalPsiraFees } = classHistory.reduce((acc, cls) => {
-        const courseInfo = coursesWithPrices.find(c => c.id === cls.courseId);
+        const courseInfo = coursesWithPricesMap.get(cls.courseId);
         acc.totalCourseCost += courseInfo?.price || 0;
         acc.totalPsiraFees += courseInfo?.psiraPrice || 0;
         return acc;
@@ -457,5 +457,3 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
         </div>
     );
 }
-
-    
