@@ -3,8 +3,9 @@
 
 import { getClassById } from '../../actions';
 import { getCourseById } from '../../../courses/actions';
-import { getSubmissionsForClass } from './actions';
-import PsiraSubmissionsForm from '@/components/admin/psira-submissions-form';
+import { getSubmissionForClass } from './actions';
+import { getCurrentPsiraReportPrice } from '../../../psira-prices/actions';
+import PsiraBatchSubmissionForm from '@/components/admin/psira-batch-submission-form';
 import { Card, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
@@ -51,7 +52,26 @@ export default async function PsiraSubmissionsPage({ params }: { params: { id: s
         return <div className="p-4 md:p-8 max-w-4xl mx-auto"><Alert variant="destructive"><AlertTitle>Course not found for this class.</AlertTitle></Alert></div>
     }
     
-    const savedSubmissions = await getSubmissionsForClass(classData.id);
+    const [savedSubmission, currentPrice] = await Promise.all([
+        getSubmissionForClass(classData.id),
+        getCurrentPsiraReportPrice(),
+    ]);
+    
+    if (classData.enrolledStudents.length === 0) {
+        return (
+            <div className="p-4 md:p-8 max-w-4xl mx-auto">
+                <Card>
+                    <CardContent className="pt-6">
+                        <Alert variant="destructive">
+                            <AlertCircle className="h-4 w-4" />
+                            <AlertTitle>No Students</AlertTitle>
+                            <AlertDescription>Cannot create a submission for a class with no enrolled students.</AlertDescription>
+                        </Alert>
+                    </CardContent>
+                </Card>
+            </div>
+        );
+    }
 
     return (
         <div className="p-4 md:p-8">
@@ -66,16 +86,17 @@ export default async function PsiraSubmissionsPage({ params }: { params: { id: s
                 </div>
 
                 <div>
-                    <h1 className="text-3xl font-bold font-headline">PSIRA Submissions</h1>
+                    <h1 className="text-3xl font-bold font-headline">PSIRA Batch Submission</h1>
                     <p className="text-muted-foreground mt-1">
-                        Capture submission details for class #{classData.classIdNumber} - {classData.courseName}.
+                        Capture the submission details for the entire class: #{classData.classIdNumber} - {classData.courseName}.
                     </p>
                 </div>
                 
-                <PsiraSubmissionsForm 
+                <PsiraBatchSubmissionForm 
                     classData={classData}
                     course={course}
-                    savedSubmissions={savedSubmissions}
+                    savedSubmission={savedSubmission}
+                    currentPsiraPrice={currentPrice}
                 />
             </div>
         </div>

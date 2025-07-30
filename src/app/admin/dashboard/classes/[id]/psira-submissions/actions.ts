@@ -3,27 +3,27 @@
 
 import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
-import { collection, doc, writeBatch, getDocs, query, where, setDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, collection, getDocs } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
 
 const SubmissionSchema = z.object({
     submissionNumber: z.string().min(1, "Submission number is required."),
-    amountPaid: z.coerce.number().positive("Amount must be a positive number."),
-    datePaid: z.string().min(1, "Date paid is required."),
+    numberOfStudents: z.coerce.number().min(1, "Number of students must be at least 1."),
+    pricePerStudent: z.coerce.number().positive("Price must be a positive number."),
+    totalAmount: z.coerce.number().positive("Total amount must be calculated."),
+    dateSubmitted: z.string().min(1, "Submission date is required."),
+    submittedById: z.string().min(1, 'Submitter ID is missing.'),
+    submittedByName: z.string().min(1, 'Submitter name is missing.'),
+    classId: z.string(),
+    courseId: z.string(),
+    courseName: z.string(),
+    courseCode: z.string().optional(),
+    classCode: z.string(),
 });
 
-const SubmissionsFormSchema = z.record(z.string(), SubmissionSchema.partial()); // Key is studentId
-
-export type PsiraSubmission = z.infer<typeof SubmissionSchema> & {
-    id: string; // Composite key: `${classId}_${studentId}`
-    classId: string;
-    studentId: string;
-    studentName: string;
-    studentNumber?: string;
-    courseId: string;
-    courseName: string;
-    courseCode?: string;
-    submittedAt: string;
+export type PsiraBatchSubmission = z.infer<typeof SubmissionSchema> & {
+    id: string; // Will be the classId
+    createdAt: string;
 };
 
 export type PsiraSubmissionState = {
@@ -32,22 +32,12 @@ export type PsiraSubmissionState = {
   errors?: z.ZodIssue[];
 };
 
-export async function savePsiraSubmissions(classId: string, course: { id: string, name: string, courseCode?: string }, students: { id: string, name: string, number?: string }[], prevState: PsiraSubmissionState, formData: FormData): Promise<PsiraSubmissionState> {
-    const rawData = Object.fromEntries(formData.entries());
-    
-    // Reconstruct nested object from form data
-    const structuredData: Record<string, Record<string, any>> = {};
-    for (const [key, value] of Object.entries(rawData)) {
-        const match = key.match(/^submissions\[(.*?)\]\[(.*?)\]$/);
-        if (match && value) {
-            const [, studentId, field] = match;
-            if (!structuredData[studentId]) structuredData[studentId] = {};
-            structuredData[studentId][field] = value;
-        }
-    }
+export async function savePsiraBatchSubmission(prevState: PsiraSubmissionState, formData: FormData): Promise<PsiraSubmissionState> {
+    const rawData = {
+        ...Object.fromEntries(formData.entries()),
+    };
 
-    const validatedFields = SubmissionsFormSchema.safeParse(structuredData);
-
+    const validatedFields = SubmissionSchema.safeParse(rawData);
     if (!validatedFields.success) {
         console.error("Validation errors:", validatedFields.error.issues);
         return {
@@ -56,55 +46,24 @@ export async function savePsiraSubmissions(classId: string, course: { id: string
         };
     }
     
-    const submissionsData = validatedFields.data;
+    const submissionData = validatedFields.data;
+    const classId = submissionData.classId;
     
     try {
-        const batch = writeBatch(firestore);
-        let hasDataToSave = false;
+        const submissionRef = doc(firestore, 'psiraSubmissions', classId);
 
-        for (const [studentId, submission] of Object.entries(submissionsData)) {
-            // Only process students who have all fields filled out
-            const result = SubmissionSchema.safeParse(submission);
-            if (!result.success) {
-                // If partial data is submitted for a student, skip them.
-                continue; 
-            }
-            
-            const studentInfo = students.find(s => s.id === studentId);
-            if (!studentInfo) continue;
+        const newSubmissionDoc: Omit<PsiraBatchSubmission, 'id'> = {
+            ...submissionData,
+            createdAt: new Date().toISOString(),
+        };
 
-            hasDataToSave = true;
-            const docId = `${classId}_${studentId}`;
-            const submissionRef = doc(firestore, 'psiraSubmissions', docId);
-
-            const submissionDoc: Omit<PsiraSubmission, 'id'> = {
-                classId,
-                studentId,
-                studentName: studentInfo.name,
-                studentNumber: studentInfo.number,
-                courseId: course.id,
-                courseName: course.name,
-                courseCode: course.courseCode,
-                submissionNumber: result.data.submissionNumber,
-                amountPaid: result.data.amountPaid,
-                datePaid: result.data.datePaid,
-                submittedAt: new Date().toISOString(),
-            };
-
-            batch.set(submissionRef, submissionDoc, { merge: true });
-        }
-        
-        if (!hasDataToSave) {
-            return { error: 'No complete submission data was provided to save.' };
-        }
-
-        await batch.commit();
+        await setDoc(submissionRef, newSubmissionDoc, { merge: true });
 
         revalidatePath(`/admin/dashboard/classes/${classId}/psira-submissions`);
         revalidatePath('/admin/dashboard/reports/psira-submissions-report');
-        return { message: 'PSIRA submissions saved successfully.' };
+        return { message: 'PSIRA batch submission saved successfully.' };
     } catch (e) {
-        console.error('Error saving PSIRA submissions:', e);
+        console.error('Error saving PSIRA batch submission:', e);
         if (e instanceof Error && e.message.includes('permission-denied')) {
             return { error: 'Database permission denied.' };
         }
@@ -112,30 +71,23 @@ export async function savePsiraSubmissions(classId: string, course: { id: string
     }
 }
 
-export async function getSubmissionsForClass(classId: string): Promise<Record<string, PsiraSubmission>> {
+export async function getSubmissionForClass(classId: string): Promise<PsiraBatchSubmission | null> {
     try {
-        const submissionsRef = collection(firestore, 'psiraSubmissions');
-        const q = query(submissionsRef, where('classId', '==', classId));
-        const querySnapshot = await getDocs(q);
+        const submissionRef = doc(firestore, 'psiraSubmissions', classId);
+        const docSnap = await getDoc(submissionRef);
 
-        if (querySnapshot.empty) {
-            return {};
+        if (docSnap.exists()) {
+            return { id: docSnap.id, ...docSnap.data() } as PsiraBatchSubmission;
         }
 
-        const submissionsMap: Record<string, PsiraSubmission> = {};
-        querySnapshot.forEach(doc => {
-            const data = doc.data() as PsiraSubmission;
-            submissionsMap[data.studentId] = { id: doc.id, ...data };
-        });
-
-        return submissionsMap;
+        return null;
     } catch (e) {
-        console.error('Error fetching submissions:', e);
-        return {};
+        console.error('Error fetching submission:', e);
+        return null;
     }
 }
 
-export async function getAllSubmissions(): Promise<PsiraSubmission[]> {
+export async function getAllSubmissions(): Promise<PsiraBatchSubmission[]> {
     try {
         const submissionsRef = collection(firestore, 'psiraSubmissions');
         const querySnapshot = await getDocs(submissionsRef);
@@ -143,9 +95,9 @@ export async function getAllSubmissions(): Promise<PsiraSubmission[]> {
         const submissions = querySnapshot.docs.map(doc => ({
             id: doc.id,
             ...doc.data()
-        } as PsiraSubmission));
+        } as PsiraBatchSubmission));
 
-        submissions.sort((a, b) => new Date(b.datePaid).getTime() - new Date(a.datePaid).getTime());
+        submissions.sort((a, b) => new Date(b.dateSubmitted).getTime() - new Date(a.dateSubmitted).getTime());
         
         return submissions;
 
