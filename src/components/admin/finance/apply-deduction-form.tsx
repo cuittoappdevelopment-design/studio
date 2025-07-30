@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useActionState, useEffect, useMemo, useRef, useState } from 'react';
@@ -7,13 +8,14 @@ import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
-import { Loader2, AlertCircle, CheckCircle, MinusCircle } from 'lucide-react';
+import { Loader2, AlertCircle, CheckCircle, MinusCircle, PlusCircle, Trash2 } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { applyDeduction, type DeductionApplicationState } from '@/app/admin/dashboard/finance/actions';
 import type { UserData } from '@/app/admin/dashboard/actions';
 import type { MasterDeduction } from '@/app/admin/dashboard/settings/deductions/actions';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '../../ui/textarea';
+import { Separator } from '@/components/ui/separator';
 
 const initialState: DeductionApplicationState = {
   message: null,
@@ -32,7 +34,7 @@ function SubmitButton({ disabled }: { disabled?: boolean }) {
       ) : (
         <>
           <MinusCircle className="mr-2 h-4 w-4" />
-          Apply Deduction
+          Apply Deductions
         </>
       )}
     </Button>
@@ -53,7 +55,9 @@ export default function ApplyDeductionForm({ students, studentCreditMap, employe
 
     const [selectedStudentId, setSelectedStudentId] = useState('');
     const [selectedEmployeeId, setSelectedEmployeeId] = useState('');
-    const [selectedDeductionId, setSelectedDeductionId] = useState('');
+    const [deductionToAddId, setDeductionToAddId] = useState('');
+    const [selectedDeductions, setSelectedDeductions] = useState<MasterDeduction[]>([]);
+
 
     useEffect(() => {
         if (state.message && !state.error) {
@@ -65,19 +69,32 @@ export default function ApplyDeductionForm({ students, studentCreditMap, employe
         return studentCreditMap.get(selectedStudentId) || 0;
     }, [selectedStudentId, studentCreditMap]);
     
-    const deductionAmount = useMemo(() => {
-        return masterDeductions.find(d => d.id === selectedDeductionId)?.amount || 0;
-    }, [selectedDeductionId, masterDeductions]);
+    const totalDeductionAmount = useMemo(() => {
+        return selectedDeductions.reduce((sum, d) => sum + d.amount, 0);
+    }, [selectedDeductions]);
 
-    const canApplyDeduction = creditBalance > 0 && deductionAmount > 0 && creditBalance >= deductionAmount;
+    const canApplyDeductions = creditBalance > 0 && totalDeductionAmount > 0 && creditBalance >= totalDeductionAmount;
+    
+    const handleAddDeduction = () => {
+        if (!deductionToAddId) return;
+        const deduction = masterDeductions.find(d => d.id === deductionToAddId);
+        if (deduction && !selectedDeductions.some(sd => sd.id === deduction.id)) {
+            setSelectedDeductions(prev => [...prev, deduction]);
+        }
+        setDeductionToAddId('');
+    };
+
+    const handleRemoveDeduction = (deductionId: string) => {
+        setSelectedDeductions(prev => prev.filter(d => d.id !== deductionId));
+    };
 
     return (
         <Card>
             <form action={formAction} ref={formRef}>
                 <CardHeader>
-                    <CardTitle>Apply Student Deduction</CardTitle>
+                    <CardTitle>Apply Student Deduction(s)</CardTitle>
                     <CardDescription>
-                        Select a student with a credit balance and a deduction type to apply to their account.
+                        Select a student with a credit balance and add one or more deduction types to apply to their account.
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
@@ -85,7 +102,9 @@ export default function ApplyDeductionForm({ students, studentCreditMap, employe
                     
                     <input type="hidden" name="studentId" value={selectedStudentId} />
                     <input type="hidden" name="deductedById" value={selectedEmployeeId} />
-                    <input type="hidden" name="deductionId" value={selectedDeductionId} />
+                    {selectedDeductions.map(d => (
+                        <input key={d.id} type="hidden" name="deductionIds" value={d.id} />
+                    ))}
                     
                     <div className="space-y-2">
                         <Label htmlFor="studentId_display">Student with Credit</Label>
@@ -107,18 +126,50 @@ export default function ApplyDeductionForm({ students, studentCreditMap, employe
 
                     <div className="space-y-2">
                         <Label htmlFor="deductionId_display">Deduction Type</Label>
-                        <Select name="deductionId_display" required value={selectedDeductionId} onValueChange={setSelectedDeductionId}>
-                            <SelectTrigger id="deductionId_display"><SelectValue placeholder="Select a deduction type..." /></SelectTrigger>
-                            <SelectContent>
-                                {masterDeductions.map(deduction => (
-                                    <SelectItem key={deduction.id} value={deduction.id}>
-                                        {deduction.name} - R{deduction.amount.toFixed(2)}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
+                        <div className="flex items-start sm:items-center gap-2 flex-col sm:flex-row">
+                            <Select value={deductionToAddId} onValueChange={setDeductionToAddId}>
+                                <SelectTrigger id="deductionId_display"><SelectValue placeholder="Select a deduction type..." /></SelectTrigger>
+                                <SelectContent>
+                                    {masterDeductions.map(deduction => (
+                                        <SelectItem key={deduction.id} value={deduction.id} disabled={selectedDeductions.some(sd => sd.id === deduction.id)}>
+                                            {deduction.name} - R{deduction.amount.toFixed(2)}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                            <Button type="button" onClick={handleAddDeduction} disabled={!deductionToAddId} className="w-full sm:w-auto">
+                                <PlusCircle className="mr-2 h-4 w-4" /> Add Deduction
+                            </Button>
+                        </div>
                     </div>
-
+                    
+                    <div className="space-y-2">
+                        <Label>Deductions to Apply</Label>
+                        {selectedDeductions.length > 0 ? (
+                            <div className="border rounded-md divide-y divide-border">
+                                {selectedDeductions.map(deduction => (
+                                    <div key={deduction.id} className="flex items-center justify-between p-3">
+                                        <p className="font-medium">{deduction.name}</p>
+                                        <div className="flex items-center gap-2">
+                                            <span className="font-mono">R{deduction.amount.toFixed(2)}</span>
+                                            <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleRemoveDeduction(deduction.id)}>
+                                                <Trash2 className="h-4 w-4 text-destructive" />
+                                            </Button>
+                                        </div>
+                                    </div>
+                                ))}
+                                <div className="flex items-center justify-between p-3 font-semibold bg-muted">
+                                    <p>Total Deduction</p>
+                                    <span className="font-mono">R{totalDeductionAmount.toFixed(2)}</span>
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="text-center py-4 border rounded-md text-sm text-muted-foreground">
+                                No deductions added yet.
+                            </div>
+                        )}
+                    </div>
+                    
                     <div className="space-y-2">
                         <Label htmlFor="deductedById_display">Deducted By (Employee)</Label>
                         <Select name="deductedById_display" required value={selectedEmployeeId} onValueChange={setSelectedEmployeeId}>
@@ -134,17 +185,17 @@ export default function ApplyDeductionForm({ students, studentCreditMap, employe
                         <Textarea id="notes" name="notes" placeholder="Reason for deduction if needed..." />
                     </div>
 
-                    {!canApplyDeduction && selectedStudentId && selectedDeductionId && (
+                    {totalDeductionAmount > 0 && !canApplyDeductions && (
                          <Alert variant="destructive">
                             <AlertCircle className="h-4 w-4" />
                             <AlertTitle>Cannot Apply Deduction</AlertTitle>
-                            <AlertDescription>The student's credit balance of R{creditBalance.toFixed(2)} is less than the deduction amount of R{deductionAmount.toFixed(2)}.</AlertDescription>
+                            <AlertDescription>The student's credit balance of R{creditBalance.toFixed(2)} is less than the total deduction amount of R{totalDeductionAmount.toFixed(2)}.</AlertDescription>
                         </Alert>
                     )}
 
                 </CardContent>
                 <CardFooter>
-                    <SubmitButton disabled={!selectedStudentId || !selectedEmployeeId || !selectedDeductionId || !canApplyDeduction} />
+                    <SubmitButton disabled={!selectedStudentId || !selectedEmployeeId || selectedDeductions.length === 0 || !canApplyDeductions} />
                 </CardFooter>
             </form>
         </Card>

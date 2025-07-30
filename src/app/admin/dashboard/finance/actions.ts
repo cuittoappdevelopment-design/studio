@@ -118,7 +118,7 @@ const AllocationSchema = z.object({
 const DeductionApplicationSchema = z.object({
   studentId: z.string().min(1, 'A student must be selected.'),
   deductedById: z.string().min(1, 'Please select the employee applying the deduction.'),
-  deductionId: z.string().min(1, 'Please select a deduction type.'),
+  deductionIds: z.array(z.string()).min(1, 'Please select at least one deduction type.'),
   notes: z.string().optional(),
 });
 
@@ -662,41 +662,55 @@ export async function getRefunds(): Promise<Refund[]> {
 }
 
 export async function applyDeduction(prevState: DeductionApplicationState, formData: FormData): Promise<DeductionApplicationState> {
-    const validatedFields = DeductionApplicationSchema.safeParse(Object.fromEntries(formData.entries()));
+    const rawData = Object.fromEntries(formData.entries());
+    const deductionIds = Array.isArray(rawData.deductionIds) ? rawData.deductionIds : [rawData.deductionIds].filter(Boolean);
+    
+    const validatedFields = DeductionApplicationSchema.safeParse({ 
+        ...rawData,
+        deductionIds
+    });
 
     if (!validatedFields.success) {
         return { error: 'Invalid deduction data.', errors: validatedFields.error.flatten().fieldErrors };
     }
     
-    const { studentId, deductedById, deductionId, notes } = validatedFields.data;
+    const { studentId, deductedById, deductionIds: selectedIds, notes } = validatedFields.data;
 
     try {
-        const [studentSnap, employeeSnap, deductionSnap] = await Promise.all([
+        const [studentSnap, employeeSnap] = await Promise.all([
             getDoc(doc(firestore, 'users', studentId)),
             getDoc(doc(firestore, 'users', deductedById)),
-            getDeductionById(deductionId)
         ]);
 
         if (!studentSnap.exists()) return { error: 'Student not found.' };
         if (!employeeSnap.exists()) return { error: 'Deducting employee not found.' };
-        if (!deductionSnap) return { error: 'Deduction type not found.' };
         
         const student = studentSnap.data() as UserData;
-        const deductionAmount = deductionSnap.amount;
-        
         const creditBalance = await getStudentCreditBalance(studentId);
-        if (creditBalance < deductionAmount) {
-            return { error: `Cannot apply deduction. Student credit of R${creditBalance.toFixed(2)} is less than deduction of R${deductionAmount.toFixed(2)}.`};
+
+        const deductionDocs = await Promise.all(selectedIds.map(id => getDeductionById(id)));
+        const deductions = deductionDocs.filter(d => d !== null);
+
+        if (deductions.length !== selectedIds.length) {
+            return { error: 'One or more selected deductions were not found.' };
+        }
+        
+        const totalDeductionAmount = deductions.reduce((sum, d) => sum + (d?.amount || 0), 0);
+
+        if (creditBalance < totalDeductionAmount) {
+            return { error: `Cannot apply deduction. Student credit of R${creditBalance.toFixed(2)} is less than total deduction of R${totalDeductionAmount.toFixed(2)}.`};
         }
 
+        const deductionNames = deductions.map(d => d?.name).join(', ');
+        
         const negativePaymentData = {
             studentId,
             studentName: student.name,
             studentNumber: student.studentNumber || 'N/A',
-            amount: -deductionAmount,
+            amount: -totalDeductionAmount,
             paymentDate: new Date().toISOString(),
             paymentMethod: 'Other',
-            notes: `Deduction applied: ${deductionSnap.name}. ${notes || ''}`.trim(),
+            notes: `Deduction(s) applied: ${deductionNames}. ${notes || ''}`.trim(),
             bankReference: 'DEDUCTION',
             companyReference: 'DEDUCTION',
             createdAt: new Date().toISOString(),
@@ -708,7 +722,7 @@ export async function applyDeduction(prevState: DeductionApplicationState, formD
         revalidatePath('/admin/dashboard/finance');
         revalidatePath('/admin/dashboard/finance/deductions');
 
-        return { message: `Deduction of R${deductionAmount.toFixed(2)} for ${student.name} applied successfully.` };
+        return { message: `Total deduction of R${totalDeductionAmount.toFixed(2)} for ${student.name} applied successfully.` };
     } catch (e) {
         console.error('Error applying deduction:', e);
         if (e instanceof Error && e.message.includes('permission-denied')) {
