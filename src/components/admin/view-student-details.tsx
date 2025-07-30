@@ -116,12 +116,10 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
     
     const { totalCourseCost, totalPsiraFees } = classHistory.reduce((acc, cls) => {
         const courseInfo = coursesWithPricesMap.get(cls.courseId);
-        acc.totalCourseCost += courseInfo?.price || 0;
-        
-        // Find the full course details to get the psiraPrice
-        const fullCourse = coursesWithPrices.find(c => c.id === cls.courseId);
-        acc.totalPsiraFees += fullCourse?.psiraPrice || 0;
-
+        if (courseInfo) {
+            acc.totalCourseCost += courseInfo.price || 0;
+            acc.totalPsiraFees += courseInfo.psiraPrice || 0;
+        }
         return acc;
     }, { totalCourseCost: 0, totalPsiraFees: 0 });
     
@@ -462,4 +460,5 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
     );
 }
 
+    
     
