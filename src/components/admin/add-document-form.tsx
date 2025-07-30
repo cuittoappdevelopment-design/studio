@@ -37,15 +37,16 @@ const initialState: DocumentActionState = {
   errors: {},
 };
 
-export default function AddDocumentForm() {
+export default function AddDocumentForm({ onDocumentAdded }: { onDocumentAdded: () => void }) {
   const [state, formAction] = useActionState(addSampleDocument, initialState);
   const formRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
     if (state.message) {
       formRef.current?.reset();
+      onDocumentAdded();
     }
-  }, [state]);
+  }, [state.message, onDocumentAdded]);
 
   return (
     <Card>

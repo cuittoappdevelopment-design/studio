@@ -1,13 +1,45 @@
 
-'use server';
+'use client';
 
-import AddDocumentForm from './add-document-form';
-import DocumentList from './document-list';
+import { useState, useEffect } from 'react';
+import AddDocumentForm from '@/components/admin/add-document-form';
+import DocumentList from '@/components/admin/document-list';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
+import { getSampleDocuments, type SampleDocument } from './actions';
+import { Skeleton } from '@/components/ui/skeleton';
 
-export default async function SampleDocumentsPage() {
+function PageSkeleton() {
+    return (
+        <div className="space-y-8">
+            <Skeleton className="h-10 w-44" />
+            <div>
+                <Skeleton className="h-9 w-1/2" />
+                <Skeleton className="h-5 w-3/4 mt-2" />
+            </div>
+            <Skeleton className="h-64 w-full" />
+            <Skeleton className="h-48 w-full" />
+        </div>
+    );
+}
+
+export default function SampleDocumentsPage() {
+  const [documents, setDocuments] = useState<SampleDocument[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const fetchDocuments = async () => {
+    setLoading(true);
+    const docs = await getSampleDocuments();
+    setDocuments(docs);
+    setLoading(false);
+  };
+  
+  useEffect(() => {
+    fetchDocuments();
+  }, []);
+
+
   return (
     <div className="p-4 md:p-8">
       <div className="max-w-4xl mx-auto space-y-8">
@@ -26,9 +58,13 @@ export default async function SampleDocumentsPage() {
           </p>
         </div>
         
-        <AddDocumentForm />
+        <AddDocumentForm onDocumentAdded={fetchDocuments} />
 
-        <DocumentList />
+        {loading ? (
+            <Skeleton className="h-48 w-full" />
+        ) : (
+            <DocumentList documents={documents} onDocumentDeleted={fetchDocuments} />
+        )}
       </div>
     </div>
   );

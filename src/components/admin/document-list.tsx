@@ -22,9 +22,14 @@ import {
 } from "@/components/ui/alert-dialog";
 import { cn } from '@/lib/utils';
 import { Dialog, DialogClose } from '@/components/ui/dialog';
-import { DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 
-export default function DocumentList({ documents }: { documents: SampleDocument[] }) {
+interface DocumentListProps {
+  documents: SampleDocument[];
+  onDocumentDeleted: () => void;
+}
+
+export default function DocumentList({ documents, onDocumentDeleted }: DocumentListProps) {
   const { toast } = useToast();
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const [isViewing, setIsViewing] = useState(false);
@@ -38,6 +43,7 @@ export default function DocumentList({ documents }: { documents: SampleDocument[
       toast({ variant: 'destructive', title: 'Deletion Failed', description: result.error });
     } else {
       toast({ title: 'Success', description: `Document "${docName}" deleted successfully.` });
+      onDocumentDeleted();
     }
   };
 
