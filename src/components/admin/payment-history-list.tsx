@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import type { Payment } from '@/app/admin/dashboard/finance/actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -33,6 +33,18 @@ interface PaymentHistoryListProps {
     description: string;
     icon: React.ReactNode;
     payments: Payment[];
+}
+
+function FormattedDate({ dateString }: { dateString: string }) {
+    const [formattedDate, setFormattedDate] = useState('');
+
+    useEffect(() => {
+        if (dateString) {
+            setFormattedDate(format(parseISO(dateString), 'dd/MM/yy'));
+        }
+    }, [dateString]);
+
+    return <>{formattedDate}</>;
 }
 
 export default function PaymentHistoryList({ 
@@ -117,7 +129,7 @@ export default function PaymentHistoryList({
                                 <TableCell>
                                      {payment.allocated ? (
                                         <Badge variant="default" className="bg-green-100 text-green-800">
-                                            Allocated {payment.allocatedAt ? `on ${format(parseISO(payment.allocatedAt), 'dd/MM/yy')}` : ''}
+                                            Allocated {payment.allocatedAt ? <>on <FormattedDate dateString={payment.allocatedAt} /></> : ''}
                                         </Badge>
                                     ) : (
                                         <Badge variant="secondary">Pending</Badge>
