@@ -30,7 +30,8 @@ function PaymentHistoryContent() {
 
     useEffect(() => {
         getPayments().then(data => {
-            setAllPayments(data.filter(p => p.amount > 0));
+            // Filter out any payments with a negative amount, as these represent refunds.
+            setAllPayments(data.filter(p => p.amount >= 0));
             setLoading(false);
         });
     }, []);
