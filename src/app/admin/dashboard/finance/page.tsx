@@ -6,7 +6,7 @@ import PaymentHistoryList from '@/components/admin/payment-history-list';
 import AllocationHistoryList from '@/components/admin/allocation-history-list';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { PlusCircle, History, Landmark, FileBadge } from 'lucide-react';
+import { PlusCircle, History, Landmark, FileBadge, Undo2 } from 'lucide-react';
 
 export default async function FinanceManagementPage() {
     const allPayments = await getPayments();
@@ -20,14 +20,20 @@ export default async function FinanceManagementPage() {
                     <div>
                         <h1 className="text-3xl font-bold font-headline">Finance Management</h1>
                         <p className="text-muted-foreground mt-1">
-                            Record and track student payments and their allocations.
+                            Record and track student payments, refunds, and allocations.
                         </p>
                     </div>
-                    <div className="flex items-center gap-2">
-                        <Button asChild variant="outline">
-                            <Link href="/admin/dashboard/reports/psira-submissions-report">
-                                <FileBadge className="mr-2 h-4 w-4" />
-                                View PSIRA Submissions
+                    <div className="flex items-center gap-2 flex-wrap">
+                         <Button asChild variant="outline">
+                            <Link href="/admin/dashboard/finance/refund-history">
+                                <History className="mr-2 h-4 w-4" />
+                                Refund History
+                            </Link>
+                        </Button>
+                        <Button asChild variant="secondary">
+                            <Link href="/admin/dashboard/finance/refunds">
+                                <Undo2 className="mr-2 h-4 w-4" />
+                                Process Refund
                             </Link>
                         </Button>
                         <Button asChild>

@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -5,7 +6,7 @@ import SettingsPage from '@/components/admin/settings-page';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
-import { Users } from 'lucide-react';
+import { Users, Undo2 } from 'lucide-react';
 import Link from 'next/link';
 
 function AccessDeniedCard() {
@@ -58,12 +59,20 @@ export default function AdminSettingsPage() {
           </p>
         </div>
         
-        <Button asChild variant="outline">
-            <Link href="/admin/dashboard/settings/roles">
-                <Users className="mr-2 h-4 w-4" />
-                View Roles & Responsibilities
-            </Link>
-        </Button>
+        <div className="flex items-center gap-2">
+            <Button asChild variant="outline">
+                <Link href="/admin/dashboard/settings/roles">
+                    <Users className="mr-2 h-4 w-4" />
+                    View Roles & Responsibilities
+                </Link>
+            </Button>
+             <Button asChild variant="outline">
+                <Link href="/admin/dashboard/settings/refund-deductions">
+                    <Undo2 className="mr-2 h-4 w-4" />
+                    Refund Deductions
+                </Link>
+            </Button>
+        </div>
         
         <SettingsPage isAdmin={isAdmin} />
       </div>
