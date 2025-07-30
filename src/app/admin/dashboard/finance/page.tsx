@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 export default function FinanceManagementPage() {
     const [searchTerm, setSearchTerm] = useState('');
     const [filterStatus, setFilterStatus] = useState<'all' | 'allocated' | 'unallocated'>('all');
+    const [itemsPerPage, setItemsPerPage] = useState('10');
 
     const buildQueryString = () => {
         const params = new URLSearchParams();
@@ -21,6 +22,9 @@ export default function FinanceManagementPage() {
         }
         if (filterStatus !== 'all') {
             params.append('status', filterStatus);
+        }
+        if (itemsPerPage !== '10') {
+            params.append('per_page', itemsPerPage);
         }
         return params.toString();
     };
@@ -72,7 +76,7 @@ export default function FinanceManagementPage() {
                     <CardContent className="space-y-4">
                          <div className="p-4 border rounded-lg bg-muted/50 space-y-4">
                             <h4 className="font-semibold">Filter Criteria</h4>
-                            <div className="flex flex-col sm:flex-row gap-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                                 <div className="relative flex-grow">
                                     <Label htmlFor="search-input">Search Student</Label>
                                     <Search className="absolute left-2.5 bottom-2.5 h-4 w-4 text-muted-foreground" />
@@ -95,6 +99,19 @@ export default function FinanceManagementPage() {
                                             <SelectItem value="all">All</SelectItem>
                                             <SelectItem value="allocated">Allocated</SelectItem>
                                             <SelectItem value="unallocated">Unallocated</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <div className="flex-grow">
+                                    <Label htmlFor="items-per-page-filter">Items per Page</Label>
+                                    <Select value={itemsPerPage} onValueChange={setItemsPerPage}>
+                                        <SelectTrigger id="items-per-page-filter" className="w-full mt-1">
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="10">10</SelectItem>
+                                            <SelectItem value="25">25</SelectItem>
+                                            <SelectItem value="50">50</SelectItem>
                                         </SelectContent>
                                     </Select>
                                 </div>
