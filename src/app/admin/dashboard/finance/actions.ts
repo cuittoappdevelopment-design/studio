@@ -11,6 +11,7 @@ import { getCoursesWithCurrentPrices, type CourseWithPrice } from '../prices/act
 import { getCourseById } from '../courses/actions';
 import { format, parseISO } from 'date-fns';
 import { getCurrentPsiraReportPrice } from '../psira-prices/actions';
+import { getDeductionById } from '../../settings/deductions/actions';
 
 // --- Types ---
 export type AllocatedCourse = {
@@ -114,6 +115,13 @@ const AllocationSchema = z.object({
   courseIds: z.array(z.string()).min(1, { message: 'Please select at least one course to allocate.' }),
 });
 
+const DeductionApplicationSchema = z.object({
+  studentId: z.string().min(1, 'A student must be selected.'),
+  deductedById: z.string().min(1, 'Please select the employee applying the deduction.'),
+  deductionId: z.string().min(1, 'Please select a deduction type.'),
+  notes: z.string().optional(),
+});
+
 
 // --- State Types ---
 export type PaymentActionState = {
@@ -129,6 +137,12 @@ export type AllocationState = {
 }
 
 export type RefundActionState = {
+  message?: string | null;
+  error?: string | null;
+  errors?: any;
+}
+
+export type DeductionApplicationState = {
   message?: string | null;
   error?: string | null;
   errors?: any;
@@ -644,5 +658,62 @@ export async function getRefunds(): Promise<Refund[]> {
     } catch (e) {
         console.error('Error fetching refunds:', e);
         return [];
+    }
+}
+
+export async function applyDeduction(prevState: DeductionApplicationState, formData: FormData): Promise<DeductionApplicationState> {
+    const validatedFields = DeductionApplicationSchema.safeParse(Object.fromEntries(formData.entries()));
+
+    if (!validatedFields.success) {
+        return { error: 'Invalid deduction data.', errors: validatedFields.error.flatten().fieldErrors };
+    }
+    
+    const { studentId, deductedById, deductionId, notes } = validatedFields.data;
+
+    try {
+        const [studentSnap, employeeSnap, deductionSnap] = await Promise.all([
+            getDoc(doc(firestore, 'users', studentId)),
+            getDoc(doc(firestore, 'users', deductedById)),
+            getDeductionById(deductionId)
+        ]);
+
+        if (!studentSnap.exists()) return { error: 'Student not found.' };
+        if (!employeeSnap.exists()) return { error: 'Deducting employee not found.' };
+        if (!deductionSnap) return { error: 'Deduction type not found.' };
+        
+        const student = studentSnap.data() as UserData;
+        const deductionAmount = deductionSnap.amount;
+        
+        const creditBalance = await getStudentCreditBalance(studentId);
+        if (creditBalance < deductionAmount) {
+            return { error: `Cannot apply deduction. Student credit of R${creditBalance.toFixed(2)} is less than deduction of R${deductionAmount.toFixed(2)}.`};
+        }
+
+        const negativePaymentData = {
+            studentId,
+            studentName: student.name,
+            studentNumber: student.studentNumber || 'N/A',
+            amount: -deductionAmount,
+            paymentDate: new Date().toISOString(),
+            paymentMethod: 'Other',
+            notes: `Deduction applied: ${deductionSnap.name}. ${notes || ''}`.trim(),
+            bankReference: 'DEDUCTION',
+            companyReference: 'DEDUCTION',
+            createdAt: new Date().toISOString(),
+            allocated: true,
+            courses: [],
+        };
+        await addDoc(collection(firestore, 'payments'), negativePaymentData);
+        
+        revalidatePath('/admin/dashboard/finance');
+        revalidatePath('/admin/dashboard/finance/deductions');
+
+        return { message: `Deduction of R${deductionAmount.toFixed(2)} for ${student.name} applied successfully.` };
+    } catch (e) {
+        console.error('Error applying deduction:', e);
+        if (e instanceof Error && e.message.includes('permission-denied')) {
+          return { error: 'Database permission denied.' };
+        }
+        return { error: 'An unexpected error occurred.' };
     }
 }

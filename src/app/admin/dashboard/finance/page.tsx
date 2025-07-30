@@ -6,7 +6,7 @@ import PaymentHistoryList from '@/components/admin/payment-history-list';
 import AllocationHistoryList from '@/components/admin/allocation-history-list';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { PlusCircle, History, Landmark, FileBadge, Undo2 } from 'lucide-react';
+import { PlusCircle, History, Landmark, FileBadge, Undo2, MinusCircle } from 'lucide-react';
 
 export default async function FinanceManagementPage() {
     const allPayments = await getPayments();
@@ -34,6 +34,12 @@ export default async function FinanceManagementPage() {
                             <Link href="/admin/dashboard/finance/refunds">
                                 <Undo2 className="mr-2 h-4 w-4" />
                                 Process Refund
+                            </Link>
+                        </Button>
+                         <Button asChild variant="secondary">
+                            <Link href="/admin/dashboard/finance/deductions">
+                                <MinusCircle className="mr-2 h-4 w-4" />
+                                Apply Deduction
                             </Link>
                         </Button>
                         <Button asChild>
