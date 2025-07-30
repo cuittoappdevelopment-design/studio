@@ -1,3 +1,4 @@
+
 'use server';
 
 import { getPayments } from './actions';
@@ -5,7 +6,7 @@ import PaymentHistoryList from '@/components/admin/payment-history-list';
 import AllocationHistoryList from '@/components/admin/allocation-history-list';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { PlusCircle, History, Landmark } from 'lucide-react';
+import { PlusCircle, History, Landmark, FileBadge } from 'lucide-react';
 
 export default async function FinanceManagementPage() {
     const allPayments = await getPayments();
@@ -22,12 +23,20 @@ export default async function FinanceManagementPage() {
                             Record and track student payments and their allocations.
                         </p>
                     </div>
-                    <Button asChild>
-                        <Link href="/admin/dashboard/finance/new">
-                            <PlusCircle className="mr-2 h-4 w-4" />
-                            Record New Payment
-                        </Link>
-                    </Button>
+                    <div className="flex items-center gap-2">
+                        <Button asChild variant="outline">
+                            <Link href="/admin/dashboard/reports/psira-submissions-report">
+                                <FileBadge className="mr-2 h-4 w-4" />
+                                View PSIRA Submissions
+                            </Link>
+                        </Button>
+                        <Button asChild>
+                            <Link href="/admin/dashboard/finance/new">
+                                <PlusCircle className="mr-2 h-4 w-4" />
+                                Record New Payment
+                            </Link>
+                        </Button>
+                    </div>
                 </div>
                 
                 <PaymentHistoryList
