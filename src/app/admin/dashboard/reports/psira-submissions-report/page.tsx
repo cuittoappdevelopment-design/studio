@@ -1,29 +1,65 @@
 
-'use server';
+'use client';
 
-import { getAllSubmissions } from '@/app/admin/dashboard/classes/[id]/psira-submissions/actions';
+import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { getAllSubmissions, type PsiraBatchSubmission } from '@/app/admin/dashboard/classes/[id]/psira-submissions/actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from "@/components/ui/table";
 import { format, parseISO } from 'date-fns';
 import { FileBadge } from 'lucide-react';
-import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
+import { Skeleton } from '@/components/ui/skeleton';
 
-export default async function PsiraSubmissionsReportPage() {
-    const allSubmissions = await getAllSubmissions();
+function PageSkeleton() {
+    return (
+        <div className="space-y-8">
+            <Skeleton className="h-10 w-44" />
+            <Card>
+                <CardHeader>
+                    <Skeleton className="h-7 w-1/2" />
+                    <Skeleton className="h-5 w-3/4 mt-2" />
+                </CardHeader>
+                <CardContent>
+                    <Skeleton className="h-48 w-full" />
+                </CardContent>
+            </Card>
+        </div>
+    );
+}
+
+export default function PsiraSubmissionsReportPage() {
+    const router = useRouter();
+    const [allSubmissions, setAllSubmissions] = useState<PsiraBatchSubmission[]>([]);
+    const [loading, setLoading] = useState(true);
     
+    useEffect(() => {
+        getAllSubmissions().then(data => {
+            setAllSubmissions(data);
+            setLoading(false);
+        });
+    }, []);
+
     const totalAmount = allSubmissions.reduce((sum, sub) => sum + sub.totalAmount, 0);
 
+    if (loading) {
+        return (
+            <div className="p-4 md:p-8">
+                <div className="max-w-6xl mx-auto">
+                    <PageSkeleton />
+                </div>
+            </div>
+        );
+    }
+    
     return (
         <div className="p-4 md:p-8">
             <div className="max-w-6xl mx-auto space-y-8">
                 <div className="mb-4">
-                    <Button asChild variant="outline">
-                        <Link href="/admin/dashboard/reports">
-                            <ArrowLeft className="mr-2 h-4 w-4" />
-                            Back to Reports
-                        </Link>
+                    <Button variant="outline" onClick={() => router.back()}>
+                        <ArrowLeft className="mr-2 h-4 w-4" />
+                        Back
                     </Button>
                 </div>
                 <Card>
