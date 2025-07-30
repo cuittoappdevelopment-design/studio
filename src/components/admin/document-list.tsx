@@ -22,11 +22,13 @@ import {
 } from "@/components/ui/alert-dialog";
 import { cn } from '@/lib/utils';
 import { Dialog, DialogClose } from '@/components/ui/dialog';
-import { DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 export default function DocumentList({ documents }: { documents: SampleDocument[] }) {
   const { toast } = useToast();
   const [loadingId, setLoadingId] = useState<string | null>(null);
+  const [isViewing, setIsViewing] = useState(false);
+  const [viewingDoc, setViewingDoc] = useState<SampleDocument | null>(null);
   
   const handleDelete = async (docId: string, docName: string) => {
     setLoadingId(docId);
@@ -47,6 +49,11 @@ export default function DocumentList({ documents }: { documents: SampleDocument[
     link.click();
     document.body.removeChild(link);
   };
+  
+  const handleViewClick = (doc: SampleDocument) => {
+    setViewingDoc(doc);
+    setIsViewing(true);
+  }
 
   if (documents.length === 0) {
     return (
@@ -62,6 +69,7 @@ export default function DocumentList({ documents }: { documents: SampleDocument[
   }
 
   return (
+    <>
     <Card>
       <CardHeader>
         <CardTitle>Saved Documents</CardTitle>
@@ -83,31 +91,10 @@ export default function DocumentList({ documents }: { documents: SampleDocument[
                 <TableCell>{format(parseISO(doc.createdAt), 'PPP')}</TableCell>
                 <TableCell className="text-right">
                     <div className="flex justify-end items-center gap-2">
-                        <Dialog>
-                            <DialogTrigger asChild>
-                                <Button variant="outline" size="icon">
-                                    <Eye className="h-4 w-4" />
-                                </Button>
-                            </DialogTrigger>
-                            <DialogContent className="max-w-4xl">
-                                <DialogHeader>
-                                    <DialogTitle>{doc.name}</DialogTitle>
-                                </DialogHeader>
-                                <div className="p-4 border rounded-md w-full h-[70vh] overflow-auto bg-muted">
-                                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                                    <img src={doc.fileDataUri} alt={`Preview of ${doc.name}`} className="w-full h-auto" />
-                                </div>
-                                <DialogFooter>
-                                    <Button onClick={() => downloadFile(doc.fileDataUri, doc.name)}>
-                                        <Download className="mr-2 h-4 w-4" />
-                                        Download
-                                    </Button>
-                                    <DialogClose asChild>
-                                        <Button type="button" variant="secondary">Close</Button>
-                                    </DialogClose>
-                                </DialogFooter>
-                            </DialogContent>
-                        </Dialog>
+                        <Button variant="outline" size="icon" onClick={() => handleViewClick(doc)}>
+                            <Eye className="h-4 w-4" />
+                            <span className="sr-only">View Document</span>
+                        </Button>
 
                         <AlertDialog>
                             <AlertDialogTrigger asChild>
@@ -146,5 +133,29 @@ export default function DocumentList({ documents }: { documents: SampleDocument[
         </Table>
       </CardContent>
     </Card>
+
+    <Dialog open={isViewing} onOpenChange={setIsViewing}>
+        <DialogContent className="max-w-4xl">
+            <DialogHeader>
+                <DialogTitle>{viewingDoc?.name}</DialogTitle>
+            </DialogHeader>
+            <div className="p-4 border rounded-md w-full h-[70vh] overflow-auto bg-muted">
+                {viewingDoc && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={viewingDoc.fileDataUri} alt={`Preview of ${viewingDoc.name}`} className="w-full h-auto" />
+                )}
+            </div>
+            <DialogFooter>
+                <Button onClick={() => downloadFile(viewingDoc!.fileDataUri, viewingDoc!.name)} disabled={!viewingDoc}>
+                    <Download className="mr-2 h-4 w-4" />
+                    Download
+                </Button>
+                <DialogClose asChild>
+                    <Button type="button" variant="secondary">Close</Button>
+                </DialogClose>
+            </DialogFooter>
+        </DialogContent>
+    </Dialog>
+    </>
   );
 }
