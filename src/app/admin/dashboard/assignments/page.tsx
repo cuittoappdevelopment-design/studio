@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { seedAssignments, getAssignments, deleteAssignment, type MasterAssignment } from './actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
@@ -36,6 +37,7 @@ export default function AssignmentManagementPage() {
   const [loading, setLoading] = useState(true);
   const [role, setRole] = useState<string | null>(null);
   const { toast } = useToast();
+  const router = useRouter();
 
   useEffect(() => {
     const userRole = localStorage.getItem('loggedInUserRole');
@@ -97,11 +99,9 @@ export default function AssignmentManagementPage() {
     <div className="p-4 md:p-8">
       <div className="max-w-4xl mx-auto">
         <div className="mb-4">
-            <Button asChild variant="outline">
-                <Link href="/admin/dashboard/courses">
-                    <ArrowLeft className="mr-2 h-4 w-4" />
-                    Back to Course Management
-                </Link>
+            <Button variant="outline" onClick={() => router.back()}>
+                <ArrowLeft className="mr-2 h-4 w-4" />
+                Back
             </Button>
         </div>
         <div className="flex items-center justify-between mb-8">

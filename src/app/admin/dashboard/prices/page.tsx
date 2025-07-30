@@ -1,8 +1,8 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { getCourses, type Course } from '../courses/actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
@@ -39,6 +39,7 @@ function PricesPageSkeleton() {
 export default function CoursePricesPage() {
     const [courses, setCourses] = useState<Course[]>([]);
     const [loading, setLoading] = useState(true);
+    const router = useRouter();
 
     useEffect(() => {
         async function fetchData() {
@@ -64,11 +65,9 @@ export default function CoursePricesPage() {
         <div className="p-4 md:p-8">
             <div className="max-w-4xl mx-auto space-y-8">
                  <div className="mb-4">
-                    <Button asChild variant="outline">
-                        <Link href="/admin/dashboard/courses">
-                            <ArrowLeft className="mr-2 h-4 w-4" />
-                            Back to Course Management
-                        </Link>
+                    <Button variant="outline" onClick={() => router.back()}>
+                        <ArrowLeft className="mr-2 h-4 w-4" />
+                        Back
                     </Button>
                 </div>
                 <div>

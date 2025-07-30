@@ -1,12 +1,11 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { getUsers } from '../actions';
 import { getClasses, type ClassData } from '../classes/actions';
 import { getCoursesWithCurrentPrices } from '../prices/actions';
 import EnrollmentForm from '@/components/admin/enrollment-form';
-import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
 import { isAfter, parseISO, endOfDay } from 'date-fns';
@@ -29,6 +28,7 @@ export default function StudentEnrollmentPage() {
     const [students, setStudents] = useState<UserData[]>([]);
     const [availableClasses, setAvailableClasses] = useState<(ClassData & { enrolledCount: number; price?: number; courseCode?: string | null; })[]>([]);
     const [loading, setLoading] = useState(true);
+    const router = useRouter();
 
     useEffect(() => {
         async function fetchData() {
@@ -74,11 +74,9 @@ export default function StudentEnrollmentPage() {
         <div className="p-4 md:p-8">
             <div className="max-w-4xl mx-auto space-y-8">
                 <div className="mb-4">
-                    <Button asChild variant="outline">
-                        <Link href="/admin/dashboard/students">
-                            <ArrowLeft className="mr-2 h-4 w-4" />
-                            Back to Student Management
-                        </Link>
+                    <Button variant="outline" onClick={() => router.back()}>
+                        <ArrowLeft className="mr-2 h-4 w-4" />
+                        Back
                     </Button>
                 </div>
                  <div>

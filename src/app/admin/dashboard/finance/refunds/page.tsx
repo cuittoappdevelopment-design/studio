@@ -1,57 +1,83 @@
+'use client';
 
-'use server';
-
-import { getUsers } from '../../actions';
+import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { getUsers, type UserData } from '../../actions';
 import AddRefundForm from '@/components/admin/add-refund-form';
-import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
 import { getStudentCreditBalance } from '../actions';
-import { getCurrentRefundDeduction } from '../../settings/refund-deductions/actions';
+import { getCurrentRefundDeduction, type RefundDeduction } from '../../settings/refund-deductions/actions';
+import { Skeleton } from '@/components/ui/skeleton';
 
-export default async function NewRefundPage() {
-    const allUsers = await getUsers();
-    const students = allUsers.filter(user => user.roles.includes('student'));
-    
-    // We fetch all balances here so the client component doesn't have to.
-    const studentBalances = await Promise.all(
-        students.map(async student => {
-            const balance = await getStudentCreditBalance(student.id);
-            return {
-                studentId: student.id,
-                creditBalance: balance,
-            };
-        })
+function PageSkeleton() {
+    return (
+        <div className="space-y-8">
+            <Skeleton className="h-10 w-40" />
+            <Skeleton className="h-96 w-full" />
+        </div>
     );
-    
-    // Filter for students who actually have a credit balance.
-    const studentsWithCredit = students.filter(student => {
-        const balanceInfo = studentBalances.find(b => b.studentId === student.id);
-        return balanceInfo && balanceInfo.creditBalance > 0;
-    });
+}
 
-    const studentCreditMap = new Map(studentBalances.map(item => [item.studentId, item.creditBalance]));
-    
-    const currentDeduction = await getCurrentRefundDeduction();
-    const employees = allUsers.filter(user => user.roles.includes('employee'));
+export default function NewRefundPage() {
+    const router = useRouter();
+    const [loading, setLoading] = useState(true);
+    const [students, setStudents] = useState<UserData[]>([]);
+    const [studentsWithCredit, setStudentsWithCredit] = useState<UserData[]>([]);
+    const [studentCreditMap, setStudentCreditMap] = useState<Map<string, number>>(new Map());
+    const [currentDeduction, setCurrentDeduction] = useState<RefundDeduction | null>(null);
+    const [employees, setEmployees] = useState<UserData[]>([]);
+
+    useEffect(() => {
+        async function fetchData() {
+            setLoading(true);
+            const allUsers = await getUsers();
+            const students = allUsers.filter(user => user.roles.includes('student'));
+            setStudents(students);
+            
+            const studentBalances = await Promise.all(
+                students.map(async student => {
+                    const balance = await getStudentCreditBalance(student.id);
+                    return {
+                        studentId: student.id,
+                        creditBalance: balance,
+                    };
+                })
+            );
+            
+            const studentsWithCredit = students.filter(student => {
+                const balanceInfo = studentBalances.find(b => b.studentId === student.id);
+                return balanceInfo && balanceInfo.creditBalance > 0;
+            });
+            setStudentsWithCredit(studentsWithCredit);
+            setStudentCreditMap(new Map(studentBalances.map(item => [item.studentId, item.creditBalance])));
+            
+            const deduction = await getCurrentRefundDeduction();
+            setCurrentDeduction(deduction);
+            setEmployees(allUsers.filter(user => user.roles.includes('employee')));
+            
+            setLoading(false);
+        }
+        fetchData();
+    }, []);
 
     return (
         <div className="p-4 md:p-8">
             <div className="max-w-4xl mx-auto space-y-8">
                 <div className="mb-4">
-                    <Button asChild variant="outline">
-                        <Link href="/admin/dashboard/finance">
-                            <ArrowLeft className="mr-2 h-4 w-4" />
-                            Back to Finance Management
-                        </Link>
+                    <Button variant="outline" onClick={() => router.back()}>
+                        <ArrowLeft className="mr-2 h-4 w-4" />
+                        Back
                     </Button>
                 </div>
-                <AddRefundForm 
-                    students={studentsWithCredit} 
-                    studentCreditMap={studentCreditMap}
-                    employees={employees}
-                    currentDeduction={currentDeduction}
-                />
+                {loading ? <PageSkeleton /> : (
+                    <AddRefundForm 
+                        students={studentsWithCredit} 
+                        studentCreditMap={studentCreditMap}
+                        employees={employees}
+                        currentDeduction={currentDeduction}
+                    />
+                )}
             </div>
         </div>
     );

@@ -1,30 +1,106 @@
+'use client';
 
-
-'use server';
-
-import { getPaymentById, getCourseBalancesForStudent, getPaymentsForStudent } from '../../actions';
-import { getCoursesWithCurrentPrices } from '../../../prices/actions';
-import { getCurrentPsiraReportPrice } from '../../../psira-prices/actions';
+import { useState, useEffect } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { getPaymentById, getCourseBalancesForStudent, getPaymentsForStudent, type Payment } from '../../actions';
+import { getCoursesWithCurrentPrices, type CourseWithPrice } from '../../../prices/actions';
+import { getCurrentPsiraReportPrice, type PsiraReportPrice } from '../../../psira-prices/actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import Link from 'next/link';
 import { ArrowLeft, History } from 'lucide-react';
 import AllocationForm from '@/components/admin/allocation-form';
-import { getClassesForStudent } from '../../../classes/actions';
+import { getClassesForStudent, type ClassData } from '../../../classes/actions';
 import AllocationHistoryList from '@/components/admin/allocation-history-list';
+import { Skeleton } from '@/components/ui/skeleton';
 
-export default async function AllocatePaymentPage({ params }: { params: { id: string }}) {
-    const payment = await getPaymentById(params.id);
+function PageSkeleton() {
+    return (
+        <div className="space-y-8">
+            <Skeleton className="h-10 w-40" />
+            <Skeleton className="h-80 w-full" />
+            <Skeleton className="h-48 w-full" />
+        </div>
+    );
+}
 
-    if (!payment) {
+type PageData = {
+    payment: Payment;
+    coursesToAllocate: CourseWithPrice[];
+    paidCourseIds: string[];
+    courseBalances: Record<string, number>;
+    previousAllocations: Payment[];
+    currentPsiraPrice?: number;
+};
+
+export default function AllocatePaymentPage() {
+    const params = useParams();
+    const router = useRouter();
+    const id = typeof params.id === 'string' ? params.id : '';
+
+    const [pageData, setPageData] = useState<PageData | null>(null);
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        async function fetchData() {
+            if (!id) {
+                setLoading(false);
+                return;
+            }
+            setLoading(true);
+            const payment = await getPaymentById(id);
+
+            if (!payment) {
+                setLoading(false);
+                return;
+            }
+
+            const [studentClassHistory, courseBalances, allStudentPayments, allCoursesWithPrices, currentPsiraPrice] = await Promise.all([
+                getClassesForStudent(payment.studentId),
+                getCourseBalancesForStudent(payment.studentId, payment.id),
+                getPaymentsForStudent(payment.studentId),
+                getCoursesWithCurrentPrices(),
+                getCurrentPsiraReportPrice()
+            ]);
+
+            const enrolledCourseIds = new Set(studentClassHistory.map(cls => cls.courseId));
+            
+            const coursesToAllocate = allCoursesWithPrices.filter(course => {
+                const balance = courseBalances.get(course.id);
+                return enrolledCourseIds.has(course.id) && balance !== undefined && balance > 0.001;
+            });
+
+            const paidCourseIdsSet = new Set<string>();
+            const courseBalancesObject = Object.fromEntries(courseBalances);
+            const previousAllocations = allStudentPayments.filter(p => p.allocated && p.id !== payment.id);
+
+            setPageData({
+                payment,
+                coursesToAllocate,
+                paidCourseIds: Array.from(paidCourseIdsSet),
+                courseBalances: courseBalancesObject,
+                previousAllocations,
+                currentPsiraPrice: currentPsiraPrice?.price,
+            });
+            setLoading(false);
+        }
+        fetchData();
+    }, [id]);
+
+    if (loading) {
+        return (
+            <div className="p-4 md:p-8 max-w-4xl mx-auto">
+                <PageSkeleton />
+            </div>
+        );
+    }
+    
+    if (!pageData || !pageData.payment) {
         return (
             <div className="p-4 md:p-8 max-w-4xl mx-auto">
                  <div className="mb-4">
-                    <Button asChild variant="outline">
-                        <Link href="/admin/dashboard/finance">
-                            <ArrowLeft className="mr-2 h-4 w-4" />
-                            Back to Finance Management
-                        </Link>
+                    <Button variant="outline" onClick={() => router.back()}>
+                        <ArrowLeft className="mr-2 h-4 w-4" />
+                        Back
                     </Button>
                 </div>
                 <Card>
@@ -37,46 +113,23 @@ export default async function AllocatePaymentPage({ params }: { params: { id: st
         );
     }
 
-    const [studentClassHistory, courseBalances, allStudentPayments, allCoursesWithPrices, currentPsiraPrice] = await Promise.all([
-        getClassesForStudent(payment.studentId),
-        getCourseBalancesForStudent(payment.studentId, payment.id),
-        getPaymentsForStudent(payment.studentId),
-        getCoursesWithCurrentPrices(),
-        getCurrentPsiraReportPrice()
-    ]);
-
-    const enrolledCourseIds = new Set(studentClassHistory.map(cls => cls.courseId));
-    
-    // Filter to get only the courses the student is enrolled in and has a balance on.
-    const coursesToAllocate = allCoursesWithPrices.filter(course => {
-        const balance = courseBalances.get(course.id);
-        return enrolledCourseIds.has(course.id) && balance !== undefined && balance > 0.001;
-    });
-
-    const paidCourseIdsSet = new Set<string>(); // We will let the form handle displaying paid courses
-
-    // Convert Map to a plain object for client component compatibility
-    const courseBalancesObject = Object.fromEntries(courseBalances);
-
-    const previousAllocations = allStudentPayments.filter(p => p.allocated && p.id !== payment.id);
+    const { payment, coursesToAllocate, paidCourseIds, courseBalances, previousAllocations, currentPsiraPrice } = pageData;
 
     return (
         <div className="p-4 md:p-8">
             <div className="max-w-4xl mx-auto space-y-8">
                 <div className="mb-4">
-                    <Button asChild variant="outline">
-                        <Link href="/admin/dashboard/finance">
-                            <ArrowLeft className="mr-2 h-4 w-4" />
-                            Back to Finance Management
-                        </Link>
+                    <Button variant="outline" onClick={() => router.back()}>
+                        <ArrowLeft className="mr-2 h-4 w-4" />
+                        Back
                     </Button>
                 </div>
                 <AllocationForm 
                     payment={payment} 
                     courses={coursesToAllocate} 
-                    paidCourseIds={Array.from(paidCourseIdsSet)} 
-                    courseBalances={courseBalancesObject}
-                    currentPsiraPrice={currentPsiraPrice?.price}
+                    paidCourseIds={paidCourseIds} 
+                    courseBalances={courseBalances}
+                    currentPsiraPrice={currentPsiraPrice}
                 />
                 <div className="mt-8">
                      <AllocationHistoryList

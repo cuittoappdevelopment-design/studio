@@ -46,7 +46,6 @@ export default function AddModulePage() {
     
     useEffect(() => {
         if (state.message) {
-            // Redirect back to the modules list on success
             router.push('/admin/dashboard/modules');
         }
     }, [state.message, router]);
@@ -55,11 +54,9 @@ export default function AddModulePage() {
          <div className="p-4 md:p-8">
             <div className="max-w-4xl mx-auto">
                 <div className="mb-4">
-                    <Button asChild variant="outline">
-                        <Link href="/admin/dashboard/modules">
-                            <ArrowLeft className="mr-2 h-4 w-4" />
-                            Back to Module Management
-                        </Link>
+                    <Button variant="outline" onClick={() => router.back()}>
+                        <ArrowLeft className="mr-2 h-4 w-4" />
+                        Back
                     </Button>
                 </div>
                 <Card>

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { getModuleById } from '../../actions';
 import EditModuleForm from '@/components/admin/edit-module-form';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -36,6 +36,7 @@ function PageSkeleton() {
 }
 
 function AccessDeniedCard() {
+    const router = useRouter();
     return (
         <Card>
             <CardHeader>
@@ -45,11 +46,9 @@ function AccessDeniedCard() {
                 </CardDescription>
             </CardHeader>
             <CardContent>
-                 <Button asChild variant="outline">
-                    <Link href="/admin/dashboard/modules">
-                        <ArrowLeft className="mr-2 h-4 w-4" />
-                        Back to Module Management
-                    </Link>
+                 <Button variant="outline" onClick={() => router.back()}>
+                    <ArrowLeft className="mr-2 h-4 w-4" />
+                    Back
                 </Button>
             </CardContent>
         </Card>
@@ -59,6 +58,7 @@ function AccessDeniedCard() {
 
 export default function EditModulePage() {
   const params = useParams();
+  const router = useRouter();
   const id = typeof params.id === 'string' ? params.id : '';
   const [role, setRole] = useState<string | null>(null);
   const [module, setModule] = useState<MasterModule | null>(null);
@@ -120,11 +120,9 @@ export default function EditModulePage() {
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
-                        <Button asChild variant="outline">
-                            <Link href="/admin/dashboard/modules">
-                                <ArrowLeft className="mr-2 h-4 w-4" />
-                                Back to Module Management
-                            </Link>
+                        <Button variant="outline" onClick={() => router.back()}>
+                            <ArrowLeft className="mr-2 h-4 w-4" />
+                            Back
                         </Button>
                     </CardContent>
                 </Card>
@@ -137,11 +135,9 @@ export default function EditModulePage() {
     <div className="p-4 md:p-8">
       <div className="max-w-4xl mx-auto">
         <div className="mb-4">
-            <Button asChild variant="outline">
-                <Link href="/admin/dashboard/modules">
-                    <ArrowLeft className="mr-2 h-4 w-4" />
-                    Back to Module Management
-                </Link>
+            <Button variant="outline" onClick={() => router.back()}>
+                <ArrowLeft className="mr-2 h-4 w-4" />
+                Back
             </Button>
         </div>
         <EditModuleForm module={module} />

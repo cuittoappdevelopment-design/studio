@@ -1,12 +1,11 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { getEmployeeById } from './actions';
 import EditEmployeeForm from '@/components/admin/edit-employee-form';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { UserData } from '@/app/admin/dashboard/actions';
@@ -36,6 +35,7 @@ function PageSkeleton() {
 }
 
 function AccessDeniedCard() {
+    const router = useRouter();
     return (
         <Card>
             <CardHeader>
@@ -45,11 +45,9 @@ function AccessDeniedCard() {
                 </CardDescription>
             </CardHeader>
             <CardContent>
-                 <Button asChild variant="outline">
-                    <Link href="/admin/dashboard/employees">
-                        <ArrowLeft className="mr-2 h-4 w-4" />
-                        Back to Employee Management
-                    </Link>
+                 <Button variant="outline" onClick={() => router.back()}>
+                    <ArrowLeft className="mr-2 h-4 w-4" />
+                    Back
                 </Button>
             </CardContent>
         </Card>
@@ -58,6 +56,7 @@ function AccessDeniedCard() {
 
 export default function EditEmployeePage() {
   const params = useParams();
+  const router = useRouter();
   const id = typeof params.id === 'string' ? params.id : '';
   const [role, setRole] = useState<string | null>(null);
   const [employee, setEmployee] = useState<UserData | null>(null);
@@ -117,11 +116,9 @@ export default function EditEmployeePage() {
                         </CardDescription>
                     </CardHeader>
                      <CardContent>
-                        <Button asChild variant="outline">
-                            <Link href="/admin/dashboard/employees">
-                                <ArrowLeft className="mr-2 h-4 w-4" />
-                                Back to Employee Management
-                            </Link>
+                        <Button variant="outline" onClick={() => router.back()}>
+                            <ArrowLeft className="mr-2 h-4 w-4" />
+                            Back
                         </Button>
                     </CardContent>
                 </Card>
@@ -134,11 +131,9 @@ export default function EditEmployeePage() {
     <div className="p-4 md:p-8">
       <div className="max-w-4xl mx-auto">
         <div className="mb-4">
-            <Button asChild variant="outline">
-                <Link href="/admin/dashboard/employees">
-                    <ArrowLeft className="mr-2 h-4 w-4" />
-                    Back to Employee Management
-                </Link>
+            <Button variant="outline" onClick={() => router.back()}>
+                <ArrowLeft className="mr-2 h-4 w-4" />
+                Back
             </Button>
         </div>
         <EditEmployeeForm employee={employee} />

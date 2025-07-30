@@ -1,7 +1,9 @@
-'use server';
+'use client';
 
-import { getCourseById } from '../../courses/actions';
-import { getPricesForCourse } from '../actions';
+import { useState, useEffect } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { getCourseById, type Course } from '../../courses/actions';
+import { getPricesForCourse, type CoursePrice } from '../actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
@@ -9,10 +11,62 @@ import { ArrowLeft } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import AddCoursePriceForm from '@/components/admin/add-course-price-form';
 import CoursePriceHistoryList from '@/components/admin/course-price-history-list';
+import { Skeleton } from '@/components/ui/skeleton';
 
-export default async function ManageCoursePricePage({ params }: { params: { id: string } }) {
-    const course = await getCourseById(params.id);
-    const prices = await getPricesForCourse(params.id);
+function PageSkeleton() {
+    return (
+        <div className="space-y-8">
+            <Skeleton className="h-10 w-40" />
+            <div>
+                <Skeleton className="h-9 w-1/2" />
+                <Skeleton className="h-5 w-3/4" />
+            </div>
+            <div className="grid md:grid-cols-2 gap-8">
+                <Skeleton className="h-64 w-full" />
+                <Skeleton className="h-80 w-full" />
+            </div>
+        </div>
+    );
+}
+
+export default function ManageCoursePricePage() {
+    const params = useParams();
+    const router = useRouter();
+    const id = typeof params.id === 'string' ? params.id : '';
+
+    const [course, setCourse] = useState<Course | null>(null);
+    const [prices, setPrices] = useState<CoursePrice[]>([]);
+    const [loading, setLoading] = useState(true);
+    
+    useEffect(() => {
+        if (!id) {
+            setLoading(false);
+            return;
+        }
+
+        async function fetchData() {
+            setLoading(true);
+            const [courseData, pricesData] = await Promise.all([
+                getCourseById(id),
+                getPricesForCourse(id),
+            ]);
+            setCourse(courseData);
+            setPrices(pricesData);
+            setLoading(false);
+        }
+
+        fetchData();
+    }, [id]);
+    
+    if (loading) {
+        return (
+            <div className="p-4 md:p-8">
+                <div className="max-w-4xl mx-auto">
+                    <PageSkeleton />
+                </div>
+            </div>
+        )
+    }
 
     if (!course) {
         return (
@@ -26,11 +80,9 @@ export default async function ManageCoursePricePage({ params }: { params: { id: 
                             </CardDescription>
                         </CardHeader>
                         <CardContent>
-                            <Button asChild variant="outline">
-                                <Link href="/admin/dashboard/prices">
-                                    <ArrowLeft className="mr-2 h-4 w-4" />
-                                    Back to Course Pricing
-                                </Link>
+                             <Button variant="outline" onClick={() => router.back()}>
+                                <ArrowLeft className="mr-2 h-4 w-4" />
+                                Back
                             </Button>
                         </CardContent>
                     </Card>
@@ -43,11 +95,9 @@ export default async function ManageCoursePricePage({ params }: { params: { id: 
         <div className="p-4 md:p-8">
             <div className="max-w-4xl mx-auto space-y-8">
                 <div className="mb-4">
-                    <Button asChild variant="outline">
-                        <Link href="/admin/dashboard/prices">
-                            <ArrowLeft className="mr-2 h-4 w-4" />
-                            Back to Course Pricing
-                        </Link>
+                     <Button variant="outline" onClick={() => router.back()}>
+                        <ArrowLeft className="mr-2 h-4 w-4" />
+                        Back
                     </Button>
                 </div>
                 

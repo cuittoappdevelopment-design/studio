@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { getAssignmentById } from '../../actions';
 import EditAssignmentForm from '@/components/admin/edit-assignment-form';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -59,6 +59,7 @@ function AccessDeniedCard() {
 
 export default function EditAssignmentPage() {
   const params = useParams();
+  const router = useRouter();
   const id = typeof params.id === 'string' ? params.id : '';
   const [role, setRole] = useState<string | null>(null);
   const [assignment, setAssignment] = useState<MasterAssignment | null>(null);
@@ -120,11 +121,9 @@ export default function EditAssignmentPage() {
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
-                        <Button asChild variant="outline">
-                            <Link href="/admin/dashboard/assignments">
-                                <ArrowLeft className="mr-2 h-4 w-4" />
-                                Back to Assignment Management
-                            </Link>
+                        <Button variant="outline" onClick={() => router.back()}>
+                            <ArrowLeft className="mr-2 h-4 w-4" />
+                            Back
                         </Button>
                     </CardContent>
                 </Card>
@@ -137,11 +136,9 @@ export default function EditAssignmentPage() {
     <div className="p-4 md:p-8">
       <div className="max-w-4xl mx-auto">
         <div className="mb-4">
-            <Button asChild variant="outline">
-                <Link href="/admin/dashboard/assignments">
-                    <ArrowLeft className="mr-2 h-4 w-4" />
-                    Back to Assignment Management
-                </Link>
+            <Button variant="outline" onClick={() => router.back()}>
+                <ArrowLeft className="mr-2 h-4 w-4" />
+                Back
             </Button>
         </div>
         <EditAssignmentForm assignment={assignment} />

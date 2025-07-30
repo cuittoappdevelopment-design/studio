@@ -1,22 +1,88 @@
+'use client';
 
-import { getCourseById } from '../actions';
+import { useState, useEffect } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { getCourseById, type Course } from '../actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import Link from 'next/link';
 import { ArrowLeft, BookOpen, ClipboardCheck, ListOrdered } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
 import AddModuleForm from '@/components/admin/add-module-form';
 import CourseAssignmentsList from '@/components/admin/course-assignments-list';
 import AddAssignmentForm from '@/components/admin/add-assignment-form';
-import { getActiveModules } from '../../modules/actions';
-import { getAssignments } from '../../assignments/actions';
+import { getActiveModules, type MasterModule } from '../../modules/actions';
+import { getAssignments, type MasterAssignment } from '../../assignments/actions';
 import { Badge } from '@/components/ui/badge';
 import CourseModulesList from '@/components/admin/course-modules-list';
+import { Skeleton } from '@/components/ui/skeleton';
 
-export default async function ManageCoursePage({ params }: { params: { id: string } }) {
-    const course = await getCourseById(params.id);
-    const allActiveModules = await getActiveModules();
-    const masterAssignments = await getAssignments();
+function PageSkeleton() {
+    return (
+        <div className="space-y-8">
+            <Skeleton className="h-10 w-40" />
+            <div>
+                <Skeleton className="h-9 w-1/2" />
+                <Skeleton className="h-5 w-3/4 mt-2" />
+            </div>
+            <Skeleton className="h-px w-full" />
+            <div className="grid md:grid-cols-2 gap-8">
+                <div className="space-y-4">
+                    <Skeleton className="h-7 w-1/3" />
+                    <Skeleton className="h-48 w-full" />
+                    <Skeleton className="h-48 w-full" />
+                </div>
+                 <div className="space-y-4">
+                    <Skeleton className="h-7 w-1/3" />
+                    <Skeleton className="h-48 w-full" />
+                    <Skeleton className="h-48 w-full" />
+                </div>
+            </div>
+        </div>
+    )
+}
+
+export default function ManageCoursePage() {
+    const params = useParams();
+    const router = useRouter();
+    const id = typeof params.id === 'string' ? params.id : '';
+
+    const [course, setCourse] = useState<Course | null>(null);
+    const [allActiveModules, setAllActiveModules] = useState<MasterModule[]>([]);
+    const [masterAssignments, setMasterAssignments] = useState<MasterAssignment[]>([]);
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        if (!id) {
+            setLoading(false);
+            return;
+        }
+
+        async function fetchData() {
+            setLoading(true);
+            const [courseData, activeModulesData, masterAssignmentsData] = await Promise.all([
+                getCourseById(id),
+                getActiveModules(),
+                getAssignments(),
+            ]);
+
+            setCourse(courseData);
+            setAllActiveModules(activeModulesData);
+            setMasterAssignments(masterAssignmentsData);
+            setLoading(false);
+        }
+
+        fetchData();
+    }, [id]);
+    
+    if (loading) {
+        return (
+            <div className="p-4 md:p-8">
+                <div className="max-w-4xl mx-auto">
+                    <PageSkeleton />
+                </div>
+            </div>
+        )
+    }
 
     if (!course) {
         return (
@@ -30,11 +96,9 @@ export default async function ManageCoursePage({ params }: { params: { id: strin
                             </CardDescription>
                         </CardHeader>
                         <CardContent>
-                            <Button asChild variant="outline">
-                                <Link href="/admin/dashboard/courses">
-                                    <ArrowLeft className="mr-2 h-4 w-4" />
-                                    Back to Course Management
-                                </Link>
+                             <Button variant="outline" onClick={() => router.back()}>
+                                <ArrowLeft className="mr-2 h-4 w-4" />
+                                Back
                             </Button>
                         </CardContent>
                     </Card>
@@ -52,11 +116,9 @@ export default async function ManageCoursePage({ params }: { params: { id: strin
         <div className="p-4 md:p-8">
             <div className="max-w-4xl mx-auto space-y-8">
                 <div className="mb-4">
-                    <Button asChild variant="outline">
-                        <Link href="/admin/dashboard/courses">
-                            <ArrowLeft className="mr-2 h-4 w-4" />
-                            Back to Course Management
-                        </Link>
+                    <Button variant="outline" onClick={() => router.back()}>
+                        <ArrowLeft className="mr-2 h-4 w-4" />
+                        Back
                     </Button>
                 </div>
                 

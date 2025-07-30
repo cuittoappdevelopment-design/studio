@@ -1,11 +1,10 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { getRefundDeductions, type RefundDeduction } from './actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import AddRefundDeductionForm from '@/components/admin/add-refund-deduction-form';
 import RefundDeductionHistoryList from '@/components/admin/refund-deduction-history-list';
@@ -49,6 +48,7 @@ export default function ManageRefundDeductionsPage() {
     const [deductions, setDeductions] = useState<RefundDeduction[]>([]);
     const [loading, setLoading] = useState(true);
     const [role, setRole] = useState<string | null>(null);
+    const router = useRouter();
 
     useEffect(() => {
         const userRole = localStorage.getItem('loggedInUserRole');
@@ -89,11 +89,9 @@ export default function ManageRefundDeductionsPage() {
         <div className="p-4 md:p-8">
             <div className="max-w-4xl mx-auto space-y-8">
                 <div className="mb-4">
-                    <Button asChild variant="outline">
-                        <Link href="/admin/dashboard/settings">
-                            <ArrowLeft className="mr-2 h-4 w-4" />
-                            Back to Settings
-                        </Link>
+                    <Button variant="outline" onClick={() => router.back()}>
+                        <ArrowLeft className="mr-2 h-4 w-4" />
+                        Back
                     </Button>
                 </div>
                 

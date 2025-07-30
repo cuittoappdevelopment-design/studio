@@ -10,6 +10,7 @@ import Link from 'next/link';
 import { ArrowLeft, Clock, CheckCircle } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { isBefore, isAfter, parseISO, endOfDay } from 'date-fns';
+import BackButton from '@/components/admin/back-button';
 
 function getStatus(startDate: string, endDate: string): { text: 'Upcoming' | 'Active' | 'Completed'; icon: React.ReactNode; className: string } {
     const now = new Date();
@@ -43,12 +44,7 @@ export default async function ManageClassPage({ params }: { params: { id: string
                             </CardDescription>
                         </CardHeader>
                         <CardContent>
-                            <Button asChild variant="outline">
-                                <Link href="/admin/dashboard/classes">
-                                    <ArrowLeft className="mr-2 h-4 w-4" />
-                                    Back to Class Management
-                                </Link>
-                            </Button>
+                            <BackButton />
                         </CardContent>
                     </Card>
                 </div>
@@ -70,12 +66,7 @@ export default async function ManageClassPage({ params }: { params: { id: string
                             </CardDescription>
                         </CardHeader>
                         <CardContent>
-                            <Button asChild variant="outline">
-                                <Link href="/admin/dashboard/classes">
-                                    <ArrowLeft className="mr-2 h-4 w-4" />
-                                    Back to Class Management
-                                </Link>
-                            </Button>
+                            <BackButton />
                         </CardContent>
                     </Card>
                 </div>
@@ -96,12 +87,7 @@ export default async function ManageClassPage({ params }: { params: { id: string
         <div className="p-4 md:p-8">
             <div className="max-w-6xl mx-auto space-y-8">
                 <div className="mb-4">
-                    <Button asChild variant="outline">
-                        <Link href="/admin/dashboard/classes">
-                            <ArrowLeft className="mr-2 h-4 w-4" />
-                            Back to Class Management
-                        </Link>
-                    </Button>
+                    <BackButton />
                 </div>
                 
                  <div>

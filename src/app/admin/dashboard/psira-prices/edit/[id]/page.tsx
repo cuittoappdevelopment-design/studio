@@ -1,25 +1,62 @@
+'use client';
 
-'use server';
-
-import { getPsiraPriceById } from '../../actions';
+import { useState, useEffect } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { getPsiraPriceById, type PsiraReportPrice } from '../../actions';
 import EditPsiraPriceForm from '@/components/admin/edit-psira-price-form';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
+import { Skeleton } from '@/components/ui/skeleton';
 
-export default async function EditPsiraPricePage({ params }: { params: { id: string } }) {
-    const price = await getPsiraPriceById(params.id);
 
+function PageSkeleton() {
+    return (
+        <div className="space-y-8">
+            <Skeleton className="h-10 w-40" />
+            <div>
+                <Skeleton className="h-9 w-1/2" />
+                <Skeleton className="h-5 w-3/4" />
+            </div>
+            <Skeleton className="h-64 w-full" />
+        </div>
+    );
+}
+
+export default function EditPsiraPricePage() {
+    const params = useParams();
+    const router = useRouter();
+    const id = typeof params.id === 'string' ? params.id : '';
+
+    const [price, setPrice] = useState<PsiraReportPrice | null>(null);
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        if (id) {
+            getPsiraPriceById(id).then(data => {
+                setPrice(data);
+                setLoading(false);
+            });
+        } else {
+            setLoading(false);
+        }
+    }, [id]);
+
+    if (loading) {
+        return (
+            <div className="p-4 md:p-8 max-w-4xl mx-auto">
+                <PageSkeleton />
+            </div>
+        )
+    }
+    
     if (!price) {
         return (
             <div className="p-4 md:p-8 max-w-4xl mx-auto">
                  <div className="mb-4">
-                    <Button asChild variant="outline">
-                        <Link href="/admin/dashboard/psira-prices">
-                            <ArrowLeft className="mr-2 h-4 w-4" />
-                            Back to PSIRA Report Pricing
-                        </Link>
+                    <Button variant="outline" onClick={() => router.back()}>
+                        <ArrowLeft className="mr-2 h-4 w-4" />
+                        Back
                     </Button>
                 </div>
                 <Card>
@@ -36,11 +73,9 @@ export default async function EditPsiraPricePage({ params }: { params: { id: str
         <div className="p-4 md:p-8">
             <div className="max-w-4xl mx-auto space-y-8">
                 <div className="mb-4">
-                    <Button asChild variant="outline">
-                        <Link href="/admin/dashboard/psira-prices">
-                            <ArrowLeft className="mr-2 h-4 w-4" />
-                            Back to Price History
-                        </Link>
+                    <Button variant="outline" onClick={() => router.back()}>
+                        <ArrowLeft className="mr-2 h-4 w-4" />
+                        Back
                     </Button>
                 </div>
 

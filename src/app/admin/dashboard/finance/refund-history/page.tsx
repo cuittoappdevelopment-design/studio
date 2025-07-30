@@ -1,26 +1,60 @@
+'use client';
 
-'use server';
-
+import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { getRefunds } from '../actions';
+import type { Refund } from '../actions';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { format, parseISO } from 'date-fns';
 import { ArrowLeft, History } from 'lucide-react';
-import Link from 'next/link';
+import { Skeleton } from '@/components/ui/skeleton';
 
-export default async function RefundHistoryPage() {
-    const allRefunds = await getRefunds();
+function PageSkeleton() {
+    return (
+        <div className="space-y-8">
+            <Skeleton className="h-10 w-40" />
+            <Card>
+                <CardHeader>
+                    <Skeleton className="h-7 w-1/3" />
+                    <Skeleton className="h-4 w-2/3" />
+                </CardHeader>
+                <CardContent className="space-y-6 pt-6">
+                    <Skeleton className="h-48 w-full" />
+                </CardContent>
+            </Card>
+        </div>
+    );
+}
 
+export default function RefundHistoryPage() {
+    const router = useRouter();
+    const [allRefunds, setAllRefunds] = useState<Refund[]>([]);
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        getRefunds().then(data => {
+            setAllRefunds(data);
+            setLoading(false);
+        });
+    }, []);
+
+    if (loading) {
+        return (
+            <div className="p-4 md:p-8 max-w-6xl mx-auto">
+                <PageSkeleton />
+            </div>
+        );
+    }
+    
     return (
         <div className="p-4 md:p-8">
             <div className="max-w-6xl mx-auto space-y-8">
                 <div className="mb-4">
-                    <Button asChild variant="outline">
-                        <Link href="/admin/dashboard/finance">
-                            <ArrowLeft className="mr-2 h-4 w-4" />
-                            Back to Finance Management
-                        </Link>
+                    <Button variant="outline" onClick={() => router.back()}>
+                        <ArrowLeft className="mr-2 h-4 w-4" />
+                        Back
                     </Button>
                 </div>
                 <Card>

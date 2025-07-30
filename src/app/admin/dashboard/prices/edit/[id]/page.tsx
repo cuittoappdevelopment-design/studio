@@ -1,27 +1,74 @@
+'use client';
 
-'use server';
-
-import { getPriceById } from '../../actions';
-import { getCourseById } from '../../../courses/actions';
+import { useState, useEffect } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { getPriceById, type CoursePrice } from '../../actions';
+import { getCourseById, type Course } from '../../../courses/actions';
 import EditCoursePriceForm from '@/components/admin/edit-course-price-form';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
 
-export default async function EditCoursePricePage({ params }: { params: { id: string } }) {
-    const price = await getPriceById(params.id);
+function PageSkeleton() {
+    return (
+        <div className="space-y-8">
+            <Skeleton className="h-10 w-40" />
+            <div>
+                <Skeleton className="h-9 w-1/2" />
+                <Skeleton className="h-5 w-3/4" />
+            </div>
+            <Skeleton className="h-64 w-full" />
+        </div>
+    );
+}
 
+
+export default function EditCoursePricePage() {
+    const params = useParams();
+    const router = useRouter();
+    const id = typeof params.id === 'string' ? params.id : '';
+
+    const [price, setPrice] = useState<CoursePrice | null>(null);
+    const [course, setCourse] = useState<Course | null>(null);
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        if (!id) {
+            setLoading(false);
+            return;
+        }
+
+        async function fetchData() {
+            setLoading(true);
+            const priceData = await getPriceById(id);
+            setPrice(priceData);
+
+            if (priceData) {
+                const courseData = await getCourseById(priceData.courseId);
+                setCourse(courseData);
+            }
+            setLoading(false);
+        }
+        fetchData();
+    }, [id]);
+
+    if (loading) {
+        return (
+            <div className="p-4 md:p-8 max-w-4xl mx-auto">
+                <PageSkeleton />
+            </div>
+        )
+    }
+    
     if (!price) {
         return (
             <div className="p-4 md:p-8 max-w-4xl mx-auto">
                  <div className="mb-4">
-                    <Button asChild variant="outline">
-                        <Link href="/admin/dashboard/prices">
-                            <ArrowLeft className="mr-2 h-4 w-4" />
-                            Back to Course Pricing
-                        </Link>
+                    <Button variant="outline" onClick={() => router.back()}>
+                        <ArrowLeft className="mr-2 h-4 w-4" />
+                        Back
                     </Button>
                 </div>
                 <Card>
@@ -34,17 +81,13 @@ export default async function EditCoursePricePage({ params }: { params: { id: st
         );
     }
     
-    const course = await getCourseById(price.courseId);
-
     return (
         <div className="p-4 md:p-8">
             <div className="max-w-4xl mx-auto space-y-8">
                 <div className="mb-4">
-                    <Button asChild variant="outline">
-                        <Link href={`/admin/dashboard/prices/${price.courseId}`}>
-                            <ArrowLeft className="mr-2 h-4 w-4" />
-                            Back to Price History
-                        </Link>
+                    <Button variant="outline" onClick={() => router.back()}>
+                        <ArrowLeft className="mr-2 h-4 w-4" />
+                        Back
                     </Button>
                 </div>
 

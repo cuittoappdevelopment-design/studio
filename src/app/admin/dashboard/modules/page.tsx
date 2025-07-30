@@ -1,8 +1,8 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { seedModules, getModules, type MasterModule, deleteModule, deactivateAllModules, activateAllModules, activateModulesByCourseCode, deactivateModulesByCourseCode } from './actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
@@ -43,6 +43,7 @@ export default function ModuleManagementPage() {
   const [searchType, setSearchType] = useState<'partial' | 'full'>('partial');
   const [role, setRole] = useState<string | null>(null);
   const { toast } = useToast();
+  const router = useRouter();
 
   const fetchAllModules = async () => {
     let fetchedModules = await getModules();
@@ -156,11 +157,9 @@ export default function ModuleManagementPage() {
     <div className="p-4 md:p-8">
       <div className="max-w-4xl mx-auto">
         <div className="mb-4">
-            <Button asChild variant="outline">
-                <Link href="/admin/dashboard/courses">
-                    <ArrowLeft className="mr-2 h-4 w-4" />
-                    Back to Course Management
-                </Link>
+            <Button variant="outline" onClick={() => router.back()}>
+                <ArrowLeft className="mr-2 h-4 w-4" />
+                Back
             </Button>
         </div>
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4">

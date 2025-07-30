@@ -1,13 +1,13 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { useRouter } from 'next/navigation';
 import { getCourses, deleteCourse, type Course } from './actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button, buttonVariants } from '@/components/ui/button';
-import { BookCopy, PlusCircle, ArrowRight, Book, BookMarked, ClipboardCheck, Trash2, Tag, Pencil, Image as ImageIcon, FileBadge, Undo2 } from 'lucide-react';
+import { BookCopy, PlusCircle, ArrowRight, BookMarked, ClipboardCheck, Trash2, Tag, Pencil, Image as ImageIcon, FileBadge, Undo2, ArrowLeft } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -30,6 +30,7 @@ export default function CourseManagementPage() {
   const [loading, setLoading] = useState(true);
   const [role, setRole] = useState<string | null>(null);
   const { toast } = useToast();
+  const router = useRouter();
 
   useEffect(() => {
     const userRole = localStorage.getItem('loggedInUserRole');
