@@ -41,6 +41,23 @@ export type Payment = {
   paymentSlipDataUri?: string;
 };
 
+export type Refund = {
+  id: string;
+  studentId: string;
+  studentName: string;
+  studentNumber: string;
+  creditBalance: number;
+  deductionPercentage: number;
+  deductionAmount: number;
+  refundAmount: number;
+  refundDate: string;
+  refundedById: string;
+  refundedByName: string;
+  notes?: string;
+  createdAt: string;
+};
+
+
 // --- Schemas ---
 const RecordPaymentSchema = z.object({
   studentId: z.string().min(1, 'Please select a student.'),
@@ -65,6 +82,15 @@ const UpdatePaymentSchema = z.object({
   paymentSlipDataUri: z.string().optional(),
 });
 
+const ProcessRefundSchema = z.object({
+    studentId: z.string().min(1, 'A student must be selected.'),
+    refundedById: z.string().min(1, 'Please select the employee processing the refund.'),
+    notes: z.string().optional(),
+    creditBalance: z.coerce.number(),
+    deductionPercentage: z.coerce.number(),
+    deductionAmount: z.coerce.number(),
+    refundAmount: z.coerce.number(),
+});
 
 const AllocationSchema = z.object({
   courseIds: z.array(z.string()).min(1, { message: 'Please select at least one course to allocate.' }),
@@ -79,6 +105,12 @@ export type PaymentActionState = {
 };
 
 export type AllocationState = {
+  message?: string | null;
+  error?: string | null;
+  errors?: any;
+}
+
+export type RefundActionState = {
   message?: string | null;
   error?: string | null;
   errors?: any;
@@ -478,6 +510,109 @@ export async function getPaymentsForStudent(studentId: string): Promise<Payment[
         return paymentsList;
     } catch (e) {
         console.error('Error fetching payments for student:', e);
+        return [];
+    }
+}
+
+export async function getStudentCreditBalance(studentId: string): Promise<number> {
+    if (!studentId) return 0;
+
+    try {
+        const studentPayments = await getPaymentsForStudent(studentId);
+        const totalPaid = studentPayments.reduce((sum, p) => sum + p.amount, 0);
+
+        const allocatedCourses = studentPayments.flatMap(p => p.courses || []);
+        const totalAllocated = allocatedCourses.reduce((sum, a) => sum + a.allocatedAmount, 0);
+
+        const credit = totalPaid - totalAllocated;
+        return credit > 0 ? credit : 0;
+    } catch (e) {
+        console.error(`Error calculating credit balance for student ${studentId}:`, e);
+        return 0;
+    }
+}
+
+export async function processRefund(prevState: RefundActionState, formData: FormData): Promise<RefundActionState> {
+    const rawData = Object.fromEntries(formData.entries());
+    const validatedFields = ProcessRefundSchema.safeParse(rawData);
+
+    if (!validatedFields.success) {
+        return { error: 'Invalid refund data.' };
+    }
+
+    const { studentId, refundedById, creditBalance, deductionPercentage, deductionAmount, refundAmount, notes } = validatedFields.data;
+
+    try {
+        const [studentSnap, employeeSnap] = await Promise.all([
+            getDoc(doc(firestore, 'users', studentId)),
+            getDoc(doc(firestore, 'users', refundedById))
+        ]);
+
+        if (!studentSnap.exists()) return { error: 'Student not found.' };
+        if (!employeeSnap.exists()) return { error: 'Refunding employee not found.' };
+
+        const student = studentSnap.data() as UserData;
+        const employee = employeeSnap.data() as UserData;
+
+        const refundData: Omit<Refund, 'id'> = {
+            studentId,
+            studentName: student.name,
+            studentNumber: student.studentNumber || 'N/A',
+            creditBalance,
+            deductionPercentage,
+            deductionAmount,
+            refundAmount,
+            notes: notes || '',
+            refundDate: new Date().toISOString(),
+            refundedById,
+            refundedByName: employee.name,
+            createdAt: new Date().toISOString(),
+        };
+
+        await addDoc(collection(firestore, 'refunds'), refundData);
+        
+        // This part is tricky. How to "use up" the credit?
+        // We'll create a "negative" payment to balance the books.
+        const negativePaymentData = {
+            studentId,
+            studentName: student.name,
+            studentNumber: student.studentNumber || 'N/A',
+            amount: -creditBalance, // Negative amount
+            paymentDate: new Date().toISOString(),
+            paymentMethod: 'Other',
+            notes: `Refund processed. Original credit: ${creditBalance.toFixed(2)}. Deducted: ${deductionAmount.toFixed(2)}. Refunded: ${refundAmount.toFixed(2)}.`,
+            bankReference: 'REFUND',
+            companyReference: 'REFUND',
+            createdAt: new Date().toISOString(),
+            allocated: true, // Mark as allocated to prevent further action
+            courses: [],
+        };
+        await addDoc(collection(firestore, 'payments'), negativePaymentData);
+
+        revalidatePath('/admin/dashboard/finance');
+        revalidatePath('/admin/dashboard/finance/refunds');
+        revalidatePath('/admin/dashboard/finance/refund-history');
+
+        return { message: `Refund of ${refundAmount.toFixed(2)} for ${student.name} processed successfully.` };
+    } catch (e) {
+        console.error('Error processing refund:', e);
+        if (e instanceof Error && e.message.includes('permission-denied')) {
+          return { error: 'Database permission denied.' };
+        }
+        return { error: 'An unexpected error occurred.' };
+    }
+}
+
+
+export async function getRefunds(): Promise<Refund[]> {
+    try {
+        const refundsRef = collection(firestore, 'refunds');
+        const q = query(refundsRef, orderBy('refundDate', 'desc'));
+        const refundsSnapshot = await getDocs(q);
+
+        return refundsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Refund));
+    } catch (e) {
+        console.error('Error fetching refunds:', e);
         return [];
     }
 }
