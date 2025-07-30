@@ -41,8 +41,9 @@ export default function FinanceManagementPage() {
     };
 
     const studentOptions = students.map(student => ({
-        value: student.name, // Use name for search term
+        value: student.id, // Use unique ID for value
         label: `${student.name} (${student.studentNumber})`,
+        name: student.name,
     }));
 
     return (
@@ -98,7 +99,10 @@ export default function FinanceManagementPage() {
                                      <Combobox
                                         options={studentOptions}
                                         value={searchTerm}
-                                        onSelect={setSearchTerm}
+                                        onSelect={(value) => {
+                                            const selectedOption = studentOptions.find(opt => opt.value === value);
+                                            setSearchTerm(selectedOption ? selectedOption.name : '');
+                                        }}
                                         placeholder="Select a student..."
                                         searchPlaceholder="Search students..."
                                     />

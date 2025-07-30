@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/popover"
 
 type ComboboxProps = {
-    options: { value: string; label: string }[];
+    options: { value: string; label: string; [key: string]: any }[];
     value?: string;
     onSelect: (value: string) => void;
     placeholder?: string;
@@ -30,6 +30,18 @@ type ComboboxProps = {
 
 export function Combobox({ options, value, onSelect, placeholder, searchPlaceholder }: ComboboxProps) {
   const [open, setOpen] = React.useState(false)
+
+  const getLabelFromValue = (val: string | undefined) => {
+    // This logic now supports both student name (for search term state)
+    // and student ID (for student selection state).
+    const foundOptionByName = options.find((option) => option.name?.toLowerCase() === val?.toLowerCase());
+    if (foundOptionByName) return foundOptionByName.label;
+    
+    const foundOptionById = options.find((option) => option.value === val);
+    if (foundOptionById) return foundOptionById.label;
+
+    return placeholder || "Select option...";
+  }
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -40,9 +52,7 @@ export function Combobox({ options, value, onSelect, placeholder, searchPlacehol
           aria-expanded={open}
           className="w-full justify-between font-normal"
         >
-          {value
-            ? options.find((option) => option.value === value)?.label
-            : placeholder || "Select option..."}
+          {getLabelFromValue(value)}
           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
@@ -54,11 +64,10 @@ export function Combobox({ options, value, onSelect, placeholder, searchPlacehol
             <CommandGroup>
               {options.map((option) => (
                 <CommandItem
-                  key={option.value}
+                  key={option.value} // Use the unique ID for the key
                   value={option.label}
-                  onSelect={(currentValue) => {
-                    const selectedValue = options.find(opt => opt.label.toLowerCase() === currentValue.toLowerCase())?.value || "";
-                    onSelect(selectedValue === value ? "" : selectedValue);
+                  onSelect={() => {
+                    onSelect(option.value === value ? "" : option.value);
                     setOpen(false)
                   }}
                 >
