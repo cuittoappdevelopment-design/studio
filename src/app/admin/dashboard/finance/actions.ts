@@ -721,6 +721,7 @@ export async function applyDeduction(prevState: DeductionApplicationState, formD
         
         revalidatePath('/admin/dashboard/finance');
         revalidatePath('/admin/dashboard/finance/deductions');
+        revalidatePath('/admin/dashboard/finance/deduction-history');
 
         return { message: `Total deduction of R${totalDeductionAmount.toFixed(2)} for ${student.name} applied successfully.` };
     } catch (e) {
@@ -729,5 +730,29 @@ export async function applyDeduction(prevState: DeductionApplicationState, formD
           return { error: 'Database permission denied.' };
         }
         return { error: 'An unexpected error occurred.' };
+    }
+}
+
+export async function getDeductionPayments(): Promise<Payment[]> {
+    try {
+        const paymentsRef = collection(firestore, 'payments');
+        const q = query(
+            paymentsRef, 
+            where('bankReference', '==', 'DEDUCTION'),
+            orderBy('paymentDate', 'desc')
+        );
+        const paymentsSnapshot = await getDocs(q);
+
+        const paymentsList = paymentsSnapshot.docs.map(doc => {
+            const data = doc.data();
+            return {
+                id: doc.id,
+                ...data,
+            } as Payment;
+        });
+        return paymentsList;
+    } catch (e) {
+        console.error('Error fetching deduction payments:', e);
+        return [];
     }
 }

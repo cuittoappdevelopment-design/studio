@@ -30,6 +30,12 @@ export default async function FinanceManagementPage() {
                                 Refund History
                             </Link>
                         </Button>
+                        <Button asChild variant="outline">
+                            <Link href="/admin/dashboard/finance/deduction-history">
+                                <History className="mr-2 h-4 w-4" />
+                                Deduction History
+                            </Link>
+                        </Button>
                         <Button asChild variant="secondary">
                             <Link href="/admin/dashboard/finance/refunds">
                                 <Undo2 className="mr-2 h-4 w-4" />
@@ -55,7 +61,7 @@ export default async function FinanceManagementPage() {
                     title="Payment History"
                     description="A record of all payments received. Unallocated payments can be allocated from here."
                     icon={<Landmark className="h-6 w-6" />}
-                    payments={allPayments}
+                    payments={allPayments.filter(p => p.amount > 0)}
                 />
 
                 <AllocationHistoryList
