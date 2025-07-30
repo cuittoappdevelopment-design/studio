@@ -2,6 +2,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import type { Payment } from '@/app/admin/dashboard/finance/actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -35,7 +36,8 @@ interface PaymentHistoryListProps {
     description: string;
     icon: React.ReactNode;
     payments: Payment[];
-    children?: React.ReactNode;
+    initialPage?: number;
+    initialItemsPerPage?: number;
 }
 
 function FormattedDate({ dateString }: { dateString: string }) {
@@ -55,17 +57,30 @@ export default function PaymentHistoryList({
     description,
     icon,
     payments,
-    children,
+    initialPage = 1,
+    initialItemsPerPage = 10,
 }: PaymentHistoryListProps) {
+    const router = useRouter();
+    const pathname = usePathname();
+    const searchParams = useSearchParams();
+
     const [isSheetViewVisible, setIsSheetViewVisible] = useState(false);
     const [viewingSheetUri, setViewingSheetUri] = useState<string | null>(null);
     const [zoomLevel, setZoomLevel] = useState([1]);
     
     // Pagination state
-    const [currentPage, setCurrentPage] = useState(1);
-    const [itemsPerPage, setItemsPerPage] = useState(10);
+    const [currentPage, setCurrentPage] = useState(initialPage);
+    const [itemsPerPage, setItemsPerPage] = useState(initialItemsPerPage);
     const totalPages = Math.ceil(payments.length / itemsPerPage);
     const paginatedPayments = payments.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+
+    const createQueryString = (paramsToUpdate: { [key: string]: string | number }) => {
+        const params = new URLSearchParams(searchParams);
+        for (const [key, value] of Object.entries(paramsToUpdate)) {
+            params.set(key, String(value));
+        }
+        return params.toString();
+    };
 
     useEffect(() => {
         setCurrentPage(1);
@@ -86,9 +101,6 @@ export default function PaymentHistoryList({
                         <CardTitle className="flex items-center gap-2">{icon}{title}</CardTitle>
                         <CardDescription>{description}</CardDescription>
                     </div>
-                </div>
-                <div className="pt-4">
-                    {children}
                 </div>
             </CardHeader>
             <CardContent>

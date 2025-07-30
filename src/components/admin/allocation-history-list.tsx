@@ -32,7 +32,6 @@ export default function AllocationHistoryList({
     icon,
     payments,
     emptyMessage,
-    children
 }: AllocationHistoryListProps) {
     
     // Pagination state
@@ -62,9 +61,6 @@ export default function AllocationHistoryList({
             <CardHeader>
                 <CardTitle className="flex items-center gap-2">{icon}{title}</CardTitle>
                 <CardDescription>{description}</CardDescription>
-                 <div className="pt-4">
-                    {children}
-                </div>
             </CardHeader>
             <CardContent>
                 {allAllocations.length === 0 ? (
