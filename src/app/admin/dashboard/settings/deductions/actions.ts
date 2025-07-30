@@ -11,6 +11,7 @@ import { revalidatePath } from 'next/cache';
 const DeductionSchema = z.object({
   name: z.string().min(1, 'Deduction name is required.'),
   amount: z.coerce.number().positive('Amount must be a positive number.'),
+  validFrom: z.string().min(1, 'Effective date is required.'),
 });
 
 export type MasterDeduction = z.infer<typeof DeductionSchema> & {
@@ -24,6 +25,7 @@ export type DeductionActionState = {
   errors?: {
     name?: string[];
     amount?: string[];
+    validFrom?: string[];
   }
 };
 
@@ -34,6 +36,7 @@ export async function addDeduction(prevState: DeductionActionState, formData: Fo
     const rawData = {
         name: formData.get('name'),
         amount: formData.get('amount'),
+        validFrom: formData.get('validFrom'),
     };
     const validatedFields = DeductionSchema.safeParse(rawData);
 
@@ -44,12 +47,13 @@ export async function addDeduction(prevState: DeductionActionState, formData: Fo
         };
     }
     
-    const { name, amount } = validatedFields.data;
+    const { name, amount, validFrom } = validatedFields.data;
 
     try {
         const deductionData = {
             name,
             amount,
+            validFrom,
             createdAt: new Date().toISOString(),
         };
 
@@ -73,7 +77,7 @@ export async function getDeductions(): Promise<MasterDeduction[]> {
             id: doc.id,
             ...doc.data()
         }));
-        deductionsList.sort((a, b) => a.name.localeCompare(b.name));
+        deductionsList.sort((a, b) => new Date(b.validFrom).getTime() - new Date(a.validFrom).getTime());
         return deductionsList as MasterDeduction[];
     } catch (e) {
         console.error('Error fetching deductions:', e);

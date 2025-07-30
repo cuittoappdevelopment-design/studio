@@ -7,9 +7,13 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Loader2, PlusCircle, AlertCircle, CheckCircle } from 'lucide-react';
+import { Loader2, PlusCircle, AlertCircle, CheckCircle, Calendar as CalendarIcon } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { addDeduction, type DeductionActionState } from '@/app/admin/dashboard/settings/deductions/actions';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
+import { format } from 'date-fns';
+import { cn } from '@/lib/utils';
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -44,10 +48,12 @@ type AddDeductionFormProps = {
 export default function AddDeductionForm({ onSuccess }: AddDeductionFormProps) {
     const formRef = useRef<HTMLFormElement>(null);
     const [state, formAction] = useActionState(addDeduction, initialState);
+    const [validFrom, setValidFrom] = useState<Date | undefined>(new Date());
 
     useEffect(() => {
         if (state.message) {
             formRef.current?.reset();
+            setValidFrom(new Date());
             onSuccess();
         }
     }, [state.message, onSuccess]);
@@ -88,6 +94,35 @@ export default function AddDeductionForm({ onSuccess }: AddDeductionFormProps) {
                        <Input id="amount" name="amount" type="number" placeholder="50.00" required step="0.01" />
                        {state.errors?.amount && <p className="text-sm font-medium text-destructive">{state.errors.amount[0]}</p>}
                    </div>
+
+                    <div className="space-y-2">
+                        <Label htmlFor="validFrom">Effective From</Label>
+                        <Input type="hidden" name="validFrom" value={validFrom ? format(validFrom, 'yyyy-MM-dd') : ''} />
+                        <Popover>
+                            <PopoverTrigger asChild>
+                            <Button
+                                id="validFrom"
+                                variant={"outline"}
+                                className={cn(
+                                "w-full justify-start text-left font-normal",
+                                !validFrom && "text-muted-foreground"
+                                )}
+                            >
+                                <CalendarIcon className="mr-2 h-4 w-4" />
+                                {validFrom ? format(validFrom, "PPP") : <span>Pick a date</span>}
+                            </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-auto p-0">
+                            <Calendar
+                                mode="single"
+                                selected={validFrom}
+                                onSelect={setValidFrom}
+                                initialFocus
+                            />
+                            </PopoverContent>
+                        </Popover>
+                        {state.errors?.validFrom && <p className="text-sm font-medium text-destructive">{state.errors.validFrom[0]}</p>}
+                    </div>
                 </CardContent>
                 <CardFooter>
                     <SubmitButton />
