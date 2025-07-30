@@ -9,7 +9,7 @@ import { getClasses, type ClassData } from './actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { format, parseISO, isBefore, isAfter, endOfDay } from 'date-fns';
-import { Clock, CheckCircle, ArrowRight } from 'lucide-react';
+import { Clock, CheckCircle, ArrowRight, FileBadge } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -226,11 +226,19 @@ export default function ClassManagementPage() {
     return (
         <div className="p-4 md:p-8">
             <div className="max-w-6xl mx-auto space-y-8">
-                <div>
-                    <h1 className="text-3xl font-bold font-headline">Class Management</h1>
-                    <p className="text-muted-foreground mt-1">
-                        Create, view, and manage classes.
-                    </p>
+                 <div className="flex items-center justify-between">
+                    <div>
+                        <h1 className="text-3xl font-bold font-headline">Class Management</h1>
+                        <p className="text-muted-foreground mt-1">
+                            Create, view, and manage classes.
+                        </p>
+                    </div>
+                     <Button asChild variant="outline">
+                        <Link href="/admin/dashboard/reports/psira-submissions-report">
+                            <FileBadge className="mr-2 h-4 w-4" />
+                            View PSIRA Submissions
+                        </Link>
+                    </Button>
                 </div>
                 
                 <AddClassForm courses={courses} instructors={instructors} trainingManagers={trainingManagers} />
