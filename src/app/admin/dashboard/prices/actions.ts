@@ -68,7 +68,7 @@ export async function addCoursePrice(courseId: string, prevState: CoursePriceAct
         return { message: `New price has been successfully added.` };
     } catch (e) {
         console.error('Error adding course price:', e);
-        if (e instanceof Error && e.message.includes('permission-denied')) {
+        if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
             return { error: 'Database permission denied.' };
         }
         return { error: 'An unexpected error occurred.' };
@@ -192,7 +192,6 @@ export async function getCoursesWithCurrentPrices(): Promise<CourseWithPrice[]> 
             return { 
                 ...course, 
                 price: currentPrice,
-                psiraPrice: course.psiraPrice 
             };
         });
 

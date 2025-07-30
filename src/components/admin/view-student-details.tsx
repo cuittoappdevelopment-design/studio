@@ -111,11 +111,15 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
             return dateB.getTime() - dateA.getTime();
         });
 
-    const coursePriceMap = new Map(coursesWithPrices.map(c => [c.id, c.price]));
+    const coursesWithPricesMap = new Map(coursesWithPrices.map(c => [c.id, { price: c.price, psiraPrice: c.psiraPrice }]));
+    
     const totalCourseCost = classHistory.reduce((sum, cls) => {
-        const price = coursePriceMap.get(cls.courseId) || 0;
-        return sum + price;
+        const courseInfo = coursesWithPricesMap.get(cls.courseId);
+        const coursePrice = courseInfo?.price || 0;
+        const psiraPrice = courseInfo?.psiraPrice || 0;
+        return sum + coursePrice + psiraPrice;
     }, 0);
+
 
     const balance = totalCourseCost - totalPayments;
 
@@ -199,7 +203,7 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
                         <div>
                             <Separator className="my-4" />
                             <h3 className="text-lg font-semibold mb-3">Employee Information</h3>
-                            <div className="grid gap-4 sm:grid-cols-2">
+                             <div className="grid gap-4 sm:grid-cols-2">
                                 <div className="space-y-1">
                                     <Label className="text-muted-foreground">Employee Number</Label>
                                     <p className="font-medium text-lg">{student.employeeNumber || 'N/A'}</p>
@@ -271,7 +275,7 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
                                             const studentResult = allResults[cls.id]?.[student.id];
                                             const hasResults = studentResult && Object.keys(studentResult.modules || {}).length > 0;
                                             const resultSheetImageUri = studentResult?.resultSheetImageUri;
-                                            const price = coursePriceMap.get(cls.courseId);
+                                            const price = coursesWithPricesMap.get(cls.courseId)?.price;
 
                                             return (
                                                 <TableRow key={cls.id}>
