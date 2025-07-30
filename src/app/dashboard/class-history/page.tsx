@@ -137,7 +137,8 @@ export default function ClassHistoryPage() {
 
     const coursePriceMap = new Map(dashboardData?.coursesWithPrices.map(c => [c.id, c.price]));
     
-    const totalPayments = dashboardData?.paymentHistory.reduce((sum, payment) => sum + payment.amount, 0) || 0;
+    const positivePayments = dashboardData?.paymentHistory.filter(p => p.amount >= 0) || [];
+    const totalPayments = positivePayments.reduce((sum, payment) => sum + payment.amount, 0) || 0;
     
     const totalPsiraFees = allAllocations
         .filter(alloc => alloc.isPsiraFee)
@@ -271,8 +272,8 @@ export default function ClassHistoryPage() {
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
-                                            {dashboardData.paymentHistory.length > 0 ? (
-                                                dashboardData.paymentHistory.map((payment) => 
+                                            {positivePayments.length > 0 ? (
+                                                positivePayments.map((payment) => 
                                                     <TableRow key={payment.id}>
                                                         <TableCell>{format(parseISO(payment.paymentDate), 'dd MMM yyyy')}</TableCell>
                                                         <TableCell><Badge variant={getMethodBadgeVariant(payment.paymentMethod)}>{payment.paymentMethod}</Badge></TableCell>
