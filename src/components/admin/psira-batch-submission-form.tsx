@@ -17,6 +17,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Calendar } from '@/components/ui/calendar';
 import { format } from 'date-fns';
 import type { PsiraReportPrice } from '@/app/admin/dashboard/psira-prices/actions';
+import type { UserData } from '@/app/admin/dashboard/actions';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const initialState: PsiraSubmissionState = {
   message: null,
@@ -47,25 +49,43 @@ type FormProps = {
     course: Course;
     savedSubmission: PsiraBatchSubmission | null;
     currentPsiraPrice: PsiraReportPrice | null;
+    employees: UserData[];
 }
 
-export default function PsiraBatchSubmissionForm({ classData, course, savedSubmission, currentPsiraPrice }: FormProps) {
+export default function PsiraBatchSubmissionForm({ classData, course, savedSubmission, currentPsiraPrice, employees }: FormProps) {
     const saveAction = savePsiraBatchSubmission.bind(null);
     const [state, formAction] = useActionState(saveAction, initialState);
 
+    // Form state
     const [pricePerStudent, setPricePerStudent] = useState(savedSubmission?.pricePerStudent ?? currentPsiraPrice?.price ?? 0);
     const [dateSubmitted, setDateSubmitted] = useState<Date | undefined>(
         savedSubmission?.dateSubmitted ? new Date(savedSubmission.dateSubmitted) : new Date()
     );
+    const [submitter, setSubmitter] = useState<{ id: string, name: string } | null>(() => {
+        if (savedSubmission) {
+            return { id: savedSubmission.submittedById, name: savedSubmission.submittedByName };
+        }
+        return null;
+    });
 
-    const [loggedInUser, setLoggedInUser] = useState({ id: '', name: '' });
+    const handleSubmitterChange = (employeeId: string) => {
+        const selectedEmployee = employees.find(emp => emp.id === employeeId);
+        if (selectedEmployee) {
+            setSubmitter({ id: selectedEmployee.id, name: selectedEmployee.name });
+        }
+    };
+    
     useEffect(() => {
         const email = localStorage.getItem('loggedInUserEmail');
-        const name = email ? email.split('@')[0] : 'Unknown User'; // Simple name derivation
-        // In a real app with proper auth context, we'd have the user's ID and full name.
-        setLoggedInUser({ id: email || 'unknown', name });
-    }, []);
-
+        const role = localStorage.getItem('loggedInUserRole');
+        if (email && !savedSubmission) {
+            const loggedInEmployee = employees.find(e => e.email === email);
+            if(loggedInEmployee) {
+                setSubmitter({ id: loggedInEmployee.id, name: loggedInEmployee.name });
+            }
+        }
+    }, [employees, savedSubmission]);
+    
     const numberOfStudents = classData.enrolledStudents.length;
     const totalAmount = useMemo(() => {
         return numberOfStudents * pricePerStudent;
@@ -86,8 +106,8 @@ export default function PsiraBatchSubmissionForm({ classData, course, savedSubmi
                     <input type="hidden" name="classCode" value={classData.classCode} />
                     <input type="hidden" name="numberOfStudents" value={numberOfStudents} />
                     <input type="hidden" name="totalAmount" value={totalAmount} />
-                    <input type="hidden" name="submittedById" value={loggedInUser.id} />
-                    <input type="hidden" name="submittedByName" value={loggedInUser.name} />
+                    <input type="hidden" name="submittedById" value={submitter?.id || ''} />
+                    <input type="hidden" name="submittedByName" value={submitter?.name || ''} />
 
                     {state?.error && (
                         <Alert variant="destructive"><AlertCircle className="h-4 w-4" /><AlertTitle>Error</AlertTitle><AlertDescription>{state.error}</AlertDescription></Alert>
@@ -138,10 +158,30 @@ export default function PsiraBatchSubmissionForm({ classData, course, savedSubmi
                             <Input value={totalAmount.toFixed(2)} disabled />
                         </div>
                     </div>
+                    
+                    <div className="space-y-2">
+                        <Label htmlFor="submittedBy">Submitted By</Label>
+                        <Select
+                            value={submitter?.id}
+                            onValueChange={handleSubmitterChange}
+                            required
+                        >
+                            <SelectTrigger id="submittedBy">
+                                <SelectValue placeholder="Select an employee..." />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {employees.map(employee => (
+                                    <SelectItem key={employee.id} value={employee.id}>
+                                        {employee.name}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
 
                 </CardContent>
                 <CardFooter className="justify-end">
-                    <SubmitButton disabled={!currentPsiraPrice} />
+                    <SubmitButton disabled={!currentPsiraPrice || !submitter} />
                 </CardFooter>
             </Card>
             {!currentPsiraPrice && (

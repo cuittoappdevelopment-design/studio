@@ -6,12 +6,13 @@ import { getCourseById } from '../../../courses/actions';
 import { getSubmissionForClass } from './actions';
 import { getCurrentPsiraReportPrice } from '../../../psira-prices/actions';
 import PsiraBatchSubmissionForm from '@/components/admin/psira-batch-submission-form';
-import { Card, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { ArrowLeft, AlertCircle } from 'lucide-react';
 import { isAfter, parseISO, endOfDay } from 'date-fns';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
+import { getUsers } from '../../../actions';
 
 export default async function PsiraSubmissionsPage({ params }: { params: { id: string }}) {
     if (!params.id) {
@@ -52,14 +53,25 @@ export default async function PsiraSubmissionsPage({ params }: { params: { id: s
         return <div className="p-4 md:p-8 max-w-4xl mx-auto"><Alert variant="destructive"><AlertTitle>Course not found for this class.</AlertTitle></Alert></div>
     }
     
-    const [savedSubmission, currentPrice] = await Promise.all([
+    const [savedSubmission, currentPrice, allUsers] = await Promise.all([
         getSubmissionForClass(classData.id),
         getCurrentPsiraReportPrice(),
+        getUsers(),
     ]);
+
+    const employees = allUsers.filter(u => u.roles.includes('employee'));
     
     if (classData.enrolledStudents.length === 0) {
         return (
             <div className="p-4 md:p-8 max-w-4xl mx-auto">
+                 <div className="mb-4">
+                    <Button asChild variant="outline">
+                        <Link href={`/admin/dashboard/classes/${classData.id}`}>
+                            <ArrowLeft className="mr-2 h-4 w-4" />
+                            Back to Class Management
+                        </Link>
+                    </Button>
+                </div>
                 <Card>
                     <CardContent className="pt-6">
                         <Alert variant="destructive">
@@ -97,6 +109,7 @@ export default async function PsiraSubmissionsPage({ params }: { params: { id: s
                     course={course}
                     savedSubmission={savedSubmission}
                     currentPsiraPrice={currentPrice}
+                    employees={employees}
                 />
             </div>
         </div>
