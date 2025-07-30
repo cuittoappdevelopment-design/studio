@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import AddDocumentForm from '@/components/admin/add-document-form';
 import DocumentList from '@/components/admin/document-list';
 import Link from 'next/link';
@@ -28,16 +28,16 @@ export default function SampleDocumentsPage() {
   const [documents, setDocuments] = useState<SampleDocument[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const fetchDocuments = async () => {
+  const fetchDocuments = useCallback(async () => {
     setLoading(true);
     const docs = await getSampleDocuments();
     setDocuments(docs);
     setLoading(false);
-  };
+  }, []);
   
   useEffect(() => {
     fetchDocuments();
-  }, []);
+  }, [fetchDocuments]);
 
 
   return (
