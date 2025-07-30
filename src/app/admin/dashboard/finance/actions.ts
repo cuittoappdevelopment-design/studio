@@ -11,7 +11,7 @@ import { getCoursesWithCurrentPrices, type CourseWithPrice } from '../prices/act
 import { getCourseById } from '../courses/actions';
 import { format, parseISO } from 'date-fns';
 import { getCurrentPsiraReportPrice } from '../psira-prices/actions';
-import { getDeductionById } from '../../settings/deductions/actions';
+import { getDeductionById } from '@/app/admin/dashboard/settings/deductions/actions';
 
 // --- Types ---
 export type AllocatedCourse = {
