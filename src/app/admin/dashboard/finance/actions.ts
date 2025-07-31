@@ -799,31 +799,28 @@ export async function getPsiraFeePayments(): Promise<Payment[]> {
 
 export async function getPsiraFeesPayableHistory(): Promise<PsiraFeePayable[]> {
     try {
-        const [allClasses, allCourses] = await Promise.all([
+        const [allClasses, currentPsiraPrice] = await Promise.all([
             getClasses(),
-            getCourses(),
+            getCurrentPsiraReportPrice(),
         ]);
         
-        const coursesMap = new Map(allCourses.map(course => [course.id, course]));
+        if (!currentPsiraPrice || currentPsiraPrice.price <= 0) {
+            return []; // No PSIRA fee is active, so nothing is payable.
+        }
         
         const payableHistory: PsiraFeePayable[] = [];
 
         for (const cls of allClasses) {
-            const course = coursesMap.get(cls.courseId);
-            if (!course || !course.psiraPrice || course.psiraPrice <= 0) {
-                continue;
-            }
-
             for (const student of cls.enrolledStudents) {
                 payableHistory.push({
                     id: `${cls.id}-${student.studentId}`,
                     studentId: student.studentId,
                     studentName: student.studentName,
                     studentNumber: student.studentNumber,
-                    courseName: course.name,
+                    courseName: cls.courseName,
                     classCode: cls.classCode,
                     enrolledAt: student.enrolledAt,
-                    feeAmount: course.psiraPrice,
+                    feeAmount: currentPsiraPrice.price,
                 });
             }
         }
