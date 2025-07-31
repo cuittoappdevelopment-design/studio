@@ -1,5 +1,6 @@
 
 
+
 'use client';
 
 import { useActionState, useEffect, useState, useMemo, startTransition, useRef } from 'react';
@@ -17,6 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '../ui/skeleton';
 import { Separator } from '../ui/separator';
 import { format, parseISO, isAfter } from 'date-fns';
+import { type AvailableClass } from '@/app/admin/dashboard/enrollment/page';
 
 function SubmitButton({ disabled }: { disabled?: boolean }) {
   const { pending } = useFormStatus();
@@ -45,7 +47,7 @@ const initialState: EnrollmentState = {
 
 type EnrollmentFormProps = {
     students: UserData[];
-    allAvailableClasses: (ClassData & { enrolledCount: number; price?: number; courseCode?: string | null })[];
+    allAvailableClasses: AvailableClass[];
 };
 
 export default function EnrollmentForm({ students, allAvailableClasses }: EnrollmentFormProps) {
@@ -58,7 +60,7 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
     const [isLoadingClasses, setIsLoadingClasses] = useState(false);
     const [validationError, setValidationError] = useState<string | null>(null);
     
-    const [classesToEnroll, setClassesToEnroll] = useState<(ClassData & { price?: number; courseCode?: string | null })[]>([]);
+    const [classesToEnroll, setClassesToEnroll] = useState<AvailableClass[]>([]);
     const [classToAdd, setClassToAdd] = useState<string>('');
 
     const fetchEnrolledCourses = async (studentId: string) => {
@@ -178,7 +180,11 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
     };
 
     const totalAmount = useMemo(() => {
-        return classesToEnroll.reduce((sum, cls) => sum + (cls.price || 0), 0);
+        return classesToEnroll.reduce((sum, cls) => {
+             const classPrice = cls.price || 0;
+             const psiraPrice = cls.psiraPrice || 0;
+             return sum + classPrice + psiraPrice;
+        }, 0);
     }, [classesToEnroll]);
 
 
@@ -275,7 +281,7 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
                                                 <SelectContent>
                                                     {availableClassesForDropdown.length > 0 ? availableClassesForDropdown.map(cls => (
                                                         <SelectItem key={cls.id} value={cls.id}>
-                                                            #{cls.classIdNumber} - {cls.courseName} ({cls.courseCode}) - {format(parseISO(cls.startDate), 'dd MMM yy')} - {(cls.price || 0).toFixed(2)}
+                                                            #{cls.classIdNumber} - {cls.courseName} ({cls.courseCode}) - {format(parseISO(cls.startDate), 'dd MMM yy')}
                                                         </SelectItem>
                                                     )) : <div className="p-4 text-sm text-muted-foreground">No eligible classes available.</div>}
                                                 </SelectContent>
@@ -293,10 +299,13 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
                                                 {sortedClassesToEnroll.map(cls => (
                                                     <div key={cls.id} className="flex items-center justify-between p-3">
                                                         <input type="hidden" name="classIds" value={cls.id} />
-                                                        <div className="flex items-center gap-x-4 gap-y-1 flex-wrap flex-grow">
+                                                        <div className="flex items-start gap-x-4 gap-y-1 flex-wrap flex-grow">
                                                             <p className="font-medium whitespace-nowrap">#{cls.classIdNumber} - {cls.courseName}</p>
                                                             <p className="text-sm text-muted-foreground whitespace-nowrap">{cls.classCode}</p>
-                                                            <p className="text-sm text-muted-foreground whitespace-nowrap">Price: <span className="font-mono">{(cls.price || 0).toFixed(2)}</span></p>
+                                                            <div className="text-sm text-muted-foreground">
+                                                                Price: <span className="font-mono">{(cls.price || 0).toFixed(2)}</span>
+                                                                {cls.psiraPrice && ` + PSIRA: ${(cls.psiraPrice || 0).toFixed(2)}`}
+                                                            </div>
                                                         </div>
                                                         <Button type="button" variant="ghost" size="icon" className="h-8 w-8 flex-shrink-0" onClick={() => handleRemoveClass(cls.id)}>
                                                             <Trash2 className="h-4 w-4 text-destructive" />
@@ -314,7 +323,7 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
                                     
                                     {sortedClassesToEnroll.length > 0 && (
                                         <div className="flex justify-end items-center gap-4 border-t pt-4 mt-4">
-                                            <span className="font-semibold">Total Amount:</span>
+                                            <span className="font-semibold">Total Amount Due:</span>
                                             <span className="text-xl font-bold font-mono">{(totalAmount).toFixed(2)}</span>
                                         </div>
                                     )}

@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -11,6 +12,7 @@ import { ArrowLeft } from 'lucide-react';
 import { isAfter, parseISO, endOfDay } from 'date-fns';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { UserData } from '../actions';
+import { type Course } from '../courses/actions';
 
 function PageSkeleton() {
     return (
@@ -24,9 +26,16 @@ function PageSkeleton() {
     );
 }
 
+export type AvailableClass = ClassData & {
+    enrolledCount: number;
+    price?: number;
+    courseCode?: string | null;
+    psiraPrice?: number;
+};
+
 export default function StudentEnrollmentPage() {
     const [students, setStudents] = useState<UserData[]>([]);
-    const [availableClasses, setAvailableClasses] = useState<(ClassData & { enrolledCount: number; price?: number; courseCode?: string | null; })[]>([]);
+    const [availableClasses, setAvailableClasses] = useState<AvailableClass[]>([]);
     const [loading, setLoading] = useState(true);
     const router = useRouter();
 
@@ -42,7 +51,7 @@ export default function StudentEnrollmentPage() {
 
                 setStudents(allUsers.filter(user => user.roles.includes('student')));
 
-                const coursesInfoMap = new Map(coursesWithPrices.map(c => [c.id, { price: c.price, courseCode: c.courseCode }]));
+                const coursesInfoMap = new Map(coursesWithPrices.map(c => [c.id, { price: c.price, courseCode: c.courseCode, psiraPrice: c.psiraPrice }]));
 
                 const filteredClasses = allClasses
                     .filter(c => {
@@ -56,6 +65,7 @@ export default function StudentEnrollmentPage() {
                             ...c,
                             price: courseInfo?.price,
                             courseCode: courseInfo?.courseCode,
+                            psiraPrice: courseInfo?.psiraPrice,
                         };
                     });
                 
