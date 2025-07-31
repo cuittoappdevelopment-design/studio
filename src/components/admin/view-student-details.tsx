@@ -9,7 +9,7 @@ import { User, Building, Shield, Clock, CheckCircle, Wallet, School, History, Ta
 import { Separator } from '../ui/separator';
 import type { Payment, AllocatedCourse } from '@/app/admin/dashboard/finance/actions';
 import type { ClassData } from '@/app/admin/dashboard/classes/actions';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from "@/components/ui/table";
 import { format, parseISO, isBefore, isAfter, endOfDay } from 'date-fns';
 import type { AllClassResults } from '@/app/admin/dashboard/classes/[id]/results/actions';
 import type { CourseWithPrice } from '@/app/admin/dashboard/prices/actions';
@@ -520,5 +520,6 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
 }
 
     
+
 
 
