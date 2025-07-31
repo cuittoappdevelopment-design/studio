@@ -96,29 +96,7 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
     const isEmployee = student.roles.includes('employee');
     const isUserOnly = student.roles.includes('user') && !isStudent && !isEmployee;
 
-    const positivePayments = paymentHistory.filter(p => p.amount >= 0);
-    const negativeTransactions = paymentHistory.filter(p => p.amount < 0);
-    
-    const totalPayments = positivePayments.reduce((sum, payment) => sum + payment.amount, 0);
-    const totalRefundsAndDeductions = negativeTransactions.reduce((sum, payment) => sum + Math.abs(payment.amount), 0);
-
-    const coursesWithPricesMap = new Map(coursesWithPrices.map(c => [c.id, c]));
-
-    const totalCourseFees = classHistory.reduce((sum, cls) => {
-        const courseInfo = coursesWithPricesMap.get(cls.courseId);
-        return sum + (courseInfo?.price || 0);
-    }, 0);
-
-    // Correctly calculate total PSIRA fees
-    const totalPsiraFees = classHistory.reduce((sum, cls) => {
-        const courseInfo = coursesWithPrices.find(c => c.id === cls.courseId);
-        return sum + (courseInfo?.psiraPrice || 0);
-    }, 0);
-    
-    const totalCost = totalCourseFees + totalPsiraFees;
-    const balance = totalCost - totalPayments + totalRefundsAndDeductions;
-    
-
+    // Financial Calculations
     const allAllocations: AllocationRecord[] = paymentHistory
         .flatMap(payment => 
             (payment.courses || []).map(course => ({
@@ -132,6 +110,27 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
             return dateB.getTime() - dateA.getTime();
         });
 
+    const coursesWithPricesMap = new Map(coursesWithPrices.map(c => [c.id, c]));
+
+    const positivePayments = paymentHistory.filter(p => p.amount >= 0);
+    const negativeTransactions = paymentHistory.filter(p => p.amount < 0);
+    
+    const totalPayments = positivePayments.reduce((sum, payment) => sum + payment.amount, 0);
+    const totalRefundsAndDeductions = negativeTransactions.reduce((sum, payment) => sum + Math.abs(payment.amount), 0);
+
+    const totalCourseFees = classHistory.reduce((sum, cls) => {
+        const courseInfo = coursesWithPricesMap.get(cls.courseId);
+        return sum + (courseInfo?.price || 0);
+    }, 0);
+
+    // Correctly calculate total PSIRA fees from allocation history
+    const totalPsiraFees = allAllocations
+        .filter(alloc => alloc.isPsiraFee)
+        .reduce((sum, alloc) => sum + alloc.allocatedAmount, 0);
+    
+    const totalCost = totalCourseFees + totalPsiraFees;
+    const balance = totalCost - totalPayments + totalRefundsAndDeductions;
+    
 
     return (
         <div className="space-y-8">
