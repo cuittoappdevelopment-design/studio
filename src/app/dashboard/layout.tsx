@@ -17,7 +17,7 @@ import {
   SidebarTrigger,
   useSidebar,
 } from '@/components/ui/sidebar';
-import { BotMessageSquare, User, Settings, LogOut, History } from 'lucide-react';
+import { BotMessageSquare, User, Settings, LogOut, Wallet, ClipboardList } from 'lucide-react';
 import { Logo } from '@/components/logo';
 
 function DashboardNav() {
@@ -56,9 +56,15 @@ function DashboardNav() {
               </SidebarMenuButton>
             </SidebarMenuItem>
             <SidebarMenuItem>
-              <SidebarMenuButton onClick={() => handleLinkClick('/dashboard/class-history')} isActive={pathname === '/dashboard/class-history'} tooltip="Class History">
-                    <History />
-                    <span>Class History</span>
+              <SidebarMenuButton onClick={() => handleLinkClick('/dashboard/enrollment-history')} isActive={pathname === '/dashboard/enrollment-history'} tooltip="Enrollment History">
+                    <ClipboardList />
+                    <span>Enrollment History</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem>
+              <SidebarMenuButton onClick={() => handleLinkClick('/dashboard/class-history')} isActive={pathname === '/dashboard/class-history'} tooltip="Financial History">
+                    <Wallet />
+                    <span>Financial History</span>
               </SidebarMenuButton>
             </SidebarMenuItem>
             <SidebarMenuItem>

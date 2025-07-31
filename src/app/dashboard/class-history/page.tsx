@@ -11,20 +11,12 @@ import type { AllClassResults } from '@/app/admin/dashboard/classes/[id]/results
 import type { CourseWithPrice } from '@/app/admin/dashboard/prices/actions';
 import Link from 'next/link';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { AlertCircle, History, School, CheckCircle, Clock, Wallet, FileText, Award, ChevronDown, Tag, FileBadge } from 'lucide-react';
+import { AlertCircle, History, Wallet, FileText, FileBadge } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { format, parseISO, isBefore, isAfter, endOfDay } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { getCourseById } from '@/app/admin/dashboard/courses/actions';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import { cn } from '@/lib/utils';
 import { Label } from '@/components/ui/label';
 
@@ -56,20 +48,6 @@ function getMethodBadgeVariant(method: string) {
     }
 }
 
-
-function getClassStatus(startDate: string, endDate: string): { text: 'Upcoming' | 'Active' | 'Completed'; icon: React.ReactNode; className: string } {
-    const now = new Date();
-    const start = parseISO(startDate);
-    const end = endOfDay(parseISO(endDate));
-    
-    if (isBefore(now, start)) {
-        return { text: 'Upcoming', icon: <Clock className="mr-2 h-4 w-4" />, className: 'bg-yellow-100 text-yellow-800' };
-    }
-    if (isAfter(now, end)) {
-        return { text: 'Completed', icon: <CheckCircle className="mr-2 h-4 w-4" />, className: 'bg-green-100 text-green-800' };
-    }
-    return { text: 'Active', icon: <Clock className="mr-2 h-4 w-4" />, className: 'bg-blue-100 text-blue-800' };
-}
 
 type DashboardData = {
     paymentHistory: Payment[];
@@ -122,7 +100,6 @@ export default function ClassHistoryPage() {
 
     const isStudent = user?.roles.includes('student');
     
-    // Financial Calculations
     const allAllocations: AllocationRecord[] = dashboardData?.paymentHistory
         .flatMap(payment => 
             (payment.courses || []).map(course => ({
@@ -163,9 +140,9 @@ export default function ClassHistoryPage() {
         <div className="p-4 md:p-8">
              <div className="max-w-6xl mx-auto space-y-8">
                 <div className="mb-8">
-                    <h1 className="text-3xl font-bold font-headline">Class & Payment History</h1>
+                    <h1 className="text-3xl font-bold font-headline">Financial History</h1>
                     <p className="text-muted-foreground mt-1">
-                        View your enrollments, results, and payments.
+                        View your financial summary, payments, and allocations.
                     </p>
                 </div>
                 {loading && <div className="space-y-8"><HistorySkeleton /><HistorySkeleton /></div>}
@@ -188,9 +165,9 @@ export default function ClassHistoryPage() {
                         <>
                             <Card>
                                 <CardHeader>
-                                    <CardTitle className="flex items-center gap-2"><Tag className="h-6 w-6" /> Financial Summary</CardTitle>
+                                    <CardTitle className="flex items-center gap-2"><FileText className="h-6 w-6" /> Financial Summary</CardTitle>
                                 </CardHeader>
-                                <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                                <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
                                     <div className="space-y-1 rounded-md border p-3 bg-muted/25">
                                         <Label className="text-muted-foreground">Total Course Fees</Label>
                                         <p className="font-mono text-xl font-semibold">{totalCourseFees.toFixed(2)}</p>
@@ -202,6 +179,10 @@ export default function ClassHistoryPage() {
                                     <div className="space-y-1 rounded-md border p-3 bg-muted/25">
                                         <Label className="text-muted-foreground">Total Payments Made</Label>
                                         <p className="font-mono text-xl font-semibold text-green-600">{totalPayments.toFixed(2)}</p>
+                                    </div>
+                                    <div className="space-y-1 rounded-md border p-3 bg-muted/25">
+                                        <Label className="text-muted-foreground">Refunds/Deductions</Label>
+                                        <p className="font-mono text-xl font-semibold text-destructive">{totalRefundsAndDeductions.toFixed(2)}</p>
                                     </div>
                                     <div className="space-y-1 rounded-md border p-3 bg-muted/25">
                                         <Label className="text-muted-foreground">
@@ -218,84 +199,6 @@ export default function ClassHistoryPage() {
                                 </CardContent>
                             </Card>
 
-                            <Card>
-                                <CardHeader>
-                                    <CardTitle className="flex items-center gap-2"><School className="h-6 w-6" /> Class Enrollment History</CardTitle>
-                                </CardHeader>
-                                <CardContent className="p-0">
-                                    <Table>
-                                        <TableHeader>
-                                            <TableRow>
-                                                <TableHead>Course</TableHead>
-                                                <TableHead>Dates</TableHead>
-                                                <TableHead>Status</TableHead>
-                                                <TableHead>Results</TableHead>
-                                                <TableHead className="text-center">Actions</TableHead>
-                                            </TableRow>
-                                        </TableHeader>
-                                        <TableBody>
-                                            {dashboardData.classHistory.length > 0 ? (
-                                                dashboardData.classHistory.sort((a,b) => parseISO(b.startDate).getTime() - parseISO(a.startDate).getTime()).map((cls) => {
-                                                    const status = getClassStatus(cls.startDate, cls.endDate);
-                                                    const isCompleted = status.text === 'Completed';
-                                                    const studentResult = dashboardData.allResults[cls.id]?.[user.id];
-                                                    const hasResults = studentResult && Object.keys(studentResult.modules || {}).length > 0;
-                                                    
-                                                    return (
-                                                        <TableRow key={cls.id}>
-                                                            <TableCell><div className="font-medium">{cls.courseName}</div></TableCell>
-                                                            <TableCell>{format(parseISO(cls.startDate), 'dd MMM yyyy')} - {format(parseISO(cls.endDate), 'dd MMM yyyy')}</TableCell>
-                                                            <TableCell><Badge variant="outline" className={status.className}>{status.icon}{status.text}</Badge></TableCell>
-                                                            <TableCell>
-                                                                {hasResults ? (
-                                                                    <Badge className="bg-green-100 text-green-800 hover:bg-green-100/80"><CheckCircle className="mr-1.5 h-3 w-3" />Captured</Badge>
-                                                                ) : (
-                                                                    <Badge variant="outline">Pending</Badge>
-                                                                )}
-                                                            </TableCell>
-                                                            <TableCell className="text-center">
-                                                                {(hasResults || isCompleted) && (
-                                                                    <DropdownMenu>
-                                                                        <DropdownMenuTrigger asChild>
-                                                                            <Button variant="outline" size="sm" className="h-8 w-8 p-0 sm:h-9 sm:w-auto sm:px-3">
-                                                                                <span className="sr-only sm:not-sr-only">View</span>
-                                                                                <ChevronDown className="ml-0 h-4 w-4 sm:ml-2" />
-                                                                            </Button>
-                                                                        </DropdownMenuTrigger>
-                                                                        <DropdownMenuContent align="end">
-                                                                            {hasResults && (
-                                                                                <DropdownMenuItem asChild>
-                                                                                    <Link href={`/dashboard/results/${cls.id}`}>
-                                                                                        <FileText className="mr-2 h-4 w-4" />
-                                                                                        Statement of Results
-                                                                                    </Link>
-                                                                                </DropdownMenuItem>
-                                                                            )}
-                                                                            {isCompleted && (
-                                                                                <DropdownMenuItem asChild>
-                                                                                    <Link href={`/dashboard/certificate/${cls.id}`}>
-                                                                                        <Award className="mr-2 h-4 w-4" />
-                                                                                        Certificate of Achievement
-                                                                                    </Link>
-                                                                                </DropdownMenuItem>
-                                                                            )}
-                                                                        </DropdownMenuContent>
-                                                                    </DropdownMenu>
-                                                                )}
-                                                            </TableCell>
-                                                        </TableRow>
-                                                    );
-                                                })
-                                            ) : (
-                                                <TableRow>
-                                                    <TableCell colSpan={5} className="h-24 text-center">No class history found.</TableCell>
-                                                </TableRow>
-                                            )}
-                                        </TableBody>
-                                    </Table>
-                                </CardContent>
-                            </Card>
-                            
                             <Card>
                                 <CardHeader>
                                     <CardTitle className="flex items-center gap-2"><Wallet className="h-6 w-6" /> Payment History</CardTitle>
