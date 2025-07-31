@@ -379,20 +379,6 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
                                         </TableRow>
                                     )}
                                 </TableBody>
-                                <TableFooter>
-                                    <TableRow>
-                                        <TableCell colSpan={2} className="text-right font-bold">Total Payable</TableCell>
-                                        <TableCell className="text-right font-bold font-mono">{totalPsiraFeesPayable.toFixed(2)}</TableCell>
-                                    </TableRow>
-                                    <TableRow>
-                                        <TableCell colSpan={2} className="text-right font-bold">Total Paid</TableCell>
-                                        <TableCell className="text-right font-bold font-mono text-green-600">{totalPsiraFeesPaid.toFixed(2)}</TableCell>
-                                    </TableRow>
-                                    <TableRow>
-                                        <TableCell colSpan={2} className="text-right font-bold">Balance</TableCell>
-                                        <TableCell className="text-right font-bold font-mono text-destructive">{(totalPsiraFeesPayable - totalPsiraFeesPaid).toFixed(2)}</TableCell>
-                                    </TableRow>
-                                </TableFooter>
                             </Table>
                         </CardContent>
                     </Card>
@@ -518,8 +504,3 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
         </div>
     );
 }
-
-    
-
-
-
