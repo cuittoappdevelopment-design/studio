@@ -1,8 +1,9 @@
+
 'use client';
 
 import { useActionState, useEffect, useRef, useState, useMemo } from 'react';
 import { useFormStatus } from 'react-dom';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Loader2, UserPlus, AlertCircle, CheckCircle, Trash2, X } from 'lucide-react';
@@ -12,6 +13,18 @@ import type { UserData } from '@/app/admin/dashboard/actions';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { Separator } from '../ui/separator';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { cn } from '@/lib/utils';
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -59,10 +72,31 @@ function EnrolledStudentList({ classId, students, isCompleted }: { classId: stri
                             <span className="text-sm text-muted-foreground"> ({student.studentNumber})</span>
                         </p>
                     </div>
-                    <Button variant="outline" size="icon" onClick={() => handleUnenroll(student.studentId, student.studentName)} disabled={isCompleted}>
-                        <Trash2 className="h-4 w-4" />
-                        <span className="sr-only">Unenroll student</span>
-                    </Button>
+                     <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                            <Button variant="outline" size="icon" disabled={isCompleted}>
+                                <Trash2 className="h-4 w-4" />
+                                <span className="sr-only">Unenroll student</span>
+                            </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                            <AlertDialogHeader>
+                                <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                <AlertDialogDescription>
+                                    This will unenroll "{student.studentName}" from this class and remove any associated payment allocations. This action cannot be undone.
+                                </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                <AlertDialogAction
+                                    onClick={() => handleUnenroll(student.studentId, student.studentName)}
+                                    className={cn(buttonVariants({ variant: "destructive" }))}
+                                >
+                                    Yes, unenroll
+                                </AlertDialogAction>
+                            </AlertDialogFooter>
+                        </AlertDialogContent>
+                    </AlertDialog>
                 </li>
             ))}
         </ul>

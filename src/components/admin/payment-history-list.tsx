@@ -10,10 +10,11 @@ import { format, parseISO } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
 import { Button } from '../ui/button';
-import { ArrowRight, Eye, Pencil, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ArrowRight, Eye, Pencil, ChevronLeft, ChevronRight, Trash2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
+import DeletePaymentButton from './delete-payment-button';
 
 
 function getMethodBadgeVariant(method: string) {
@@ -165,6 +166,7 @@ export default function PaymentHistoryList({
                                                 <Pencil className="mr-1 h-4 w-4" /> Edit
                                             </Link>
                                         </Button>
+                                        <DeletePaymentButton paymentId={payment.id} disabled={payment.allocated} />
                                     </div>
                                 </TableCell>
                             </TableRow>
