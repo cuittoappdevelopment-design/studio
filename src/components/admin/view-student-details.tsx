@@ -97,8 +97,7 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
     const isUserOnly = student.roles.includes('user') && !isStudent && !isEmployee;
 
     const positivePayments = paymentHistory.filter(p => p.amount >= 0);
-    const totalPayments = positivePayments.reduce((sum, payment) => sum + payment.amount, 0);
-
+    
     const allAllocations: AllocationRecord[] = paymentHistory
         .flatMap(payment => 
             (payment.courses || []).map(course => ({
@@ -113,20 +112,6 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
         });
 
     const coursesWithPricesMap = new Map(coursesWithPrices.map(c => [c.id, c]));
-    
-    const { totalCourseCost, totalPsiraFees } = classHistory.reduce((acc, cls) => {
-        const courseInfo = coursesWithPricesMap.get(cls.courseId);
-        if (courseInfo) {
-            acc.totalCourseCost += courseInfo.price || 0;
-            // Correctly access psiraPrice from the full course object
-            acc.totalPsiraFees += courseInfo.psiraPrice || 0;
-        }
-        return acc;
-    }, { totalCourseCost: 0, totalPsiraFees: 0 });
-    
-    const totalCost = totalCourseCost + totalPsiraFees;
-    const balance = totalCost - totalPayments;
-
 
     return (
         <div className="space-y-8">
@@ -224,40 +209,6 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
 
             {isStudent && (
                  <>
-                    {viewMode === 'admin' && (
-                        <Card>
-                            <CardHeader>
-                                <CardTitle className="flex items-center gap-2"><Tag className="h-6 w-6" /> Financial Summary</CardTitle>
-                            </CardHeader>
-                            <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                                <div className="space-y-1 rounded-md border p-3 bg-muted/25">
-                                    <Label className="text-muted-foreground">Total Course Fees</Label>
-                                    <p className="font-mono text-xl font-semibold">{totalCourseCost.toFixed(2)}</p>
-                                </div>
-                                <div className="space-y-1 rounded-md border p-3 bg-muted/25">
-                                    <Label className="text-muted-foreground">Total PSIRA Fees</Label>
-                                    <p className="font-mono text-xl font-semibold">{totalPsiraFees.toFixed(2)}</p>
-                                </div>
-                                <div className="space-y-1 rounded-md border p-3 bg-muted/25">
-                                    <Label className="text-muted-foreground">Total Payments Made</Label>
-                                    <p className="font-mono text-xl font-semibold text-green-600">{totalPayments.toFixed(2)}</p>
-                                </div>
-                                <div className="space-y-1 rounded-md border p-3 bg-muted/25">
-                                    <Label className="text-muted-foreground">
-                                        {balance > 0.001 ? 'Outstanding Balance' : (balance < -0.001 ? 'Credit Balance' : 'Account Balance')}
-                                    </Label>
-                                    <p className={cn(
-                                        "font-mono text-xl font-semibold",
-                                        balance > 0.001 && "text-destructive",
-                                        balance < -0.001 && "text-green-600"
-                                    )}>
-                                        {Math.abs(balance).toFixed(2)}
-                                    </p>
-                                </div>
-                            </CardContent>
-                        </Card>
-                    )}
-
                     <Card>
                         <CardHeader>
                             <CardTitle className="flex items-center gap-2"><School className="h-6 w-6" /> Class Enrollment History</CardTitle>
@@ -460,7 +411,3 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
         </div>
     );
 }
-
-    
-
-    
