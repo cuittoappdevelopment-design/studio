@@ -8,10 +8,11 @@ import { collection, addDoc, getDocs, doc, getDoc, query, orderBy, updateDoc, wh
 import { revalidatePath } from 'next/cache';
 import type { UserData } from '../actions';
 import { getCoursesWithCurrentPrices, type CourseWithPrice } from '../prices/actions';
-import { getCourseById } from '../courses/actions';
+import { getCourseById, getCourses } from '../courses/actions';
 import { format, parseISO } from 'date-fns';
 import { getCurrentPsiraReportPrice } from '../psira-prices/actions';
 import { getDeductionById } from '@/app/admin/dashboard/settings/deductions/actions';
+import { getClasses } from '../classes/actions';
 
 // --- Types ---
 export type AllocatedCourse = {
@@ -59,6 +60,17 @@ export type Refund = {
   refundedByName: string;
   notes?: string;
   createdAt: string;
+};
+
+export type PsiraFeePayable = {
+    id: string; // Unique ID for the payable event, e.g., `${classId}-${studentId}`
+    studentId: string;
+    studentName: string;
+    studentNumber?: string;
+    courseName: string;
+    classCode: string;
+    enrolledAt: string;
+    feeAmount: number;
 };
 
 
@@ -760,7 +772,7 @@ export async function getDeductionPayments(): Promise<Payment[]> {
 export async function getPsiraFeePayments(): Promise<Payment[]> {
     try {
         const paymentsRef = collection(firestore, 'payments');
-        const q = query(paymentsRef, where('courses', 'array-contains-any', [{ isPsiraFee: true }]));
+        const q = query(paymentsRef, where('allocated', '==', true));
         const querySnapshot = await getDocs(q);
 
         const paymentsList: Payment[] = [];
@@ -770,13 +782,57 @@ export async function getPsiraFeePayments(): Promise<Payment[]> {
                 paymentsList.push({ id: doc.id, ...data });
             }
         });
+        
+        paymentsList.sort((a, b) => {
+             const dateA = a.allocatedAt ? new Date(a.allocatedAt) : new Date(0);
+             const dateB = b.allocatedAt ? new Date(b.allocatedAt) : new Date(0);
+             return dateB.getTime() - dateA.getTime();
+        });
 
-        // Manual sort as Firestore does not support array-contains-any with orderBy on a different field.
-        paymentsList.sort((a, b) => new Date(b.paymentDate).getTime() - new Date(a.paymentDate).getTime());
 
         return paymentsList;
     } catch (e) {
         console.error('Error fetching PSIRA fee payments:', e);
+        return [];
+    }
+}
+
+export async function getPsiraFeesPayableHistory(): Promise<PsiraFeePayable[]> {
+    try {
+        const [allClasses, allCourses] = await Promise.all([
+            getClasses(),
+            getCourses(),
+        ]);
+        
+        const coursesMap = new Map(allCourses.map(course => [course.id, course]));
+        
+        const payableHistory: PsiraFeePayable[] = [];
+
+        for (const cls of allClasses) {
+            const course = coursesMap.get(cls.courseId);
+            if (!course || !course.psiraPrice || course.psiraPrice <= 0) {
+                continue;
+            }
+
+            for (const student of cls.enrolledStudents) {
+                payableHistory.push({
+                    id: `${cls.id}-${student.studentId}`,
+                    studentId: student.studentId,
+                    studentName: student.studentName,
+                    studentNumber: student.studentNumber,
+                    courseName: course.name,
+                    classCode: cls.classCode,
+                    enrolledAt: student.enrolledAt,
+                    feeAmount: course.psiraPrice,
+                });
+            }
+        }
+        
+        payableHistory.sort((a, b) => new Date(b.enrolledAt).getTime() - new Date(a.enrolledAt).getTime());
+
+        return payableHistory;
+    } catch (e) {
+        console.error('Error fetching PSIRA fees payable history:', e);
         return [];
     }
 }

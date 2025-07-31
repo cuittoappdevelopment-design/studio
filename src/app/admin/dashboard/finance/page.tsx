@@ -160,9 +160,9 @@ function HistoryFilter() {
                     </Link>
                 </Button>
                  <Button asChild variant="outline">
-                    <Link href="/admin/dashboard/finance/psira-fee-history">
+                    <Link href="/admin/dashboard/finance/psira-fees-payable-history">
                         <FileBadge className="mr-2 h-4 w-4" />
-                        PSIRA Fee History
+                        PSIRA Fees Payable History
                     </Link>
                 </Button>
                 <Button asChild variant="outline">
