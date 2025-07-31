@@ -8,7 +8,7 @@ import BackButton from '@/components/admin/back-button';
 import { FileBadge } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { format, parseISO } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
@@ -36,8 +36,6 @@ function PsiraFeesPayableHistoryContent() {
             setLoading(false);
         });
     }, []);
-
-    const totalPsiraFeesPayable = allPayable.reduce((sum, item) => sum + item.feeAmount, 0);
 
     const totalPages = Math.ceil(allPayable.length / itemsPerPage);
     const paginatedItems = allPayable.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
@@ -102,14 +100,6 @@ function PsiraFeesPayableHistoryContent() {
                                 </TableRow>
                             )}
                         </TableBody>
-                         <TableFooter>
-                            <TableRow>
-                                <TableCell colSpan={3} className="font-bold text-right">Total PSIRA Fees Payable</TableCell>
-                                <TableCell className="text-right font-bold font-mono text-base">
-                                    {totalPsiraFeesPayable.toFixed(2)}
-                                </TableCell>
-                            </TableRow>
-                        </TableFooter>
                     </Table>
                 </CardContent>
              </Card>
