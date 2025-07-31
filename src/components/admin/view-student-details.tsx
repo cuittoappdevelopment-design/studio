@@ -14,10 +14,11 @@ import { format, parseISO, isBefore, isAfter, endOfDay } from 'date-fns';
 import type { AllClassResults } from '@/app/admin/dashboard/classes/[id]/results/actions';
 import type { CourseWithPrice } from '@/app/admin/dashboard/prices/actions';
 import { cn } from '@/lib/utils';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import { Slider } from '../ui/slider';
+import { getCurrentPsiraReportPrice, type PsiraReportPrice } from '@/app/admin/dashboard/psira-prices/actions';
 
 
 type ViewStudentDetailsProps = {
@@ -85,6 +86,13 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
     const [isSheetViewVisible, setIsSheetViewVisible] = useState(false);
     const [viewingSheetUri, setViewingSheetUri] = useState<string | null>(null);
     const [zoomLevel, setZoomLevel] = useState([1]);
+    const [currentPsiraPrice, setCurrentPsiraPrice] = useState<PsiraReportPrice | null>(null);
+
+    useEffect(() => {
+        getCurrentPsiraReportPrice().then(price => {
+            setCurrentPsiraPrice(price);
+        });
+    }, []);
 
     const handleViewSheetClick = (imageUri: string) => {
         setViewingSheetUri(imageUri);
@@ -119,12 +127,11 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
         );
 
     const psiraFeesPayable = classHistory.map(cls => {
-        const course = coursesWithPricesMap.get(cls.courseId);
         return {
             classId: cls.id,
             courseName: cls.courseName,
             startDate: cls.startDate,
-            psiraPrice: course?.psiraPrice || 0
+            psiraPrice: currentPsiraPrice?.price || 0
         };
     }).filter(fee => fee.psiraPrice > 0);
 
