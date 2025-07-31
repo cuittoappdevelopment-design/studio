@@ -109,6 +109,7 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
         return sum + (courseInfo?.price || 0);
     }, 0);
 
+    // Correctly calculate total PSIRA fees
     const totalPsiraFees = classHistory.reduce((sum, cls) => {
         const courseInfo = coursesWithPrices.find(c => c.id === cls.courseId);
         return sum + (courseInfo?.psiraPrice || 0);
@@ -465,3 +466,5 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
         </div>
     );
 }
+
+    
