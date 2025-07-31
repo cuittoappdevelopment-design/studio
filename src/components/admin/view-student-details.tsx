@@ -129,10 +129,6 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
     }).filter(fee => fee.psiraPrice > 0);
 
     const totalPsiraFeesPayable = psiraFeesPayable.reduce((sum, fee) => sum + fee.psiraPrice, 0);
-    
-    const totalPsiraFeesPaid = allAllocations
-        .filter(alloc => alloc.isPsiraFee)
-        .reduce((sum, alloc) => sum + alloc.allocatedAmount, 0);
 
     const totalCost = totalCourseFees + totalPsiraFeesPayable;
     const balance = totalCost - totalPayments + totalRefundsAndDeductions;
