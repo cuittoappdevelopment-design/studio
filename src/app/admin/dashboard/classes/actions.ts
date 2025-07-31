@@ -4,7 +4,7 @@
 
 import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
-import { collection, addDoc, getDoc, doc, getDocs, updateDoc, arrayUnion, arrayRemove, deleteDoc, writeBatch, runTransaction } from 'firebase/firestore';
+import { collection, addDoc, getDoc, doc, getDocs, updateDoc, arrayUnion, arrayRemove, deleteDoc, writeBatch, runTransaction, query, where } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
 import { add, format, parseISO, addBusinessDays, isAfter } from 'date-fns';
 import type { UserData } from '../actions';
@@ -354,23 +354,59 @@ export async function enrollStudent(classId: string, prevState: ClassActionState
 
 export async function unenrollStudent(classId: string, studentId: string): Promise<ClassActionState> {
     try {
-        const classRef = doc(firestore, 'classes', classId);
-        const classSnap = await getDoc(classRef);
-        if (!classSnap.exists()) return { error: 'Class not found.' };
+        await runTransaction(firestore, async (transaction) => {
+            const classRef = doc(firestore, 'classes', classId);
+            const classSnap = await transaction.get(classRef);
+            if (!classSnap.exists()) {
+                throw new Error('Class not found.');
+            }
 
-        const classData = classSnap.data() as ClassData;
-        const studentToRemove = classData.enrolledStudents?.find(s => s.studentId === studentId);
-        if (!studentToRemove) {
-            return { error: 'Student is not enrolled in this class.' };
-        }
+            const classData = classSnap.data() as ClassData;
+            const studentToRemove = classData.enrolledStudents?.find(s => s.studentId === studentId);
+            if (!studentToRemove) {
+                throw new Error('Student is not enrolled in this class.');
+            }
 
-        await updateDoc(classRef, { enrolledStudents: arrayRemove(studentToRemove) });
+            // --- 1. Remove student from class ---
+            transaction.update(classRef, { enrolledStudents: arrayRemove(studentToRemove) });
+            
+            // --- 2. Remove associated payment allocations ---
+            const courseIdToUnallocate = classData.courseId;
+            const paymentsRef = collection(firestore, 'payments');
+            const studentPaymentsQuery = query(paymentsRef, where('studentId', '==', studentId), where('allocated', '==', true));
+            const studentPaymentsSnap = await getDocs(studentPaymentsQuery);
+
+            for (const paymentDoc of studentPaymentsSnap.docs) {
+                const paymentData = paymentDoc.data();
+                const currentAllocations = paymentData.courses || [];
+                
+                // Filter out allocations for the specific course
+                const newAllocations = currentAllocations.filter((alloc: any) => alloc.courseId !== courseIdToUnallocate);
+                
+                if (newAllocations.length !== currentAllocations.length) {
+                    const paymentUpdateData: any = {
+                        courses: newAllocations,
+                    };
+                    // If no allocations are left, mark payment as unallocated
+                    if (newAllocations.length === 0) {
+                        paymentUpdateData.allocated = false;
+                        paymentUpdateData.allocatedAt = null;
+                    }
+                    transaction.update(paymentDoc.ref, paymentUpdateData);
+                }
+            }
+        });
 
         revalidatePath(`/admin/dashboard/classes/${classId}`);
-        return { message: 'Student unenrolled successfully.' };
+        revalidatePath(`/admin/dashboard/finance`);
+        revalidatePath(`/admin/dashboard/students/${studentId}/view`);
+        return { message: 'Student unenrolled and payment allocations removed successfully.' };
     } catch (e) {
         console.error('Error unenrolling student:', e);
-        return { error: 'An unexpected error occurred.' };
+        if (e instanceof Error) {
+            return { error: e.message };
+        }
+        return { error: 'An unexpected error occurred during the unenrollment process.' };
     }
 }
 
