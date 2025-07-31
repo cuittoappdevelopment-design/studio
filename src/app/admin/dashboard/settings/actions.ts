@@ -1,3 +1,5 @@
+
+
 'use server';
 
 import { z } from 'zod';
@@ -80,7 +82,7 @@ const PermissionSchema = z.object({
 
 const PermissionsDataSchema = z.object({
   permissions: z.array(PermissionSchema),
-  updatedAt: z.instanceof(Timestamp),
+  updatedAt: z.string(), // Changed from Timestamp to string for serialization
 });
 export type PermissionsData = z.infer<typeof PermissionsDataSchema>;
 
@@ -106,8 +108,13 @@ export async function getPermissions(): Promise<PermissionsData> {
     const docSnap = await getDoc(permissionsRef);
 
     if (docSnap.exists()) {
-      // Validate data from Firestore
-      const result = PermissionsDataSchema.safeParse(docSnap.data());
+      const data = docSnap.data();
+      // Convert Timestamp to string before validating and returning
+      if (data.updatedAt instanceof Timestamp) {
+        data.updatedAt = data.updatedAt.toDate().toISOString();
+      }
+      
+      const result = PermissionsDataSchema.safeParse(data);
       if (result.success) {
         return result.data;
       }
@@ -116,9 +123,12 @@ export async function getPermissions(): Promise<PermissionsData> {
     // If doc doesn't exist or data is invalid, seed with defaults
     const defaultData = {
       permissions: defaultPermissions,
-      updatedAt: Timestamp.now(),
+      updatedAt: new Date().toISOString(),
     };
-    await setDoc(permissionsRef, defaultData);
+    await setDoc(permissionsRef, {
+        permissions: defaultPermissions,
+        updatedAt: Timestamp.now(), // Store as Timestamp
+    });
     return defaultData;
 
   } catch (error) {
@@ -126,7 +136,7 @@ export async function getPermissions(): Promise<PermissionsData> {
     // Return defaults in case of error
     return {
       permissions: defaultPermissions,
-      updatedAt: Timestamp.now(),
+      updatedAt: new Date().toISOString(),
     };
   }
 }
