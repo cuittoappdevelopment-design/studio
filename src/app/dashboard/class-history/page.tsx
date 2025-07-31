@@ -122,6 +122,7 @@ export default function ClassHistoryPage() {
 
     const isStudent = user?.roles.includes('student');
     
+    // Financial Calculations
     const allAllocations: AllocationRecord[] = dashboardData?.paymentHistory
         .flatMap(payment => 
             (payment.courses || []).map(course => ({
@@ -135,21 +136,26 @@ export default function ClassHistoryPage() {
             return dateB.getTime() - dateA.getTime();
         }) || [];
 
-    const coursePriceMap = new Map(dashboardData?.coursesWithPrices.map(c => [c.id, c.price]));
-    
-    const positivePayments = dashboardData?.paymentHistory.filter(p => p.amount >= 0) || [];
-    const totalPayments = positivePayments.reduce((sum, payment) => sum + payment.amount, 0) || 0;
-    
-    const totalPsiraFees = allAllocations
-        .filter(alloc => alloc.isPsiraFee)
-        .reduce((sum, alloc) => sum + alloc.allocatedAmount, 0);
+    const coursesWithPricesMap = new Map(dashboardData?.coursesWithPrices.map(c => [c.id, c]));
 
-    const totalCourseCost = (dashboardData?.classHistory.reduce((sum, cls) => {
-        const price = coursePriceMap.get(cls.courseId) || 0;
-        return sum + price;
-    }, 0) || 0) + totalPsiraFees;
+    const positivePayments = dashboardData?.paymentHistory.filter(p => p.amount >= 0) || [];
+    const negativeTransactions = dashboardData?.paymentHistory.filter(p => p.amount < 0) || [];
     
-    const balance = totalCourseCost - totalPayments;
+    const totalPayments = positivePayments.reduce((sum, payment) => sum + payment.amount, 0);
+    const totalRefundsAndDeductions = negativeTransactions.reduce((sum, payment) => sum + Math.abs(payment.amount), 0);
+    
+    const totalCourseFees = dashboardData?.classHistory.reduce((sum, cls) => {
+        const courseInfo = coursesWithPricesMap.get(cls.courseId);
+        return sum + (courseInfo?.price || 0);
+    }, 0) || 0;
+    
+    const totalPsiraFees = dashboardData?.classHistory.reduce((sum, cls) => {
+        const courseInfo = coursesWithPricesMap.get(cls.courseId);
+        return sum + (courseInfo?.psiraPrice || 0);
+    }, 0) || 0;
+
+    const totalCost = totalCourseFees + totalPsiraFees;
+    const balance = totalCost - totalPayments + totalRefundsAndDeductions;
 
 
     return (
@@ -179,6 +185,38 @@ export default function ClassHistoryPage() {
                     ) : (
                         dashboardData && (
                         <>
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle className="flex items-center gap-2"><Tag className="h-6 w-6" /> Financial Summary</CardTitle>
+                                </CardHeader>
+                                <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                                    <div className="space-y-1 rounded-md border p-3 bg-muted/25">
+                                        <Label className="text-muted-foreground">Total Course Fees</Label>
+                                        <p className="font-mono text-xl font-semibold">{totalCourseFees.toFixed(2)}</p>
+                                    </div>
+                                    <div className="space-y-1 rounded-md border p-3 bg-muted/25">
+                                        <Label className="text-muted-foreground">Total PSIRA Fees</Label>
+                                        <p className="font-mono text-xl font-semibold">{totalPsiraFees.toFixed(2)}</p>
+                                    </div>
+                                    <div className="space-y-1 rounded-md border p-3 bg-muted/25">
+                                        <Label className="text-muted-foreground">Total Payments Made</Label>
+                                        <p className="font-mono text-xl font-semibold text-green-600">{totalPayments.toFixed(2)}</p>
+                                    </div>
+                                    <div className="space-y-1 rounded-md border p-3 bg-muted/25">
+                                        <Label className="text-muted-foreground">
+                                            {balance > 0.001 ? 'Outstanding Balance' : (balance < -0.001 ? 'Credit Balance' : 'Account Balance')}
+                                        </Label>
+                                        <p className={cn(
+                                            "font-mono text-xl font-semibold",
+                                            balance > 0.001 && "text-destructive",
+                                            balance < -0.001 && "text-green-600"
+                                        )}>
+                                            {Math.abs(balance).toFixed(2)}
+                                        </p>
+                                    </div>
+                                </CardContent>
+                            </Card>
+
                             <Card>
                                 <CardHeader>
                                     <CardTitle className="flex items-center gap-2"><School className="h-6 w-6" /> Class Enrollment History</CardTitle>
@@ -332,38 +370,6 @@ export default function ClassHistoryPage() {
                                     </Table>
                                 </CardContent>
                             </Card>
-
-                             <Card>
-                                <CardHeader>
-                                    <CardTitle className="flex items-center gap-2"><Tag className="h-6 w-6" /> Financial Summary</CardTitle>
-                                </CardHeader>
-                                <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                                    <div className="space-y-1 rounded-md border p-3 bg-muted/25">
-                                        <Label className="text-muted-foreground">Total Course Fees</Label>
-                                        <p className="font-mono text-xl font-semibold">{(totalCourseCost - totalPsiraFees).toFixed(2)}</p>
-                                    </div>
-                                    <div className="space-y-1 rounded-md border p-3 bg-muted/25">
-                                        <Label className="text-muted-foreground">Total PSIRA Fees</Label>
-                                        <p className="font-mono text-xl font-semibold">{totalPsiraFees.toFixed(2)}</p>
-                                    </div>
-                                    <div className="space-y-1 rounded-md border p-3 bg-muted/25">
-                                        <Label className="text-muted-foreground">Total Payments Made</Label>
-                                        <p className="font-mono text-xl font-semibold text-green-600">{(totalPayments).toFixed(2)}</p>
-                                    </div>
-                                    <div className="space-y-1 rounded-md border p-3 bg-muted/25">
-                                        <Label className="text-muted-foreground">
-                                            {balance > 0.001 ? 'Outstanding Balance' : (balance < -0.001 ? 'Credit Balance' : 'Account Balance')}
-                                        </Label>
-                                        <p className={cn(
-                                            "font-mono text-xl font-semibold",
-                                            balance > 0.001 && "text-destructive",
-                                            balance < -0.001 && "text-green-600"
-                                        )}>
-                                            {Math.abs(balance).toFixed(2)}
-                                        </p>
-                                    </div>
-                                </CardContent>
-                            </Card>
                         </>
                     ))
                 )}
@@ -371,3 +377,4 @@ export default function ClassHistoryPage() {
         </div>
     );
 }
+
