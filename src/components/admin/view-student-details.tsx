@@ -97,7 +97,27 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
     const isUserOnly = student.roles.includes('user') && !isStudent && !isEmployee;
 
     const positivePayments = paymentHistory.filter(p => p.amount >= 0);
+    const negativeTransactions = paymentHistory.filter(p => p.amount < 0);
     
+    const totalPayments = positivePayments.reduce((sum, payment) => sum + payment.amount, 0);
+    const totalRefundsAndDeductions = negativeTransactions.reduce((sum, payment) => sum + Math.abs(payment.amount), 0);
+
+    const coursesWithPricesMap = new Map(coursesWithPrices.map(c => [c.id, c]));
+
+    const totalCourseFees = classHistory.reduce((sum, cls) => {
+        const courseInfo = coursesWithPricesMap.get(cls.courseId);
+        return sum + (courseInfo?.price || 0);
+    }, 0);
+
+    const totalPsiraFees = classHistory.reduce((sum, cls) => {
+        const courseInfo = coursesWithPricesMap.get(cls.courseId);
+        return sum + (courseInfo?.psiraPrice || 0);
+    }, 0);
+
+    const totalCost = totalCourseFees + totalPsiraFees;
+    const balance = totalCost - totalPayments + totalRefundsAndDeductions;
+    
+
     const allAllocations: AllocationRecord[] = paymentHistory
         .flatMap(payment => 
             (payment.courses || []).map(course => ({
@@ -111,7 +131,6 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
             return dateB.getTime() - dateA.getTime();
         });
 
-    const coursesWithPricesMap = new Map(coursesWithPrices.map(c => [c.id, c]));
 
     return (
         <div className="space-y-8">
@@ -209,6 +228,41 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
 
             {isStudent && (
                  <>
+                     <Card>
+                        <CardHeader>
+                            <CardTitle className="flex items-center gap-2"><Tag className="h-6 w-6" /> Financial Summary</CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-3">
+                            <div className="flex justify-between items-center text-sm">
+                                <span className="text-muted-foreground">Total Course Fees:</span>
+                                <span className="font-mono">R {totalCourseFees.toFixed(2)}</span>
+                            </div>
+                             <div className="flex justify-between items-center text-sm">
+                                <span className="text-muted-foreground">Total PSIRA Fees:</span>
+                                <span className="font-mono">R {totalPsiraFees.toFixed(2)}</span>
+                            </div>
+                             <div className="flex justify-between items-center text-sm">
+                                <span className="text-muted-foreground text-green-600">Total Payments Made:</span>
+                                <span className="font-mono text-green-600">R {totalPayments.toFixed(2)}</span>
+                            </div>
+                            <div className="flex justify-between items-center text-sm">
+                                <span className="text-muted-foreground text-destructive">Total Refunds/Deductions:</span>
+                                <span className="font-mono text-destructive">- R {totalRefundsAndDeductions.toFixed(2)}</span>
+                            </div>
+                            <Separator />
+                            <div className="flex justify-between items-center font-semibold text-lg">
+                                <span>{balance > 0.001 ? 'Outstanding Balance:' : (balance < -0.001 ? 'Credit Balance:' : 'Account Balance:')}</span>
+                                <span className={cn(
+                                    "font-mono",
+                                    balance > 0.001 && "text-destructive",
+                                    balance < -0.001 && "text-green-600"
+                                )}>
+                                    R {Math.abs(balance).toFixed(2)}
+                                </span>
+                            </div>
+                        </CardContent>
+                    </Card>
+
                     <Card>
                         <CardHeader>
                             <CardTitle className="flex items-center gap-2"><School className="h-6 w-6" /> Class Enrollment History</CardTitle>
