@@ -149,13 +149,14 @@ export default function ClassHistoryPage() {
         return sum + (courseInfo?.price || 0);
     }, 0) || 0;
     
-    const totalPsiraFees = dashboardData?.classHistory.reduce((sum, cls) => {
-        const courseInfo = coursesWithPricesMap.get(cls.courseId);
-        return sum + (courseInfo?.psiraPrice || 0);
-    }, 0) || 0;
+    const totalPsiraFees = allAllocations
+        .filter(alloc => alloc.isPsiraFee)
+        .reduce((sum, alloc) => sum + alloc.allocatedAmount, 0);
 
     const totalCost = totalCourseFees + totalPsiraFees;
     const balance = totalCost - totalPayments + totalRefundsAndDeductions;
+    
+    const psiraAllocations = allAllocations.filter(alloc => alloc.isPsiraFee);
 
 
     return (
@@ -370,6 +371,42 @@ export default function ClassHistoryPage() {
                                     </Table>
                                 </CardContent>
                             </Card>
+
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle className="flex items-center gap-2"><FileBadge className="h-6 w-6" /> PSIRA Fee History</CardTitle>
+                                </CardHeader>
+                                <CardContent className="p-0">
+                                    <Table>
+                                        <TableHeader>
+                                            <TableRow>
+                                                <TableHead>For Course</TableHead>
+                                                <TableHead className="text-right">Amount Paid</TableHead>
+                                                <TableHead>Allocation Date</TableHead>
+                                                <TableHead>Payment Code</TableHead>
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                             {psiraAllocations.length > 0 ? (
+                                                psiraAllocations.map((allocation, index) => 
+                                                    <TableRow key={`psira-${allocation.allocationId || `${allocation.payment.id}-${allocation.courseId}-${index}`}`}>
+                                                        <TableCell>{allocation.courseName.replace('PSIRA Course Report Fee for ', '')}</TableCell>
+                                                        <TableCell className="text-right font-mono">{allocation.allocatedAmount.toFixed(2)}</TableCell>
+                                                        <TableCell>
+                                                            {allocation.payment.allocatedAt ? format(parseISO(allocation.payment.allocatedAt), 'dd MMM yyyy') : 'N/A'}
+                                                        </TableCell>
+                                                        <TableCell className="font-mono">{allocation.payment.paymentNumber}</TableCell>
+                                                    </TableRow>
+                                                )
+                                            ) : (
+                                                <TableRow>
+                                                    <TableCell colSpan={4} className="h-24 text-center">No PSIRA fees have been allocated.</TableCell>
+                                                </TableRow>
+                                            )}
+                                        </TableBody>
+                                    </Table>
+                                </CardContent>
+                            </Card>
                         </>
                     ))
                 )}
@@ -377,4 +414,3 @@ export default function ClassHistoryPage() {
         </div>
     );
 }
-
