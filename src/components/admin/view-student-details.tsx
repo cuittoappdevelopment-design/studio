@@ -97,19 +97,6 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
     const isUserOnly = student.roles.includes('user') && !isStudent && !isEmployee;
 
     // Financial Calculations
-    const allAllocations: AllocationRecord[] = paymentHistory
-        .flatMap(payment => 
-            (payment.courses || []).map(course => ({
-                ...course,
-                payment,
-            }))
-        )
-        .sort((a, b) => {
-            const dateA = a.payment.allocatedAt ? new Date(a.payment.allocatedAt) : new Date(0);
-            const dateB = b.payment.allocatedAt ? new Date(b.payment.allocatedAt) : new Date(0);
-            return dateB.getTime() - dateA.getTime();
-        });
-
     const coursesWithPricesMap = new Map(coursesWithPrices.map(c => [c.id, c]));
 
     const positivePayments = paymentHistory.filter(p => p.amount >= 0);
@@ -117,17 +104,24 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
     
     const totalPayments = positivePayments.reduce((sum, payment) => sum + payment.amount, 0);
     const totalRefundsAndDeductions = negativeTransactions.reduce((sum, payment) => sum + Math.abs(payment.amount), 0);
-
+    
     const totalCourseFees = classHistory.reduce((sum, cls) => {
         const courseInfo = coursesWithPricesMap.get(cls.courseId);
         return sum + (courseInfo?.price || 0);
     }, 0);
 
-    // Correctly calculate total PSIRA fees from allocation history
+    const allAllocations: AllocationRecord[] = paymentHistory
+        .flatMap(payment => 
+            (payment.courses || []).map(course => ({
+                ...course,
+                payment,
+            }))
+        );
+
     const totalPsiraFees = allAllocations
         .filter(alloc => alloc.isPsiraFee)
         .reduce((sum, alloc) => sum + alloc.allocatedAmount, 0);
-    
+
     const totalCost = totalCourseFees + totalPsiraFees;
     const balance = totalCost - totalPayments + totalRefundsAndDeductions;
     
@@ -228,37 +222,34 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
 
             {isStudent && (
                  <>
-                     <Card>
+                    <Card>
                         <CardHeader>
                             <CardTitle className="flex items-center gap-2"><Tag className="h-6 w-6" /> Financial Summary</CardTitle>
                         </CardHeader>
-                        <CardContent className="space-y-3">
-                            <div className="flex justify-between items-center text-sm">
-                                <span className="text-muted-foreground">Total Course Fees:</span>
-                                <span className="font-mono">R {totalCourseFees.toFixed(2)}</span>
+                        <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                            <div className="space-y-1 rounded-md border p-3 bg-muted/25">
+                                <Label className="text-muted-foreground">Total Course Fees</Label>
+                                <p className="font-mono text-xl font-semibold">{totalCourseFees.toFixed(2)}</p>
                             </div>
-                             <div className="flex justify-between items-center text-sm">
-                                <span className="text-muted-foreground">Total PSIRA Fees:</span>
-                                <span className="font-mono">R {totalPsiraFees.toFixed(2)}</span>
+                            <div className="space-y-1 rounded-md border p-3 bg-muted/25">
+                                <Label className="text-muted-foreground">Total PSIRA Fees</Label>
+                                <p className="font-mono text-xl font-semibold">{totalPsiraFees.toFixed(2)}</p>
                             </div>
-                             <div className="flex justify-between items-center text-sm">
-                                <span className="text-muted-foreground text-green-600">Total Payments Made:</span>
-                                <span className="font-mono text-green-600">R {totalPayments.toFixed(2)}</span>
+                            <div className="space-y-1 rounded-md border p-3 bg-muted/25">
+                                <Label className="text-muted-foreground">Total Payments</Label>
+                                <p className="font-mono text-xl font-semibold text-green-600">{totalPayments.toFixed(2)}</p>
                             </div>
-                            <div className="flex justify-between items-center text-sm">
-                                <span className="text-muted-foreground text-destructive">Total Refunds/Deductions:</span>
-                                <span className="font-mono text-destructive">- R {totalRefundsAndDeductions.toFixed(2)}</span>
-                            </div>
-                            <Separator />
-                            <div className="flex justify-between items-center font-semibold text-lg">
-                                <span>{balance > 0.001 ? 'Outstanding Balance:' : (balance < -0.001 ? 'Credit Balance:' : 'Account Balance:')}</span>
-                                <span className={cn(
-                                    "font-mono",
+                            <div className="space-y-1 rounded-md border p-3 bg-muted/25">
+                                <Label className="text-muted-foreground">
+                                    {balance > 0.001 ? 'Outstanding Balance' : (balance < -0.001 ? 'Credit Balance' : 'Account Balance')}
+                                </Label>
+                                <p className={cn(
+                                    "font-mono text-xl font-semibold",
                                     balance > 0.001 && "text-destructive",
                                     balance < -0.001 && "text-green-600"
                                 )}>
-                                    R {Math.abs(balance).toFixed(2)}
-                                </span>
+                                    {Math.abs(balance).toFixed(2)}
+                                </p>
                             </div>
                         </CardContent>
                     </Card>
@@ -360,15 +351,15 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
-                                    {positivePayments.length > 0 ? (
-                                        positivePayments.map((payment) => (
+                                    {paymentHistory.length > 0 ? (
+                                        paymentHistory.map((payment) => (
                                             <TableRow key={payment.id}>
                                                 <TableCell className="font-mono">{payment.paymentNumber ?? 'N/A'}</TableCell>
                                                 <TableCell>{format(parseISO(payment.paymentDate), 'dd MMM yyyy')}</TableCell>
                                                 <TableCell>
                                                     <Badge variant={getMethodBadgeVariant(payment.paymentMethod)}>{payment.paymentMethod}</Badge>
                                                 </TableCell>
-                                                <TableCell className="text-right font-mono">{payment.amount.toFixed(2)}</TableCell>
+                                                <TableCell className={cn("text-right font-mono", payment.amount < 0 && "text-destructive")}>{payment.amount.toFixed(2)}</TableCell>
                                                 <TableCell>
                                                     {payment.allocated ? (
                                                         <Badge variant="default" className="bg-green-100 text-green-800">Allocated</Badge>
@@ -467,3 +458,4 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
 }
 
     
+
