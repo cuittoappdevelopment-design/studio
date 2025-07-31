@@ -756,3 +756,27 @@ export async function getDeductionPayments(): Promise<Payment[]> {
         return [];
     }
 }
+
+export async function getPsiraFeePayments(): Promise<Payment[]> {
+    try {
+        const paymentsRef = collection(firestore, 'payments');
+        const q = query(paymentsRef, where('courses', 'array-contains-any', [{ isPsiraFee: true }]));
+        const querySnapshot = await getDocs(q);
+
+        const paymentsList: Payment[] = [];
+        querySnapshot.forEach(doc => {
+            const data = doc.data() as Payment;
+            if (data.courses?.some(c => c.isPsiraFee)) {
+                paymentsList.push({ id: doc.id, ...data });
+            }
+        });
+
+        // Manual sort as Firestore does not support array-contains-any with orderBy on a different field.
+        paymentsList.sort((a, b) => new Date(b.paymentDate).getTime() - new Date(a.paymentDate).getTime());
+
+        return paymentsList;
+    } catch (e) {
+        console.error('Error fetching PSIRA fee payments:', e);
+        return [];
+    }
+}

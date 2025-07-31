@@ -5,7 +5,7 @@ import { useState, useEffect, Suspense, useCallback } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { PlusCircle, History, Landmark, Undo2, MinusCircle, Wallet, ArrowRight } from 'lucide-react';
+import { PlusCircle, History, Landmark, Undo2, MinusCircle, Wallet, ArrowRight, FileBadge } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -157,6 +157,12 @@ function HistoryFilter() {
                         <History className="mr-2 h-4 w-4" />
                         Allocation History
                         <ArrowRight className="ml-2 h-4 w-4" />
+                    </Link>
+                </Button>
+                 <Button asChild variant="outline">
+                    <Link href="/admin/dashboard/finance/psira-fee-history">
+                        <FileBadge className="mr-2 h-4 w-4" />
+                        PSIRA Fee History
                     </Link>
                 </Button>
                 <Button asChild variant="outline">
