@@ -518,20 +518,7 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
         const batch = writeBatch(firestore);
         const successMessages: string[] = [];
         let psiraFeeMessages: string[] = [];
-        let cumulativeCreditNeeded = 0;
-        const psiraPriceDoc = await getCurrentPsiraReportPrice();
-        const psiraPrice = psiraPriceDoc?.price;
-
-        // Calculate total credit needed upfront
-        if (psiraPrice) {
-            for (const classToEnroll of newClassesData) {
-                const courseDoc = await getDoc(doc(firestore, 'courses', classToEnroll.courseId));
-                if (courseDoc.exists() && courseDoc.data().psiraPrice) {
-                    cumulativeCreditNeeded += courseDoc.data().psiraPrice;
-                }
-            }
-        }
-
+        
         const creditBalance = await getStudentCreditBalance(studentId);
         let remainingCredit = creditBalance;
 
@@ -575,6 +562,8 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
                     companyReference: `ENROLL-${classToEnroll.classIdNumber}`,
                     createdAt: new Date().toISOString(),
                     allocated: true,
+                    allocatedAt: new Date().toISOString(),
+                    paymentNumber,
                     courses: [
                         {
                             allocationId: psiraAllocationId,
