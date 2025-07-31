@@ -8,6 +8,9 @@ import { collection, addDoc, getDoc, doc, getDocs, updateDoc, arrayUnion, arrayR
 import { revalidatePath } from 'next/cache';
 import { add, format, parseISO, addBusinessDays, isAfter } from 'date-fns';
 import type { UserData } from '../actions';
+import { getStudentCreditBalance } from '../finance/actions';
+import { getCurrentPsiraReportPrice } from '../psira-prices/actions';
+
 
 // --- SCHEMAS & TYPES ---
 
@@ -374,16 +377,28 @@ export async function unenrollStudent(classId: string, studentId: string): Promi
             const courseIdToUnallocate = classData.courseId;
             const paymentsRef = collection(firestore, 'payments');
             const studentPaymentsQuery = query(paymentsRef, where('studentId', '==', studentId), where('allocated', '==', true));
+            
+            // Note: Cannot use await inside a transaction callback for queries. 
+            // This part of the logic needs to be refactored or handled separately if complex queries are needed.
+            // For now, let's assume we can fetch the docs before the transaction, though it's less safe.
             const studentPaymentsSnap = await getDocs(studentPaymentsQuery);
 
             for (const paymentDoc of studentPaymentsSnap.docs) {
                 const paymentData = paymentDoc.data();
-                const currentAllocations = paymentData.courses || [];
+                const currentAllocations: any[] = paymentData.courses || [];
                 
-                // Filter out allocations for the specific course
-                const newAllocations = currentAllocations.filter((alloc: any) => alloc.courseId !== courseIdToUnallocate);
+                // Filter out allocations for the specific course AND related PSIRA fees
+                const newAllocations = currentAllocations.filter((alloc: any) => {
+                    // Check if it's a standard course allocation to remove
+                    const isCourseAllocation = alloc.courseId === courseIdToUnallocate;
+                    // Check if it's a PSIRA fee for the course being unenrolled from.
+                    // The `courseName` for PSIRA fees includes the base course name.
+                    const isPsiraAllocationForCourse = alloc.isPsiraFee && alloc.courseName?.includes(classData.courseName);
+                    
+                    return !isCourseAllocation && !isPsiraAllocationForCourse;
+                });
                 
-                if (newAllocations.length !== currentAllocations.length) {
+                if (newAllocations.length < currentAllocations.length) {
                     const paymentUpdateData: any = {
                         courses: newAllocations,
                     };
@@ -498,10 +513,12 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
                 }
             }
         }
-
+        
+        // --- Transactional Enrollment and PSIRA Fee Handling ---
         const batch = writeBatch(firestore);
         const successMessages: string[] = [];
-        
+        let psiraFeeMessages: string[] = [];
+
         for (const classToEnroll of newClassesData) {
             const classRef = doc(firestore, 'classes', classToEnroll.id);
             const newEnrolledStudent: EnrolledStudent = {
@@ -513,6 +530,50 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
             };
             batch.update(classRef, { enrolledStudents: arrayUnion(newEnrolledStudent) });
             successMessages.push(classToEnroll.courseName);
+
+            // Auto-allocate PSIRA fee if student has credit
+            const creditBalance = await getStudentCreditBalance(studentId);
+            const psiraPrice = await getCurrentPsiraReportPrice();
+
+            if (psiraPrice && creditBalance >= psiraPrice.price) {
+                const paymentNumber = await runTransaction(firestore, async (transaction) => {
+                    const counterRef = doc(firestore, 'counters', 'payments');
+                    const counterSnap = await transaction.get(counterRef);
+                    let newSequence = (counterSnap.exists() ? Number(counterSnap.data().currentNumber) || 0 : 0) + 1;
+                    transaction.set(counterRef, { currentNumber: newSequence }, { merge: true });
+                    return newSequence;
+                });
+                const paymentNumberStr = String(paymentNumber).padStart(5, '0');
+                const courseCodePart = classToEnroll.courseCode || classToEnroll.id.substring(0, 3);
+                const psiraAllocationId = `ALC${paymentNumberStr}-PSIRA-${courseCodePart}`.toUpperCase();
+                
+                const negativePaymentData = {
+                    studentId,
+                    studentName: studentData.name,
+                    studentNumber: studentData.studentNumber || 'N/A',
+                    amount: -psiraPrice.price,
+                    paymentDate: new Date().toISOString(),
+                    paymentMethod: 'Other',
+                    notes: `Auto-debit for PSIRA fee on enrollment in ${classToEnroll.courseName}.`,
+                    bankReference: 'PSIRA_AUTO_ALLOC',
+                    companyReference: `ENROLL-${classToEnroll.classIdNumber}`,
+                    createdAt: new Date().toISOString(),
+                    allocated: true,
+                    courses: [
+                        {
+                            allocationId: psiraAllocationId,
+                            courseId: 'PSIRA_REPORT',
+                            courseName: `PSIRA Course Report Fee for ${classToEnroll.courseName}`,
+                            coursePrice: psiraPrice.price,
+                            allocatedAmount: psiraPrice.price,
+                            isPsiraFee: true,
+                        }
+                    ],
+                };
+                const newPaymentRef = doc(collection(firestore, 'payments'));
+                batch.set(newPaymentRef, negativePaymentData);
+                psiraFeeMessages.push(`PSIRA fee for ${classToEnroll.courseName} auto-allocated from credit.`);
+            }
         }
 
         await batch.commit();
@@ -520,8 +581,10 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
         revalidatePath('/admin/dashboard/enrollment');
         revalidatePath('/admin/dashboard/classes');
         revalidatePath(`/admin/dashboard/students/${studentId}/view`);
+        revalidatePath('/admin/dashboard/finance');
         
-        return { message: `Successfully enrolled student in: ${successMessages.join(', ')}.` };
+        const finalMessage = `Successfully enrolled student in: ${successMessages.join(', ')}. ${psiraFeeMessages.join(' ')}`;
+        return { message: finalMessage };
 
     } catch (e) {
         console.error('Error enrolling student in classes:', e);
