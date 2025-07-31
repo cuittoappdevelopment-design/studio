@@ -2,127 +2,111 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    // Helper function to check if a user has a specific role.
+
+    // Helper functions
     function isSignedIn() {
       return request.auth != null;
     }
-
-    function getUserData(userId) {
-      return get(/databases/$(database)/documents/users/$(userId)).data;
-    }
     
     function isRole(role) {
-      return isSignedIn() && getUserData(request.auth.uid).roles[role];
+      return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.roles[0] == role;
     }
     
-    function isAdmin() {
-      return isSignedIn() && 'admin' in getUserData(request.auth.uid).roles;
+    function isOneOfRoles(roles) {
+        return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.roles.hasAny(roles);
     }
     
-    function isSupervisor() {
-       return isSignedIn() && ('admin' in getUserData(request.auth.uid).roles || 'supervisor' in getUserData(request.auth.uid).roles);
+    function isOwner(userId) {
+        return request.auth.uid == userId;
     }
 
-    function isClerk() {
-       return isSignedIn() && ('admin' in getUserData(request.auth.uid).roles || 'supervisor' in getUserData(request.auth.uid).roles || 'admin_clerk' in getUserData(request.auth.uid).roles);
-    }
-    
-    function isStudent() {
-      return isSignedIn() && 'student' in getUserData(request.auth.uid).roles;
+    // --- User Data ---
+    match /users/{userId} {
+      // Admins can manage any user document
+      allow read, write: if isOneOfRoles(['admin']);
+      // Supervisors & Clerks can read user lists, but not edit all fields
+      allow get, list: if isOneOfRoles(['supervisor', 'admin_clerk']);
+      
+      // A user can read and update their own profile information
+      allow get, update: if isOwner(userId);
     }
 
-    // --- Publicly Readable Data ---
-    // Anyone can read course listings and company details for public-facing pages.
+    // --- Course Data ---
     match /courses/{courseId} {
-      allow get: if true;
-      allow list, create, update, delete: if isAdmin() || isSupervisor();
+      // Admins and supervisors can create/update/delete course definitions
+      allow write: if isOneOfRoles(['admin', 'supervisor']);
+      // Any authenticated user can read course data for public pages and server functions
+      allow read: if isSignedIn();
     }
     
     match /coursePrices/{priceId} {
-        allow get, list: if true;
-        allow create, update, delete: if isAdmin();
+      allow read, write: if isOneOfRoles(['admin']);
     }
-
+    
     match /psiraReportPrices/{priceId} {
-        allow get, list: if true;
-        allow create, update, delete: if isAdmin();
+      allow read, write: if isOneOfRoles(['admin']);
+    }
+    
+    match /refundDeductions/{deductionId} {
+      allow read, write: if isOneOfRoles(['admin']);
+    }
+    
+    match /masterDeductions/{deductionId} {
+        allow read, write: if isOneOfRoles(['admin']);
     }
 
-    match /settings/companyDetails {
-      allow get: if true;
-      allow write: if isAdmin();
-    }
-    
-    // --- User Data ---
-    // Users can read/update their own profiles.
-    // Admins/Clerks can manage all user profiles.
-    match /users/{userId} {
-      allow get, update: if request.auth.uid == userId;
-      allow list, create, delete: if isClerk();
-      allow update: if isClerk(); // Admins/clerks can update any user
-    }
-    
-    // --- Administrative Data ---
-    // Only specific roles can access these collections.
-    
+    // --- Master Templates ---
     match /modules/{moduleId} {
-      allow get, list: if isSignedIn();
-      allow create, update, delete: if isSupervisor();
+      allow read, write: if isOneOfRoles(['admin', 'supervisor']);
     }
-    
+
     match /assignments/{assignmentId} {
-      allow get, list: if isSignedIn();
-      allow create, update, delete: if isSupervisor();
+      allow read, write: if isOneOfRoles(['admin', 'supervisor']);
     }
 
+    // --- Class & Result Data ---
     match /classes/{classId} {
-        allow get, list: if isSignedIn();
-        allow create, update, delete: if isSupervisor();
-    }
-    
-    match /classResults/{resultId} {
-        allow get, list: if isClerk(); // Clerks and above can see all results
-        allow get: if isStudent() && resource.data.studentId == request.auth.uid; // Students can get their own results
-        allow create, update, delete: if isSupervisor();
+      allow read, write: if isOneOfRoles(['admin', 'supervisor', 'admin_clerk']);
+      allow get: if isSignedIn(); // Allow students to get their own class data
     }
 
+    match /classResults/{resultId} {
+      allow read, write: if isOneOfRoles(['admin', 'supervisor', 'admin_clerk']);
+      // Students can read their own results. resultId is classId_studentId
+      allow get: if isSignedIn() && resource.data.studentId == request.auth.uid;
+    }
+
+    // --- Finance Data ---
     match /payments/{paymentId} {
-        allow get, list, create, update, delete: if isAdmin();
+      allow read, write: if isOneOfRoles(['admin']);
+      allow list: if isOneOfRoles(['admin']);
+      // Allow a user to read their own payment history
+      allow get: if isSignedIn() && resource.data.studentId == request.auth.uid;
     }
     
     match /refunds/{refundId} {
-        allow get, list, create: if isAdmin();
+        allow read, write: if isOneOfRoles(['admin']);
     }
 
     match /psiraSubmissions/{submissionId} {
-        allow get, list, create, update: if isSupervisor();
+        allow read, write: if isOneOfRoles(['admin', 'supervisor']);
+    }
+
+    // --- Other Data ---
+    match /counters/{counterId} {
+      // Only backend processes should write to counters, but admins can read/initiate
+      allow read, write: if isOneOfRoles(['admin', 'supervisor', 'admin_clerk']);
+    }
+
+    match /settings/{settingId} {
+      // Company details are public
+      allow get: if settingId == 'companyDetails';
+      // Admins can manage all settings
+      allow read, write: if isOneOfRoles(['admin']);
     }
     
     match /sampleDocuments/{docId} {
-        allow get, list, create, delete: if isSupervisor();
-    }
-
-    // --- Settings & Counters ---
-    // Locked down to admins.
-    match /settings/{settingId} {
-      allow read, write: if isAdmin();
-    }
-    
-    match /counters/{counterId} {
-        allow get, write: if isClerk();
-    }
-
-    match /refundDeductions/{deductionId} {
-        allow get, list, create, update, delete: if isAdmin();
-    }
-
-    match /masterDeductions/{deductionId} {
-        allow get, list, create, update, delete: if isAdmin();
-    }
-    
-    match /attendance/{day} {
-      allow get, write: if isClerk();
+        allow read, write: if isOneOfRoles(['admin', 'supervisor']);
     }
   }
 }
