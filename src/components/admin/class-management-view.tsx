@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils';
 import type { ClassData } from '@/app/admin/dashboard/classes/actions';
 import type { Course } from '@/app/admin/dashboard/courses/actions';
 import type { UserData } from '@/app/admin/dashboard/actions';
+import type { PsiraReportPrice } from '@/app/admin/dashboard/psira-prices/actions';
 
 interface ClassManagementViewProps {
     classData: ClassData;
@@ -21,6 +22,7 @@ interface ClassManagementViewProps {
     allInstructors: UserData[];
     allTrainingManagers: UserData[];
     isCompleted: boolean;
+    currentPsiraPrice: PsiraReportPrice | null;
 }
 
 export default function ClassManagementView({
@@ -29,7 +31,8 @@ export default function ClassManagementView({
     allStudents,
     allInstructors,
     allTrainingManagers,
-    isCompleted
+    isCompleted,
+    currentPsiraPrice,
 }: ClassManagementViewProps) {
     const [view, setView] = useState<'menu' | 'details' | 'enrollment'>('menu');
 
@@ -61,7 +64,8 @@ export default function ClassManagementView({
                  <ManageEnrollment 
                     classData={classData} 
                     allStudents={allStudents} 
-                    isCompleted={isCompleted} 
+                    isCompleted={isCompleted}
+                    currentPsiraPrice={currentPsiraPrice}
                 />
             </div>
         );

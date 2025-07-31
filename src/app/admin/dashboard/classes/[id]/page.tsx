@@ -1,3 +1,4 @@
+
 'use server';
 
 import { getClassById } from '../actions';
@@ -11,6 +12,7 @@ import { ArrowLeft, Clock, CheckCircle } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { isBefore, isAfter, parseISO, endOfDay } from 'date-fns';
 import BackButton from '@/components/admin/back-button';
+import { getCurrentPsiraReportPrice } from '../../psira-prices/actions';
 
 function getStatus(startDate: string, endDate: string): { text: 'Upcoming' | 'Active' | 'Completed'; icon: React.ReactNode; className: string } {
     const now = new Date();
@@ -75,7 +77,11 @@ export default async function ManageClassPage({ params }: { params: { id: string
     }
     
     // Fetch all potential students and instructors
-    const allUsers = await getUsers();
+    const [allUsers, currentPsiraPrice] = await Promise.all([
+        getUsers(),
+        getCurrentPsiraReportPrice()
+    ]);
+    
     const allStudents = allUsers.filter(u => u.roles.includes('student'));
     const allInstructors = allUsers.filter(u => u.roles.includes('employee') && u.isInstructor);
     const allTrainingManagers = allUsers.filter(u => u.roles.includes('employee') && u.isTrainingManager);
@@ -109,6 +115,7 @@ export default async function ManageClassPage({ params }: { params: { id: string
                     allInstructors={allInstructors}
                     allTrainingManagers={allTrainingManagers}
                     isCompleted={isCompleted}
+                    currentPsiraPrice={currentPsiraPrice}
                 />
             </div>
         </div>

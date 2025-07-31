@@ -6,7 +6,7 @@ import { useFormStatus } from 'react-dom';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
-import { Loader2, UserPlus, AlertCircle, CheckCircle, Trash2, X } from 'lucide-react';
+import { Loader2, UserPlus, AlertCircle, CheckCircle, Trash2, X, FileBadge } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { enrollStudent, unenrollStudent, type ClassActionState, type ClassData, type EnrolledStudent } from '@/app/admin/dashboard/classes/actions';
 import type { UserData } from '@/app/admin/dashboard/actions';
@@ -25,6 +25,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { cn } from '@/lib/utils';
+import type { PsiraReportPrice } from '@/app/admin/dashboard/psira-prices/actions';
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -107,10 +108,12 @@ function EnrollmentForm({
     classData,
     availableStudents,
     onSuccess,
+    currentPsiraPrice,
 }: {
     classData: ClassData;
     availableStudents: UserData[];
     onSuccess: () => void;
+    currentPsiraPrice: PsiraReportPrice | null;
 }) {
     const formRef = useRef<HTMLFormElement>(null);
     const enrollStudentAction = enrollStudent.bind(null, classData.id);
@@ -142,6 +145,16 @@ function EnrollmentForm({
                 </Alert>
             )}
 
+            {currentPsiraPrice && (
+                <Alert>
+                    <FileBadge className="h-4 w-4" />
+                    <AlertTitle>PSIRA Course Report Fee</AlertTitle>
+                    <AlertDescription>
+                        Please note: A mandatory fee of R{currentPsiraPrice.price.toFixed(2)} will apply to this enrollment.
+                    </AlertDescription>
+                </Alert>
+            )}
+
             <div className="space-y-2">
                 <Label htmlFor="studentId">Student</Label>
                 <Select name="studentId" required disabled={isFull}>
@@ -163,7 +176,7 @@ function EnrollmentForm({
     )
 }
 
-export default function ManageEnrollment({ classData, allStudents, isCompleted }: { classData: ClassData, allStudents: UserData[], isCompleted: boolean }) {
+export default function ManageEnrollment({ classData, allStudents, isCompleted, currentPsiraPrice }: { classData: ClassData, allStudents: UserData[], isCompleted: boolean, currentPsiraPrice: PsiraReportPrice | null }) {
     const [isFormVisible, setIsFormVisible] = useState(false);
     
     const availableStudents = useMemo(() => {
@@ -205,6 +218,7 @@ export default function ManageEnrollment({ classData, allStudents, isCompleted }
                             classData={classData}
                             availableStudents={availableStudents}
                             onSuccess={handleSuccess}
+                            currentPsiraPrice={currentPsiraPrice}
                         />
                     </div>
                 ) : (
