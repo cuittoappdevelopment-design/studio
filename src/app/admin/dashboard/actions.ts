@@ -10,6 +10,7 @@ import { revalidatePath } from 'next/cache';
 import { getCourses } from './courses/actions';
 import { getClasses } from './classes/actions';
 import { isBefore, isAfter, parseISO, endOfDay, format } from 'date-fns';
+import { logAction } from '@/lib/logger';
 
 
 const userSchema = z.object({
@@ -28,6 +29,11 @@ const userSchema = z.object({
     isManager: z.boolean().optional(),
     isTrainingManager: z.boolean().optional(),
     isClerk: z.boolean().optional(),
+    actor: z.object({
+        id: z.string().optional(),
+        email: z.string().optional(),
+        name: z.string().optional(),
+    }).optional(),
 });
 
 export type UserState = {
@@ -37,13 +43,19 @@ export type UserState = {
 };
 
 export async function addUser(prevState: UserState, formData: FormData): Promise<UserState> {
-    const validatedFields = userSchema.safeParse({
+    const rawData = {
         ...Object.fromEntries(formData.entries()),
         isInstructor: formData.get('isInstructor') === 'on',
         isManager: formData.get('isManager') === 'on',
         isTrainingManager: formData.get('isTrainingManager') === 'on',
         isClerk: formData.get('isClerk') === 'on',
-    });
+    };
+    
+    // This is a temporary fix to get actor info without changing all forms
+    // In a real app, actor info would be passed from a session.
+    const actor = { id: rawData.actorId, email: rawData.actorEmail, name: rawData.actorName } as any;
+
+    const validatedFields = userSchema.safeParse(rawData);
 
     if (!validatedFields.success) {
         return {
@@ -152,6 +164,13 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
             }
             
             await updateDoc(existingUserDoc.ref, updateData);
+            
+            await logAction({
+                action: 'update_user_role',
+                user: actor,
+                details: `Added role '${role}' to user ${email}.`,
+            });
+            
             const numberType = role === 'student' ? 'student number' : 'employee number';
             return { message: `Successfully added ${role} role to user ${email}. Their new ${numberType} is ${newNumber}.` };
 
@@ -215,7 +234,14 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
                 newNumber = newEmployeeNumber;
             }
 
-            await addDoc(usersRef, userData);
+            const newDoc = await addDoc(usersRef, userData);
+            
+            await logAction({
+                action: 'create_user',
+                user: actor,
+                details: `Created new user ${name} (${email}) with role '${role}'. ID: ${newDoc.id}`,
+            });
+            
             const numberType = role === 'student' ? 'student number' : 'employee number';
             return { message: `Successfully added ${role}: ${name} (${email}). Their ${numberType} is ${newNumber}.` };
         }
@@ -269,6 +295,12 @@ export async function addStudentRoleToUser(userId: string): Promise<UserState> {
         });
 
         revalidatePath('/admin/dashboard/users');
+        
+         await logAction({
+            action: 'update_user_role',
+            user: { id: 'SYSTEM', name: 'System Action' },
+            details: `Added 'student' role to user ${userData.name} (${userData.email}).`,
+        });
 
         return { message: `Successfully added student role to ${userData.name}. Please complete their student details.`, userId: userId };
     } catch (e) {
@@ -489,6 +521,11 @@ export async function clearSelectedData(prevState: DataClearState, formData: For
 
         if (clearedCategories.length > 0) {
             await batch.commit();
+            await logAction({
+                action: 'clear_data',
+                user: { id: 'N/A', name: 'Admin Action' },
+                details: `Cleared the following data categories: ${clearedCategories.join(', ')}.`,
+            });
             revalidatePath('/admin/dashboard', 'layout');
             return { message: `Successfully cleared the following: ${clearedCategories.join(', ')}.` };
         }
@@ -532,6 +569,12 @@ export async function deleteGeneralUser(userId: string): Promise<UserDeleteState
         }
 
         await deleteDoc(userRef);
+        
+        await logAction({
+            action: 'delete_user',
+            user: { id: 'N/A', name: 'Admin Action' },
+            details: `Deleted general user ${userData.name} (${userData.email}).`,
+        });
 
         revalidatePath('/admin/dashboard/users');
         return { message: `User ${userData.name} deleted successfully.` };

@@ -1,0 +1,156 @@
+
+'use client';
+
+import { useState, useEffect, useMemo } from 'react';
+import { useRouter } from 'next/navigation';
+import { getLogs, type LogEntry } from '@/lib/logger';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { format, parseISO } from 'date-fns';
+import { History, ArrowLeft, Search } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Input } from '@/components/ui/input';
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
+
+function PageSkeleton() {
+    return (
+        <div className="space-y-8">
+            <Skeleton className="h-10 w-44" />
+            <Card>
+                <CardHeader>
+                    <Skeleton className="h-7 w-1/2" />
+                    <Skeleton className="h-5 w-3/4 mt-2" />
+                </CardHeader>
+                <CardContent>
+                    <Skeleton className="h-48 w-full" />
+                </CardContent>
+            </Card>
+        </div>
+    );
+}
+
+export default function LogsPage() {
+    const router = useRouter();
+    const [allLogs, setAllLogs] = useState<(LogEntry & { id: string, timestamp: string })[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [searchTerm, setSearchTerm] = useState('');
+    const [filterAction, setFilterAction] = useState('all');
+
+    useEffect(() => {
+        getLogs().then(data => {
+            setAllLogs(data);
+            setLoading(false);
+        });
+    }, []);
+
+    const uniqueActions = useMemo(() => {
+        const actions = new Set(allLogs.map(log => log.action));
+        return Array.from(actions).sort();
+    }, [allLogs]);
+
+    const filteredLogs = useMemo(() => {
+        return allLogs.filter(log => {
+            const matchesAction = filterAction === 'all' || log.action === filterAction;
+            const matchesSearch = searchTerm.trim() === '' || 
+                                  log.details.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                                  (log.user.name && log.user.name.toLowerCase().includes(searchTerm.toLowerCase())) ||
+                                  (log.user.email && log.user.email.toLowerCase().includes(searchTerm.toLowerCase()));
+            return matchesAction && matchesSearch;
+        });
+    }, [allLogs, searchTerm, filterAction]);
+
+    if (loading) {
+        return (
+            <div className="p-4 md:p-8">
+                <div className="max-w-6xl mx-auto">
+                    <PageSkeleton />
+                </div>
+            </div>
+        );
+    }
+    
+    return (
+        <div className="p-4 md:p-8">
+            <div className="max-w-6xl mx-auto space-y-8">
+                <div className="mb-4">
+                    <Button variant="outline" onClick={() => router.back()}>
+                        <ArrowLeft className="mr-2 h-4 w-4" />
+                        Back to Dashboard
+                    </Button>
+                </div>
+                <Card>
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2">
+                            <History className="h-6 w-6" />
+                            System Audit Log
+                        </CardTitle>
+                        <CardDescription>
+                            A log of all significant actions performed within the application.
+                        </CardDescription>
+                         <div className="pt-4 flex flex-col md:flex-row gap-4">
+                            <div className="relative flex-grow">
+                                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                <Input
+                                    type="search"
+                                    placeholder="Search details or users..."
+                                    className="pl-8"
+                                    value={searchTerm}
+                                    onChange={(e) => setSearchTerm(e.target.value)}
+                                />
+                            </div>
+                            <Select value={filterAction} onValueChange={setFilterAction}>
+                                <SelectTrigger className="w-full md:w-[280px]">
+                                    <SelectValue placeholder="Filter by action..." />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">All Actions</SelectItem>
+                                    {uniqueActions.map(action => (
+                                        <SelectItem key={action} value={action}>{action.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    </CardHeader>
+                    <CardContent>
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Timestamp</TableHead>
+                                    <TableHead>User</TableHead>
+                                    <TableHead>Action</TableHead>
+                                    <TableHead>Details</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {filteredLogs.length > 0 ? (
+                                    filteredLogs.map((log) => (
+                                        <TableRow key={log.id}>
+                                            <TableCell className="whitespace-nowrap">
+                                                {format(parseISO(log.timestamp), 'dd MMM yyyy, HH:mm:ss')}
+                                            </TableCell>
+                                            <TableCell>
+                                                <div className="font-medium">{log.user?.name || 'N/A'}</div>
+                                                <div className="text-xs text-muted-foreground">{log.user?.email}</div>
+                                            </TableCell>
+                                            <TableCell>
+                                                <span className="font-mono text-xs">{log.action}</span>
+                                            </TableCell>
+                                            <TableCell className="text-sm">{log.details}</TableCell>
+                                        </TableRow>
+                                    ))
+                                ) : (
+                                    <TableRow>
+                                        <TableCell colSpan={4} className="h-24 text-center">
+                                            No logs found matching your criteria.
+                                        </TableCell>
+                                    </TableRow>
+                                )}
+                            </TableBody>
+                        </Table>
+                    </CardContent>
+                </Card>
+            </div>
+        </div>
+    );
+}
