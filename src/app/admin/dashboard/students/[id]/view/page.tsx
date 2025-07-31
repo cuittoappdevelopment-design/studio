@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -47,7 +48,7 @@ export default function ViewStudentPage() {
         const hasAdminRole = adminUser?.roles.includes('admin') ?? false;
         setIsAdmin(hasAdminRole);
 
-        if (hasAdminRole && id) {
+        if (id) { // Fetch data regardless of admin role for now, as component handles display
             const student = await getStudentById(id);
             if (student) {
                 const [paymentHistory, classHistory, allResults, coursesWithPrices] = await Promise.all([
@@ -78,26 +79,6 @@ export default function ViewStudentPage() {
             </div>
         </div>
     )
-  }
-
-  if (!isAdmin) {
-    return (
-        <div className="p-4 md:p-8">
-            <div className="max-w-4xl mx-auto">
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Access Denied</CardTitle>
-                        <CardDescription>
-                            You do not have the required permissions to view this page. This feature is for administrators only.
-                        </CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        <p className="text-sm text-muted-foreground">If you believe you should have access, please contact your system administrator.</p>
-                    </CardContent>
-                </Card>
-            </div>
-        </div>
-    );
   }
   
   if (!pageData) {

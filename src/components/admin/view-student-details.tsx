@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import type { UserData } from '@/app/admin/dashboard/actions';
-import { User, Building, Shield, Clock, CheckCircle, Wallet, School, History, Tag, Eye } from 'lucide-react';
+import { User, Building, Shield, Clock, CheckCircle, Wallet, School, History, Tag, Eye, FileBadge } from 'lucide-react';
 import { Separator } from '../ui/separator';
 import type { Payment, AllocatedCourse } from '@/app/admin/dashboard/finance/actions';
 import type { ClassData } from '@/app/admin/dashboard/classes/actions';
@@ -118,11 +118,23 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
             }))
         );
 
-    const totalPsiraFees = allAllocations
+    const psiraFeesPayable = classHistory.map(cls => {
+        const course = coursesWithPricesMap.get(cls.courseId);
+        return {
+            classId: cls.id,
+            courseName: cls.courseName,
+            startDate: cls.startDate,
+            psiraPrice: course?.psiraPrice || 0
+        };
+    }).filter(fee => fee.psiraPrice > 0);
+
+    const totalPsiraFeesPayable = psiraFeesPayable.reduce((sum, fee) => sum + fee.psiraPrice, 0);
+    
+    const totalPsiraFeesPaid = allAllocations
         .filter(alloc => alloc.isPsiraFee)
         .reduce((sum, alloc) => sum + alloc.allocatedAmount, 0);
 
-    const totalCost = totalCourseFees + totalPsiraFees;
+    const totalCost = totalCourseFees + totalPsiraFeesPayable;
     const balance = totalCost - totalPayments + totalRefundsAndDeductions;
     
 
@@ -233,7 +245,7 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
                             </div>
                             <div className="space-y-1 rounded-md border p-3 bg-muted/25">
                                 <Label className="text-muted-foreground">Total PSIRA Fees</Label>
-                                <p className="font-mono text-xl font-semibold">{totalPsiraFees.toFixed(2)}</p>
+                                <p className="font-mono text-xl font-semibold">{totalPsiraFeesPayable.toFixed(2)}</p>
                             </div>
                             <div className="space-y-1 rounded-md border p-3 bg-muted/25">
                                 <Label className="text-muted-foreground">Total Payments</Label>
@@ -331,6 +343,56 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
                                         </TableRow>
                                     )}
                                 </TableBody>
+                            </Table>
+                        </CardContent>
+                    </Card>
+
+                     <Card>
+                        <CardHeader>
+                            <CardTitle className="flex items-center gap-2"><FileBadge className="h-6 w-6" /> PSIRA Fees Payable History</CardTitle>
+                        </CardHeader>
+                        <CardContent className="p-0">
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>Course</TableHead>
+                                        <TableHead>Class Start Date</TableHead>
+                                        <TableHead className="text-right">Fee Amount</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {psiraFeesPayable.length > 0 ? (
+                                        psiraFeesPayable.map((fee) => (
+                                            <TableRow key={fee.classId}>
+                                                <TableCell className="font-medium">{fee.courseName}</TableCell>
+                                                <TableCell>{format(parseISO(fee.startDate), 'dd MMM yyyy')}</TableCell>
+                                                <TableCell className="text-right font-mono">
+                                                    {fee.psiraPrice.toFixed(2)}
+                                                </TableCell>
+                                            </TableRow>
+                                        ))
+                                    ) : (
+                                        <TableRow>
+                                            <TableCell colSpan={3} className="h-24 text-center">
+                                                No PSIRA fees are payable based on current enrollments.
+                                            </TableCell>
+                                        </TableRow>
+                                    )}
+                                </TableBody>
+                                <TableFooter>
+                                    <TableRow>
+                                        <TableCell colSpan={2} className="text-right font-bold">Total Payable</TableCell>
+                                        <TableCell className="text-right font-bold font-mono">{totalPsiraFeesPayable.toFixed(2)}</TableCell>
+                                    </TableRow>
+                                    <TableRow>
+                                        <TableCell colSpan={2} className="text-right font-bold">Total Paid</TableCell>
+                                        <TableCell className="text-right font-bold font-mono text-green-600">{totalPsiraFeesPaid.toFixed(2)}</TableCell>
+                                    </TableRow>
+                                    <TableRow>
+                                        <TableCell colSpan={2} className="text-right font-bold">Balance</TableCell>
+                                        <TableCell className="text-right font-bold font-mono text-destructive">{(totalPsiraFeesPayable - totalPsiraFeesPaid).toFixed(2)}</TableCell>
+                                    </TableRow>
+                                </TableFooter>
                             </Table>
                         </CardContent>
                     </Card>
@@ -458,4 +520,5 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
 }
 
     
+
 
