@@ -110,7 +110,7 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
     }, 0);
 
     const totalPsiraFees = classHistory.reduce((sum, cls) => {
-        const courseInfo = coursesWithPricesMap.get(cls.courseId);
+        const courseInfo = coursesWithPrices.find(c => c.id === cls.courseId);
         return sum + (courseInfo?.psiraPrice || 0);
     }, 0);
     
