@@ -463,8 +463,11 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
         const gradeSequence = ['E', 'D', 'C', 'B', 'A', 'AR'];
 
         // 1. Fetch student's existing classes and the details of the newly selected classes
-        const enrolledClasses = await getClassesForStudent(studentId);
-        const newClassesSnapshots = await Promise.all(classIds.map(id => getDoc(doc(firestore, 'classes', id))));
+        const [enrolledClasses, newClassesSnapshots, currentPsiraPrice] = await Promise.all([
+            getClassesForStudent(studentId),
+            Promise.all(classIds.map(id => getDoc(doc(firestore, 'classes', id)))),
+            getCurrentPsiraReportPrice()
+        ]);
         
         const newClassesData = newClassesSnapshots
             .map(snap => snap.exists() ? { id: snap.id, ...snap.data() } as ClassData : null)
@@ -521,6 +524,8 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
         
         const creditBalance = await getStudentCreditBalance(studentId);
         let remainingCredit = creditBalance;
+        const coursePsiraPrice = currentPsiraPrice?.price || 0;
+
 
         for (const classToEnroll of newClassesData) {
             const classRef = doc(firestore, 'classes', classToEnroll.id);
@@ -535,10 +540,7 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
             successMessages.push(classToEnroll.courseName);
 
             // Auto-allocate PSIRA fee if student has credit
-            const courseDoc = await getDoc(doc(firestore, 'courses', classToEnroll.courseId));
-            const coursePsiraPrice = courseDoc.exists() ? courseDoc.data().psiraPrice : 0;
-
-            if (coursePsiraPrice && coursePsiraPrice > 0 && remainingCredit >= coursePsiraPrice) {
+            if (coursePsiraPrice > 0 && remainingCredit >= coursePsiraPrice) {
                 const paymentNumber = await runTransaction(firestore, async (transaction) => {
                     const counterRef = doc(firestore, 'counters', 'payments');
                     const counterSnap = await transaction.get(counterRef);

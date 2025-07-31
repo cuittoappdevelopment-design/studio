@@ -12,6 +12,7 @@ import { ArrowLeft } from 'lucide-react';
 import { isAfter, parseISO, endOfDay } from 'date-fns';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { UserData } from '../actions';
+import { getCurrentPsiraReportPrice, type PsiraReportPrice } from '../psira-prices/actions';
 import { type Course } from '../courses/actions';
 
 function PageSkeleton() {
@@ -30,12 +31,12 @@ export type AvailableClass = ClassData & {
     enrolledCount: number;
     price?: number;
     courseCode?: string | null;
-    psiraPrice?: number;
 };
 
 export default function StudentEnrollmentPage() {
     const [students, setStudents] = useState<UserData[]>([]);
     const [availableClasses, setAvailableClasses] = useState<AvailableClass[]>([]);
+    const [currentPsiraPrice, setCurrentPsiraPrice] = useState<PsiraReportPrice | null>(null);
     const [loading, setLoading] = useState(true);
     const router = useRouter();
 
@@ -43,15 +44,17 @@ export default function StudentEnrollmentPage() {
         async function fetchData() {
             setLoading(true);
             try {
-                const [allUsers, allClasses, coursesWithPrices] = await Promise.all([
+                const [allUsers, allClasses, coursesWithPrices, fetchedPsiraPrice] = await Promise.all([
                     getUsers(),
                     getClasses(),
-                    getCoursesWithCurrentPrices()
+                    getCoursesWithCurrentPrices(),
+                    getCurrentPsiraReportPrice()
                 ]);
 
                 setStudents(allUsers.filter(user => user.roles.includes('student')));
+                setCurrentPsiraPrice(fetchedPsiraPrice);
 
-                const coursesInfoMap = new Map(coursesWithPrices.map(c => [c.id, { price: c.price, courseCode: c.courseCode, psiraPrice: c.psiraPrice }]));
+                const coursesInfoMap = new Map(coursesWithPrices.map(c => [c.id, { price: c.price, courseCode: c.courseCode }]));
 
                 const filteredClasses = allClasses
                     .filter(c => {
@@ -65,7 +68,6 @@ export default function StudentEnrollmentPage() {
                             ...c,
                             price: courseInfo?.price,
                             courseCode: courseInfo?.courseCode,
-                            psiraPrice: courseInfo?.psiraPrice,
                         };
                     });
                 
@@ -98,7 +100,11 @@ export default function StudentEnrollmentPage() {
                 {loading ? (
                     <PageSkeleton />
                 ) : (
-                    <EnrollmentForm students={students} allAvailableClasses={availableClasses} />
+                    <EnrollmentForm 
+                        students={students} 
+                        allAvailableClasses={availableClasses} 
+                        currentPsiraPrice={currentPsiraPrice}
+                    />
                 )}
             </div>
         </div>

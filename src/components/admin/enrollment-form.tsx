@@ -17,6 +17,7 @@ import { Skeleton } from '../ui/skeleton';
 import { Separator } from '../ui/separator';
 import { format, parseISO, isAfter } from 'date-fns';
 import { type AvailableClass } from '@/app/admin/dashboard/enrollment/page';
+import { type PsiraReportPrice } from '@/app/admin/dashboard/psira-prices/actions';
 
 function SubmitButton({ disabled }: { disabled?: boolean }) {
   const { pending } = useFormStatus();
@@ -46,9 +47,10 @@ const initialState: EnrollmentState = {
 type EnrollmentFormProps = {
     students: UserData[];
     allAvailableClasses: AvailableClass[];
+    currentPsiraPrice: PsiraReportPrice | null;
 };
 
-export default function EnrollmentForm({ students, allAvailableClasses }: EnrollmentFormProps) {
+export default function EnrollmentForm({ students, allAvailableClasses, currentPsiraPrice }: EnrollmentFormProps) {
     const [state, formAction] = useActionState(enrollStudentInClasses, initialState);
     const formRef = useRef<HTMLFormElement>(null);
 
@@ -180,10 +182,10 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
     const totalAmount = useMemo(() => {
         return classesToEnroll.reduce((sum, cls) => {
              const classPrice = cls.price || 0;
-             const psiraPrice = cls.psiraPrice || 0;
+             const psiraPrice = currentPsiraPrice?.price || 0;
              return sum + classPrice + psiraPrice;
         }, 0);
-    }, [classesToEnroll]);
+    }, [classesToEnroll, currentPsiraPrice]);
 
 
     return (
@@ -281,7 +283,7 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
                                                         <SelectItem key={cls.id} value={cls.id}>
                                                             #{cls.classIdNumber} - {cls.courseName} ({cls.courseCode}) - {format(parseISO(cls.startDate), 'dd MMM yy')}
                                                             {cls.price && ` (R${cls.price.toFixed(2)})`}
-                                                            {cls.psiraPrice && ` (+R${cls.psiraPrice.toFixed(2)} PSIRA)`}
+                                                            {currentPsiraPrice && ` (+R${currentPsiraPrice.price.toFixed(2)} PSIRA)`}
                                                         </SelectItem>
                                                     )) : <div className="p-4 text-sm text-muted-foreground">No eligible classes available.</div>}
                                                 </SelectContent>
@@ -304,7 +306,7 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
                                                             <p className="text-sm text-muted-foreground whitespace-nowrap">{cls.classCode}</p>
                                                             <div className="text-sm text-muted-foreground">
                                                                 Price: <span className="font-mono">{(cls.price || 0).toFixed(2)}</span>
-                                                                {cls.psiraPrice && ` + PSIRA: ${(cls.psiraPrice || 0).toFixed(2)}`}
+                                                                {currentPsiraPrice && ` + PSIRA: ${(currentPsiraPrice.price || 0).toFixed(2)}`}
                                                             </div>
                                                         </div>
                                                         <Button type="button" variant="ghost" size="icon" className="h-8 w-8 flex-shrink-0" onClick={() => handleRemoveClass(cls.id)}>
