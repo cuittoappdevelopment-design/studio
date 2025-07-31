@@ -2,106 +2,127 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // Helper Functions
+    
+    // Helper function to check if a user has a specific role.
     function isSignedIn() {
       return request.auth != null;
     }
 
-    function isUser(userId) {
-      return isSignedIn() && request.auth.uid == userId;
-    }
-
-    function getRoles() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    function getUserData(userId) {
+      return get(/databases/$(database)/documents/users/$(userId)).data;
     }
     
-    function hasRole(role) {
-    	return isSignedIn() && role in getRoles().roles;
+    function isRole(role) {
+      return isSignedIn() && getUserData(request.auth.uid).roles[role];
     }
-
+    
     function isAdmin() {
-      return hasRole('admin');
+      return isSignedIn() && 'admin' in getUserData(request.auth.uid).roles;
     }
     
     function isSupervisor() {
-      return hasRole('supervisor');
+       return isSignedIn() && ('admin' in getUserData(request.auth.uid).roles || 'supervisor' in getUserData(request.auth.uid).roles);
     }
 
-    function isAdminClerk() {
-      return hasRole('admin_clerk');
+    function isClerk() {
+       return isSignedIn() && ('admin' in getUserData(request.auth.uid).roles || 'supervisor' in getUserData(request.auth.uid).roles || 'admin_clerk' in getUserData(request.auth.uid).roles);
     }
     
-    // ======================
-    // MASTER ADMIN RULE
-    // Grants admins read/write access to ALL documents.
-    // ======================
-    match /{document=**} {
+    function isStudent() {
+      return isSignedIn() && 'student' in getUserData(request.auth.uid).roles;
+    }
+
+    // --- Publicly Readable Data ---
+    // Anyone can read course listings and company details for public-facing pages.
+    match /courses/{courseId} {
+      allow get: if true;
+      allow list, create, update, delete: if isAdmin() || isSupervisor();
+    }
+    
+    match /coursePrices/{priceId} {
+        allow get, list: if true;
+        allow create, update, delete: if isAdmin();
+    }
+
+    match /psiraReportPrices/{priceId} {
+        allow get, list: if true;
+        allow create, update, delete: if isAdmin();
+    }
+
+    match /settings/companyDetails {
+      allow get: if true;
+      allow write: if isAdmin();
+    }
+    
+    // --- User Data ---
+    // Users can read/update their own profiles.
+    // Admins/Clerks can manage all user profiles.
+    match /users/{userId} {
+      allow get, update: if request.auth.uid == userId;
+      allow list, create, delete: if isClerk();
+      allow update: if isClerk(); // Admins/clerks can update any user
+    }
+    
+    // --- Administrative Data ---
+    // Only specific roles can access these collections.
+    
+    match /modules/{moduleId} {
+      allow get, list: if isSignedIn();
+      allow create, update, delete: if isSupervisor();
+    }
+    
+    match /assignments/{assignmentId} {
+      allow get, list: if isSignedIn();
+      allow create, update, delete: if isSupervisor();
+    }
+
+    match /classes/{classId} {
+        allow get, list: if isSignedIn();
+        allow create, update, delete: if isSupervisor();
+    }
+    
+    match /classResults/{resultId} {
+        allow get, list: if isClerk(); // Clerks and above can see all results
+        allow get: if isStudent() && resource.data.studentId == request.auth.uid; // Students can get their own results
+        allow create, update, delete: if isSupervisor();
+    }
+
+    match /payments/{paymentId} {
+        allow get, list, create, update, delete: if isAdmin();
+    }
+    
+    match /refunds/{refundId} {
+        allow get, list, create: if isAdmin();
+    }
+
+    match /psiraSubmissions/{submissionId} {
+        allow get, list, create, update: if isSupervisor();
+    }
+    
+    match /sampleDocuments/{docId} {
+        allow get, list, create, delete: if isSupervisor();
+    }
+
+    // --- Settings & Counters ---
+    // Locked down to admins.
+    match /settings/{settingId} {
       allow read, write: if isAdmin();
     }
     
-    // PUBLIC-READABLE COLLECTIONS
-    match /courses/{courseId} {
-      allow read: if true;
-      allow write: if isSupervisor();
-    }
-    match /coursePrices/{priceId} {
-      allow read: if true;
-      allow write: if isSupervisor();
-    }
-    match /modules/{moduleId} {
-      allow read: if true;
-      allow write: if isSupervisor();
-    }
-    match /assignments/{assignmentId} {
-      allow read: if true;
-      allow write: if isSupervisor();
-    }
-    match /psiraReportPrices/{docId} {
-      allow read: if true;
-    }
-        
-    // SETTINGS
-    match /settings/{docId} {
-       allow read: if docId == 'companyDetails';
-    }
-    match /settings/rolesAndPermissions {
-   	  allow read: if isSupervisor();
-    }
-    
-    // USERS COLLECTION
-    match /users/{userId} {
-      allow create: if true;
-      allow read: if isUser(userId);
-      allow update: if isUser(userId) || isSupervisor();
-      allow list: if true;
-    }
-    
-    // CLASSES & RESULTS
-    match /classes/{classId} {
-        allow read: if isAdminClerk();
-        allow write: if isSupervisor();
-    }
-    match /classResults/{resultId} {
-        allow read, write: if isSupervisor();
-    }
-    
-    // PAYMENTS
-    match /payments/{paymentId} {
-      // All access is handled by the master admin rule.
-      // No additional rules needed if only admins access this.
+    match /counters/{counterId} {
+        allow get, write: if isClerk();
     }
 
-    // COUNTERS & OTHER COLLECTIONS
-    match /counters/{counterId} {
-       // All access is handled by the master admin rule.
+    match /refundDeductions/{deductionId} {
+        allow get, list, create, update, delete: if isAdmin();
     }
-    match /sampleDocuments/{docId} {
-        allow read: if isAdminClerk();
-        allow write: if isSupervisor();
+
+    match /masterDeductions/{deductionId} {
+        allow get, list, create, update, delete: if isAdmin();
     }
+    
     match /attendance/{day} {
-        allow read, write: if isAdminClerk();
+      allow get, write: if isClerk();
     }
   }
 }
