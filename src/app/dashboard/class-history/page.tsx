@@ -4,7 +4,7 @@
 
 import { useState, useEffect } from 'react';
 import { getUserProfileByEmail, getStudentDashboardData } from '../profile/actions';
-import { getCurrentPsiraReportPrice, type PsiraReportPrice } from '../psira-prices/actions';
+import { getCurrentPsiraReportPrice, type PsiraReportPrice } from '@/app/admin/dashboard/psira-prices/actions';
 import type { UserData } from '@/app/admin/dashboard/actions';
 import type { Payment, AllocatedCourse } from '@/app/admin/dashboard/finance/actions';
 import type { ClassData } from '@/app/admin/dashboard/classes/actions';
