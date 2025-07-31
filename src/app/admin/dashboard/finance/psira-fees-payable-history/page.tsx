@@ -27,8 +27,9 @@ function PsiraFeesPayableHistoryContent() {
     const [allPayable, setAllPayable] = useState<PsiraFeePayable[]>([]);
     const [loading, setLoading] = useState(true);
 
+    const searchTerm = searchParams.get('search') || '';
     const itemsPerPage = Number(searchParams.get('per_page')) || 10;
-    const currentPage = Number(searchParams.get('page')) || 1;
+    const [currentPage, setCurrentPage] = useState(Number(searchParams.get('page')) || 1);
 
     useEffect(() => {
         getPsiraFeesPayableHistory().then(data => {
@@ -37,8 +38,23 @@ function PsiraFeesPayableHistoryContent() {
         });
     }, []);
 
-    const totalPages = Math.ceil(allPayable.length / itemsPerPage);
-    const paginatedItems = allPayable.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+    const filteredItems = useMemo(() => {
+        return allPayable.filter((item: PsiraFeePayable) => {
+            if (!searchTerm.trim()) return true;
+            const lowerCaseSearchTerm = searchTerm.toLowerCase();
+            return (
+                item.studentName.toLowerCase().includes(lowerCaseSearchTerm) ||
+                (item.studentNumber && item.studentNumber.toLowerCase().includes(lowerCaseSearchTerm))
+            );
+        });
+    }, [allPayable, searchTerm]);
+    
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [searchTerm, itemsPerPage]);
+
+    const totalPages = Math.ceil(filteredItems.length / itemsPerPage);
+    const paginatedItems = filteredItems.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
     if (loading) {
         return (
@@ -101,6 +117,34 @@ function PsiraFeesPayableHistoryContent() {
                             )}
                         </TableBody>
                     </Table>
+                    <div className="flex items-center justify-between p-4 border-t">
+                        <div className="text-sm text-muted-foreground">
+                            Showing {paginatedItems.length} of {filteredItems.length} results.
+                        </div>
+                        <div className="flex items-center gap-4">
+                            <div className="text-sm text-muted-foreground">
+                                Page {currentPage} of {totalPages}
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <Button
+                                    variant="outline"
+                                    size="icon"
+                                    onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                                    disabled={currentPage === 1}
+                                >
+                                    <ChevronLeft className="h-4 w-4" />
+                                </Button>
+                                 <Button
+                                    variant="outline"
+                                    size="icon"
+                                    onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                                    disabled={currentPage === totalPages}
+                                >
+                                    <ChevronRight className="h-4 w-4" />
+                                </Button>
+                            </div>
+                        </div>
+                    </div>
                 </CardContent>
              </Card>
         </div>
