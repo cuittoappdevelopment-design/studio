@@ -7,6 +7,7 @@ import { getPaymentsForStudent } from '@/app/admin/dashboard/finance/actions';
 import { getClassesForStudent } from '@/app/admin/dashboard/classes/actions';
 import { getAllClassResults } from '@/app/admin/dashboard/classes/[id]/results/actions';
 import { getCoursesWithCurrentPrices } from '@/app/admin/dashboard/prices/actions';
+import { getCurrentPsiraReportPrice } from '@/app/admin/dashboard/psira-prices/actions';
 
 export async function getUserProfileByEmail(email: string): Promise<UserData | null> {
     if (!email) {
@@ -59,6 +60,7 @@ export async function getStudentDashboardData(studentId: string) {
             classHistory: [],
             allResults: {},
             coursesWithPrices: [],
+            currentPsiraPrice: null,
         };
     }
 
@@ -67,12 +69,14 @@ export async function getStudentDashboardData(studentId: string) {
         paymentHistory,
         classHistory,
         allResults,
-        coursesWithPrices
+        coursesWithPrices,
+        currentPsiraPrice
     ] = await Promise.all([
         getPaymentsForStudent(studentId),
         getClassesForStudent(studentId),
         getAllClassResults(),
-        getCoursesWithCurrentPrices()
+        getCoursesWithCurrentPrices(),
+        getCurrentPsiraReportPrice(),
     ]);
 
     return {
@@ -80,5 +84,6 @@ export async function getStudentDashboardData(studentId: string) {
         classHistory,
         allResults,
         coursesWithPrices,
+        currentPsiraPrice,
     };
 }
