@@ -1,5 +1,4 @@
 
-
 'use server';
 
 import { z } from 'zod';
@@ -319,6 +318,8 @@ export async function enrollStudent(classId: string, prevState: ClassActionState
     const { studentId } = validatedFields.data;
 
     try {
+        const batch = writeBatch(firestore);
+        
         const classRef = doc(firestore, 'classes', classId);
         const classSnap = await getDoc(classRef);
         if (!classSnap.exists()) return { error: 'Class not found.' };
@@ -337,6 +338,7 @@ export async function enrollStudent(classId: string, prevState: ClassActionState
         if (!studentSnap.exists()) return { error: 'Student not found.' };
         const studentData = studentSnap.data() as UserData;
 
+        // Add student to class
         const newEnrolledStudent: EnrolledStudent = {
             studentId,
             studentName: studentData.name,
@@ -344,11 +346,64 @@ export async function enrollStudent(classId: string, prevState: ClassActionState
             identityNumber: studentData.identityNumber,
             enrolledAt: new Date().toISOString(),
         };
+        batch.update(classRef, { enrolledStudents: arrayUnion(newEnrolledStudent) });
+        
+        // Handle PSIRA Fee
+        const currentPsiraPrice = await getCurrentPsiraReportPrice();
+        const coursePsiraPrice = currentPsiraPrice?.price || 0;
+        let psiraFeeMessage = '';
 
-        await updateDoc(classRef, { enrolledStudents: arrayUnion(newEnrolledStudent) });
+        if (coursePsiraPrice > 0) {
+            const creditBalance = await getStudentCreditBalance(studentId);
+            if (creditBalance >= coursePsiraPrice) {
+                 const paymentNumber = await runTransaction(firestore, async (transaction) => {
+                    const counterRef = doc(firestore, 'counters', 'payments');
+                    const counterSnap = await transaction.get(counterRef);
+                    let newSequence = (counterSnap.exists() ? Number(counterSnap.data().currentNumber) || 0 : 0) + 1;
+                    transaction.set(counterRef, { currentNumber: newSequence }, { merge: true });
+                    return newSequence;
+                });
+                const paymentNumberStr = String(paymentNumber).padStart(5, '0');
+                const courseCodePart = classData.courseCode || classData.id.substring(0, 3);
+                const psiraAllocationId = `ALC${paymentNumberStr}-PSIRA-${courseCodePart}`.toUpperCase();
+                
+                const negativePaymentData = {
+                    studentId,
+                    studentName: studentData.name,
+                    studentNumber: studentData.studentNumber || 'N/A',
+                    amount: -coursePsiraPrice,
+                    paymentDate: new Date().toISOString(),
+                    paymentMethod: 'Other',
+                    notes: `Auto-debit for PSIRA fee on enrollment in ${classData.courseName}.`,
+                    bankReference: 'PSIRA_AUTO_ALLOC',
+                    companyReference: `ENROLL-${classData.classIdNumber}`,
+                    createdAt: new Date().toISOString(),
+                    allocated: true,
+                    allocatedAt: new Date().toISOString(),
+                    paymentNumber,
+                    courses: [
+                        {
+                            allocationId: psiraAllocationId,
+                            courseId: 'PSIRA_REPORT',
+                            courseName: `PSIRA Course Report Fee for ${classData.courseName}`,
+                            coursePrice: coursePsiraPrice,
+                            allocatedAmount: coursePsiraPrice,
+                            isPsiraFee: true,
+                        }
+                    ],
+                };
+                const newPaymentRef = doc(collection(firestore, 'payments'));
+                batch.set(newPaymentRef, negativePaymentData);
+                psiraFeeMessage = ' PSIRA fee auto-allocated from credit.';
+            }
+        }
+        
+        await batch.commit();
 
         revalidatePath(`/admin/dashboard/classes/${classId}`);
-        return { message: `${studentData.name} enrolled successfully.` };
+        revalidatePath(`/admin/dashboard/students/${studentId}/view`);
+        revalidatePath('/admin/dashboard/finance');
+        return { message: `${studentData.name} enrolled successfully.${psiraFeeMessage}` };
     } catch (e) {
         console.error('Error enrolling student:', e);
         return { error: 'An unexpected error occurred.' };
@@ -602,3 +657,5 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
         return { error: 'An unexpected error occurred.' };
     }
 }
+
+    
