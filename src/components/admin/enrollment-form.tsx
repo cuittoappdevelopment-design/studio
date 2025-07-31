@@ -1,6 +1,5 @@
 
 
-
 'use client';
 
 import { useActionState, useEffect, useState, useMemo, startTransition, useRef } from 'react';
@@ -282,6 +281,8 @@ export default function EnrollmentForm({ students, allAvailableClasses }: Enroll
                                                     {availableClassesForDropdown.length > 0 ? availableClassesForDropdown.map(cls => (
                                                         <SelectItem key={cls.id} value={cls.id}>
                                                             #{cls.classIdNumber} - {cls.courseName} ({cls.courseCode}) - {format(parseISO(cls.startDate), 'dd MMM yy')}
+                                                            {cls.price && ` (R${cls.price.toFixed(2)})`}
+                                                            {cls.psiraPrice && ` (+R${cls.psiraPrice.toFixed(2)} PSIRA)`}
                                                         </SelectItem>
                                                     )) : <div className="p-4 text-sm text-muted-foreground">No eligible classes available.</div>}
                                                 </SelectContent>
