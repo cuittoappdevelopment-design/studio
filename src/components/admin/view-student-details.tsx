@@ -118,6 +118,7 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
         const courseInfo = coursesWithPricesMap.get(cls.courseId);
         if (courseInfo) {
             acc.totalCourseCost += courseInfo.price || 0;
+            // Correctly access psiraPrice from the full course object
             acc.totalPsiraFees += courseInfo.psiraPrice || 0;
         }
         return acc;
@@ -459,5 +460,7 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
         </div>
     );
 }
+
+    
 
     
