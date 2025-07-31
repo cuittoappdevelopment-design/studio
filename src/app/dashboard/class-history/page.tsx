@@ -19,6 +19,7 @@ import { format, parseISO, isBefore, isAfter, endOfDay } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { Label } from '@/components/ui/label';
+import { Separator } from '@/components/ui/separator';
 
 
 function HistorySkeleton() {
@@ -167,34 +168,35 @@ export default function ClassHistoryPage() {
                                 <CardHeader>
                                     <CardTitle className="flex items-center gap-2"><FileText className="h-6 w-6" /> Financial Summary</CardTitle>
                                 </CardHeader>
-                                <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-                                    <div className="space-y-1 rounded-md border p-3 bg-muted/25">
-                                        <Label className="text-muted-foreground">Total Course Fees</Label>
-                                        <p className="font-mono text-xl font-semibold">{totalCourseFees.toFixed(2)}</p>
+                                <CardContent className="space-y-3 text-sm">
+                                    <div className="flex justify-between items-center">
+                                        <span className="text-muted-foreground">Total Course Fees</span>
+                                        <span className="font-mono">{totalCourseFees.toFixed(2)}</span>
                                     </div>
-                                    <div className="space-y-1 rounded-md border p-3 bg-muted/25">
-                                        <Label className="text-muted-foreground">Total PSIRA Fees</Label>
-                                        <p className="font-mono text-xl font-semibold">{totalPsiraFees.toFixed(2)}</p>
+                                     <div className="flex justify-between items-center">
+                                        <span className="text-muted-foreground">Total PSIRA Fees</span>
+                                        <span className="font-mono">{totalPsiraFees.toFixed(2)}</span>
                                     </div>
-                                    <div className="space-y-1 rounded-md border p-3 bg-muted/25">
-                                        <Label className="text-muted-foreground">Total Payments Made</Label>
-                                        <p className="font-mono text-xl font-semibold text-green-600">{totalPayments.toFixed(2)}</p>
+                                    <div className="flex justify-between items-center">
+                                        <span className="text-muted-foreground">Total Payments Made</span>
+                                        <span className="font-mono text-green-600">{totalPayments.toFixed(2)}</span>
                                     </div>
-                                    <div className="space-y-1 rounded-md border p-3 bg-muted/25">
-                                        <Label className="text-muted-foreground">Refunds/Deductions</Label>
-                                        <p className="font-mono text-xl font-semibold text-destructive">{totalRefundsAndDeductions.toFixed(2)}</p>
+                                     <div className="flex justify-between items-center">
+                                        <span className="text-muted-foreground">Refunds & Deductions</span>
+                                        <span className="font-mono text-destructive">- {totalRefundsAndDeductions.toFixed(2)}</span>
                                     </div>
-                                    <div className="space-y-1 rounded-md border p-3 bg-muted/25">
-                                        <Label className="text-muted-foreground">
+                                    <Separator className="my-2" />
+                                    <div className="flex justify-between items-center font-bold text-base">
+                                        <span>
                                             {balance > 0.001 ? 'Outstanding Balance' : (balance < -0.001 ? 'Credit Balance' : 'Account Balance')}
-                                        </Label>
-                                        <p className={cn(
-                                            "font-mono text-xl font-semibold",
+                                        </span>
+                                        <span className={cn(
+                                            "font-mono",
                                             balance > 0.001 && "text-destructive",
                                             balance < -0.001 && "text-green-600"
                                         )}>
                                             {Math.abs(balance).toFixed(2)}
-                                        </p>
+                                        </span>
                                     </div>
                                 </CardContent>
                             </Card>
