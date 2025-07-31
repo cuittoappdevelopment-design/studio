@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -8,15 +9,22 @@ import { Skeleton } from '@/components/ui/skeleton';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Users, UserPlus } from 'lucide-react';
+import { getCurrentPsiraReportPrice, type PsiraReportPrice } from '../psira-prices/actions';
 
 export default function StudentManagementPage() {
   const [role, setRole] = useState<string | null>(null);
   const [students, setStudents] = useState<UserData[]>([]);
   const [loading, setLoading] = useState(true);
+  const [currentPsiraPrice, setCurrentPsiraPrice] = useState<PsiraReportPrice | null>(null);
 
   const fetchStudents = async () => {
-    const allUsers = await getUsers();
+    setLoading(true);
+    const [allUsers, psiraPrice] = await Promise.all([
+        getUsers(),
+        getCurrentPsiraReportPrice()
+    ]);
     setStudents(allUsers.filter(user => user.roles.includes('student')));
+    setCurrentPsiraPrice(psiraPrice);
     setLoading(false);
   };
   
@@ -58,7 +66,7 @@ export default function StudentManagementPage() {
         </div>
         
         <div className="flex flex-wrap items-start gap-2">
-            {canAdd && <StudentManagement onStudentAdded={handleStudentAdded} />}
+            {canAdd && <StudentManagement onStudentAdded={handleStudentAdded} currentPsiraPrice={currentPsiraPrice} />}
             <Button asChild variant="outline">
                 <Link href="/admin/dashboard/enrollment">
                     <UserPlus className="mr-2 h-4 w-4" />

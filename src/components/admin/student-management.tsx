@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Loader2, UserPlus, AlertCircle, CheckCircle, Camera, Upload, Eye, Printer } from 'lucide-react';
+import { Loader2, UserPlus, AlertCircle, CheckCircle, Camera, Upload, Eye, Printer, FileBadge } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { addUser, type UserState } from '@/app/admin/dashboard/actions';
@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Slider } from '@/components/ui/slider';
 import { PasswordInput } from '../ui/password-input';
+import type { PsiraReportPrice } from '@/app/admin/dashboard/psira-prices/actions';
 
 
 function SubmitButton() {
@@ -59,6 +60,7 @@ function UserForm({
     capturedImageUri,
     onViewIdClick,
     onSuccess,
+    currentPsiraPrice,
 }: { 
     onCancel: () => void, 
     initialData?: ScanIdOutput | null,
@@ -69,6 +71,7 @@ function UserForm({
     capturedImageUri: string | null,
     onViewIdClick: () => void,
     onSuccess: () => void,
+    currentPsiraPrice: PsiraReportPrice | null;
 }) {
   const [state, formAction] = useActionState(addUser, initialState);
   const formRef = useRef<HTMLFormElement>(null);
@@ -165,6 +168,16 @@ function UserForm({
                     </AlertDescription>
                 </Alert>
             )}
+            
+            {currentPsiraPrice && (
+                <Alert>
+                    <FileBadge className="h-4 w-4" />
+                    <AlertTitle>PSIRA Course Report Fee</AlertTitle>
+                    <AlertDescription>
+                        Please note: A mandatory fee of R{currentPsiraPrice.price.toFixed(2)} will be added for each course enrollment.
+                    </AlertDescription>
+                </Alert>
+            )}
 
             <input type="hidden" name="role" value="student" />
             <input type="hidden" name="idPhotoDataUri" value={capturedImageUri || ''} />
@@ -223,9 +236,10 @@ function UserForm({
 
 interface StudentManagementProps {
     onStudentAdded: () => void;
+    currentPsiraPrice: PsiraReportPrice | null;
 }
 
-export default function StudentManagement({ onStudentAdded }: StudentManagementProps) {
+export default function StudentManagement({ onStudentAdded, currentPsiraPrice }: StudentManagementProps) {
   const [isFormVisible, setIsFormVisible] = useState(false);
   const [isScanVisible, setIsScanVisible] = useState(false);
   const [isIdViewVisible, setIsIdViewVisible] = useState(false);
@@ -394,6 +408,7 @@ export default function StudentManagement({ onStudentAdded }: StudentManagementP
             capturedImageUri={capturedImageUri}
             onViewIdClick={() => setIsIdViewVisible(true)}
             onSuccess={handleFormSuccess}
+            currentPsiraPrice={currentPsiraPrice}
         />
          <input
             type="file"
