@@ -72,6 +72,8 @@ const defaultPermissions = [
 ];
 
 const availableLogActions = [
+    { action: 'user_login', description: 'When a user or admin logs in.' },
+    { action: 'user_logout', description: 'When a user or admin logs out.' },
     { action: 'create_user', description: 'When a new user is created.' },
     { action: 'update_user_role', description: 'When a role is added to a user (e.g., made a student).' },
     { action: 'delete_user', description: 'When a general user account is deleted.' },
@@ -243,7 +245,7 @@ export async function updateLogSettings(prevState: LogSettingsState, formData: F
         const logSettingsRef = doc(firestore, 'settings', 'auditLog');
         await setDoc(logSettingsRef, { settings: validatedData.data });
 
-        revalidatePath('/admin/dashboard/settings');
+        revalidatePath('/admin/dashboard/settings/logs');
         return { message: "Audit log settings updated successfully." };
     } catch (e) {
         console.error("Error updating log settings:", e);

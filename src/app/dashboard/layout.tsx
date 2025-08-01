@@ -19,13 +19,25 @@ import {
 } from '@/components/ui/sidebar';
 import { BotMessageSquare, User, Settings, LogOut, Wallet, ClipboardList } from 'lucide-react';
 import { Logo } from '@/components/logo';
+import { logAction } from "@/lib/logger";
+import { getUserProfileByEmail } from "./profile/actions";
 
 function DashboardNav() {
   const pathname = usePathname();
   const router = useRouter();
   const { setOpenMobile } = useSidebar();
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    const email = localStorage.getItem('loggedInUserEmail');
+    if (email) {
+      const user = await getUserProfileByEmail(email);
+      await logAction({
+        action: 'user_logout',
+        user: { id: user?.id, email: user?.email, name: user?.name },
+        details: 'User logged out.',
+      });
+    }
+
     localStorage.removeItem('loggedInUserEmail');
     setOpenMobile(false);
     router.push('/');

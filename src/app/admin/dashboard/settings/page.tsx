@@ -78,6 +78,12 @@ export default function AdminSettingsPage() {
                     Manage Deductions
                 </Link>
             </Button>
+             <Button asChild variant="outline">
+                <Link href="/admin/dashboard/settings/logs">
+                    <History className="mr-2 h-4 w-4" />
+                    Audit Log Settings
+                </Link>
+            </Button>
         </div>
         
         <SettingsPage isAdmin={isAdmin} />

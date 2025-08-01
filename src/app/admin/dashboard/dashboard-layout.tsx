@@ -23,6 +23,8 @@ import { Logo } from '@/components/logo';
 import { logout } from './actions';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { CompanyDetails } from './company/actions';
+import { logAction } from '@/lib/logger';
+import { getUserProfileByEmail } from '@/app/dashboard/profile/actions';
 
 function DashboardNav({ companyDetails, role }: { companyDetails: CompanyDetails | null; role: string | null }) {
   const pathname = usePathname();
@@ -37,6 +39,16 @@ function DashboardNav({ companyDetails, role }: { companyDetails: CompanyDetails
   }, [role]);
 
   const handleLogout = async () => {
+    const email = localStorage.getItem('loggedInUserEmail');
+    if (email) {
+      const user = await getUserProfileByEmail(email);
+      await logAction({
+        action: 'user_logout',
+        user: { id: user?.id, email: user?.email, name: user?.name },
+        details: 'Admin user logged out.',
+      });
+    }
+
     localStorage.removeItem('loggedInUserEmail');
     localStorage.removeItem('loggedInUserRole');
     setOpenMobile(false);

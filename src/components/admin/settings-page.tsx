@@ -24,7 +24,6 @@ import { Checkbox } from '../ui/checkbox';
 import { Label } from '../ui/label';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/collapsible';
 import { Separator } from '../ui/separator';
-import LogSettingsForm from './settings/log-settings-form';
 
 const dataCategories = [
     { 
@@ -154,18 +153,6 @@ export default function SettingsPage({ isAdmin }: SettingsPageProps) {
 
   return (
     <div className="space-y-8">
-        <Card>
-            <CardHeader>
-                <CardTitle className="flex items-center gap-2"><History className="h-6 w-6" />Audit Log Settings</CardTitle>
-                <CardDescription>
-                    Select which actions should be recorded in the System Audit Log.
-                </CardDescription>
-            </CardHeader>
-            <CardContent>
-                <LogSettingsForm />
-            </CardContent>
-        </Card>
-
         {isDevelopment ? (
             <Card className="border-destructive">
                 <form action={formAction}>

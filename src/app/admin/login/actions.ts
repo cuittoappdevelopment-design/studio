@@ -1,8 +1,10 @@
+
 'use server';
 
 import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
 import { collection, query, where, getDocs } from 'firebase/firestore';
+import { logAction } from '@/lib/logger';
 
 const LoginSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email address.' }),
@@ -48,7 +50,8 @@ export async function login(prevState: State, formData: FormData): Promise<State
       };
     }
 
-    const user = querySnapshot.docs[0].data();
+    const userDoc = querySnapshot.docs[0];
+    const user = userDoc.data();
     
     // Insecure password check for demonstration. Use hashing in a real app.
     if (user.password !== password) {
@@ -64,6 +67,12 @@ export async function login(prevState: State, formData: FormData): Promise<State
             message: 'Invalid credentials or role. Please check your input and try again.',
         };
     }
+
+    await logAction({
+      action: 'user_login',
+      user: { id: userDoc.id, email: user.email, name: user.name },
+      details: `User logged in with role: ${role}.`,
+    });
 
     // On success, return user info to client to store and redirect
     return { user: { email: user.email, name: user.name, role: role } };
