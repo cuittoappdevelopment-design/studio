@@ -65,6 +65,7 @@ const dataCategories = [
             { id: 'finance', label: 'Financial Data', description: 'Deletes all payment and allocation records.' },
             { id: 'company_details', label: 'Company Details', description: 'Deletes public company details (name, logo, etc.).' },
             { id: 'sample_documents', label: 'Sample Documents', description: 'Deletes all uploaded sample documents.' },
+            { id: 'system_logs', label: 'System Audit Log', description: 'Deletes all entries from the audit log.' },
         ]
     },
 ];

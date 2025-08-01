@@ -518,6 +518,10 @@ export async function clearSelectedData(prevState: DataClearState, formData: For
             await deleteCollection('sampleDocuments', batch);
             clearedCategories.push('Sample Documents');
         }
+        if (selectedCategories.includes('system_logs')) {
+            await deleteCollection('logs', batch);
+            clearedCategories.push('System Audit Log');
+        }
 
         if (clearedCategories.length > 0) {
             await batch.commit();
