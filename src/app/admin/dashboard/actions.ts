@@ -429,10 +429,31 @@ export type DataClearState = {
   error?: string | null;
 };
 
-async function deleteCollection(collectionPath: string, batch: any) {
-    const snapshot = await getDocs(collection(firestore, collectionPath));
-    snapshot.forEach(doc => batch.delete(doc.ref));
+async function deleteCollection(collectionPath: string) {
+    const BATCH_SIZE = 500;
+    const collRef = collection(firestore, collectionPath);
+    const snapshot = await getDocs(collRef);
+
+    if (snapshot.empty) {
+        return; // Nothing to delete
+    }
+
+    const totalDocs = snapshot.size;
+    let docsDeleted = 0;
+
+    while (docsDeleted < totalDocs) {
+        const batch = writeBatch(firestore);
+        const chunk = snapshot.docs.slice(docsDeleted, docsDeleted + BATCH_SIZE);
+        
+        chunk.forEach(doc => {
+            batch.delete(doc.ref);
+        });
+
+        await batch.commit();
+        docsDeleted += chunk.length;
+    }
 }
+
 
 export async function clearSelectedData(prevState: DataClearState, formData: FormData): Promise<DataClearState> {
     const selectedCategories = formData.getAll('categories') as string[];
@@ -442,89 +463,62 @@ export async function clearSelectedData(prevState: DataClearState, formData: For
     }
 
     try {
-        const batch = writeBatch(firestore);
         const clearedCategories: string[] = [];
-
+        
         // --- User Data ---
-        if (selectedCategories.includes('students')) {
-            const usersRef = collection(firestore, 'users');
-            const q = query(usersRef, where('roles', 'array-contains', 'student'));
-            const snapshot = await getDocs(q);
-            snapshot.forEach(userDoc => batch.delete(userDoc.ref));
-            clearedCategories.push('Students');
-        }
-        if (selectedCategories.includes('employees')) {
-            const usersRef = collection(firestore, 'users');
-            const q = query(usersRef, where('roles', 'array-contains', 'employee'));
-            const snapshot = await getDocs(q);
-            snapshot.forEach(userDoc => batch.delete(userDoc.ref));
-            clearedCategories.push('Employees');
-        }
-        if (selectedCategories.includes('general_users')) {
+        if (selectedCategories.includes('students') || selectedCategories.includes('employees') || selectedCategories.includes('general_users')) {
             const usersRef = collection(firestore, 'users');
             const snapshot = await getDocs(usersRef);
+            const batch = writeBatch(firestore);
+            
             snapshot.forEach(userDoc => {
-                const roles = userDoc.data().roles || [];
-                if (roles.length === 1 && roles.includes('user')) {
+                const user = userDoc.data();
+                const roles = user.roles || [];
+
+                if (selectedCategories.includes('students') && roles.includes('student')) {
                     batch.delete(userDoc.ref);
+                } else if (selectedCategories.includes('employees') && roles.includes('employee')) {
+                     batch.delete(userDoc.ref);
+                } else if (selectedCategories.includes('general_users') && roles.length === 1 && roles.includes('user')) {
+                     batch.delete(userDoc.ref);
                 }
             });
-            clearedCategories.push('General Users');
+            await batch.commit();
+            if (selectedCategories.includes('students')) clearedCategories.push('Students');
+            if (selectedCategories.includes('employees')) clearedCategories.push('Employees');
+            if (selectedCategories.includes('general_users')) clearedCategories.push('General Users');
         }
 
-        // --- Course Data ---
-        if (selectedCategories.includes('courses')) {
-            await deleteCollection('courses', batch);
-            clearedCategories.push('Courses');
-        }
-        if (selectedCategories.includes('master_modules')) {
-            await deleteCollection('modules', batch);
-            clearedCategories.push('Master Modules');
-        }
-        if (selectedCategories.includes('master_assignments')) {
-            await deleteCollection('assignments', batch);
-            clearedCategories.push('Master Assignments');
-        }
-        if (selectedCategories.includes('course_prices')) {
-            await deleteCollection('coursePrices', batch);
-            clearedCategories.push('Course Prices');
-        }
-        if (selectedCategories.includes('psira_prices')) {
-            await deleteCollection('psiraReportPrices', batch);
-            clearedCategories.push('PSIRA Prices');
+        // --- Collections to delete ---
+        const collectionsToDelete = [
+            { id: 'courses', name: 'Courses' },
+            { id: 'modules', name: 'Master Modules' },
+            { id: 'assignments', name: 'Master Assignments' },
+            { id: 'coursePrices', name: 'Course Prices' },
+            { id: 'psiraReportPrices', name: 'PSIRA Prices' },
+            { id: 'classes', name: 'Classes' },
+            { id: 'classResults', name: 'Class Results' },
+            { id: 'payments', name: 'Financial Data' },
+            { id: 'sampleDocuments', name: 'Sample Documents' },
+            { id: 'logs', name: 'System Audit Log' },
+        ];
+
+        for (const { id, name } of collectionsToDelete) {
+             if (selectedCategories.includes(id) || selectedCategories.includes(id.replace(/([A-Z])/g, '_$1').toLowerCase())) {
+                await deleteCollection(id);
+                clearedCategories.push(name);
+            }
         }
         
-        // --- Class Data ---
-        if (selectedCategories.includes('classes')) {
-            await deleteCollection('classes', batch);
-            clearedCategories.push('Classes');
-        }
-        if (selectedCategories.includes('class_results')) {
-            await deleteCollection('classResults', batch);
-            clearedCategories.push('Class Results');
-        }
-
-        // --- Other Data ---
-        if (selectedCategories.includes('finance')) {
-            await deleteCollection('payments', batch);
-            clearedCategories.push('Financial Data');
-        }
+        // --- Single documents to delete ---
         if (selectedCategories.includes('company_details')) {
             const companyDetailsRef = doc(firestore, 'settings', 'companyDetails');
-            batch.delete(companyDetailsRef);
+            await deleteDoc(companyDetailsRef);
             clearedCategories.push('Company Details');
         }
-        if (selectedCategories.includes('sample_documents')) {
-            await deleteCollection('sampleDocuments', batch);
-            clearedCategories.push('Sample Documents');
-        }
-        if (selectedCategories.includes('system_logs')) {
-            await deleteCollection('logs', batch);
-            clearedCategories.push('System Audit Log');
-        }
+
 
         if (clearedCategories.length > 0) {
-            await batch.commit();
             await logAction({
                 action: 'clear_data',
                 user: { id: 'N/A', name: 'Admin Action' },
