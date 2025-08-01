@@ -201,26 +201,48 @@ export async function updatePermissions(
 
 /**
  * Fetches the audit log settings from Firestore.
- * If no settings exist, it seeds them with all actions enabled by default.
+ * If no settings exist, it seeds them. If new actions are defined in code,
+ * it merges them with existing settings.
  */
 export async function getLogSettings(): Promise<LogSetting[]> {
     const logSettingsRef = doc(firestore, 'settings', 'auditLog');
     try {
         const docSnap = await getDoc(logSettingsRef);
-        if (docSnap.exists()) {
-            return LogSettingsSchema.parse(docSnap.data().settings);
+        let currentSettings: LogSetting[] = [];
+
+        if (docSnap.exists() && docSnap.data().settings) {
+            currentSettings = docSnap.data().settings as LogSetting[];
         }
 
-        // If doc doesn't exist, seed with defaults (all enabled)
-        const defaultSettings = availableLogActions.map(action => ({ ...action, enabled: true }));
-        await setDoc(logSettingsRef, { settings: defaultSettings });
-        return defaultSettings;
+        // Merge with available actions to add new ones
+        const currentSettingsActions = new Set(currentSettings.map(s => s.action));
+        const mergedSettings = [...currentSettings];
+
+        availableLogActions.forEach(availableAction => {
+            if (!currentSettingsActions.has(availableAction.action)) {
+                mergedSettings.push({ ...availableAction, enabled: true }); // Add new action, enabled by default
+            }
+        });
+        
+        // Ensure the order matches the master list and remove any stale settings
+        const finalSettings = availableLogActions.map(action => {
+            const found = mergedSettings.find(s => s.action === action.action);
+            return found || { ...action, enabled: true };
+        });
+
+        // If changes were made (new actions added), update Firestore
+        if (finalSettings.length !== currentSettings.length) {
+            await setDoc(logSettingsRef, { settings: finalSettings }, { merge: true });
+        }
+
+        return finalSettings;
+
     } catch (error) {
-        console.error("Error getting or seeding log settings:", error);
-        // Return defaults in case of any error
+        console.error("Error getting or merging log settings:", error);
         return availableLogActions.map(action => ({ ...action, enabled: true }));
     }
 }
+
 
 /**
  * Updates the audit log settings in Firestore.
