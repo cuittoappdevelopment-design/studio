@@ -6,7 +6,7 @@ import { useActionState, useState } from 'react';
 import { useFormStatus } from 'react-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Loader2, AlertCircle, CheckCircle, Trash2, ChevronDown } from 'lucide-react';
+import { Loader2, AlertCircle, CheckCircle, Trash2, ChevronDown, History } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
   AlertDialog,
@@ -23,6 +23,8 @@ import { clearSelectedData, type DataClearState } from '@/app/admin/dashboard/ac
 import { Checkbox } from '../ui/checkbox';
 import { Label } from '../ui/label';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/collapsible';
+import { Separator } from '../ui/separator';
+import LogSettingsForm from './settings/log-settings-form';
 
 const dataCategories = [
     { 
@@ -150,127 +152,139 @@ export default function SettingsPage({ isAdmin }: SettingsPageProps) {
     );
   }
 
-  if (!isDevelopment) {
-    return (
+  return (
+    <div className="space-y-8">
         <Card>
             <CardHeader>
-                <CardTitle>Settings Disabled</CardTitle>
+                <CardTitle className="flex items-center gap-2"><History className="h-6 w-6" />Audit Log Settings</CardTitle>
                 <CardDescription>
-                    For safety, destructive actions like clearing data are disabled in the production environment.
+                    Select which actions should be recorded in the System Audit Log.
                 </CardDescription>
             </CardHeader>
             <CardContent>
-                <p className="text-sm text-muted-foreground">This feature is only available when running the application in development mode.</p>
+                <LogSettingsForm />
             </CardContent>
         </Card>
-    );
-  }
 
-  return (
-    <Card className="border-destructive">
-      <form action={formAction}>
-        <CardHeader>
-            <CardTitle className="text-destructive">Danger Zone</CardTitle>
-            <CardDescription>
-            Select the data categories you wish to permanently delete. This action is irreversible.
-            </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-6">
-            {state?.error && (
-                <Alert variant="destructive">
-                <AlertCircle className="h-4 w-4" />
-                <AlertTitle>Error</AlertTitle>
-                <AlertDescription>{state.error}</AlertDescription>
-                </Alert>
-            )}
-            {state?.message && (
-                <Alert variant="default" className="bg-green-50 border-green-200 text-green-800 dark:bg-green-950 dark:border-green-800 dark:text-green-200 [&>svg]:text-green-600">
-                <CheckCircle className="h-4 w-4" />
-                <AlertTitle>Success</AlertTitle>
-                <AlertDescription>{state.message}</AlertDescription>
-                </Alert>
-            )}
+        {isDevelopment ? (
+            <Card className="border-destructive">
+                <form action={formAction}>
+                    <CardHeader>
+                        <CardTitle className="text-destructive">Danger Zone</CardTitle>
+                        <CardDescription>
+                        Select the data categories you wish to permanently delete. This action is irreversible.
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-6">
+                        {state?.error && (
+                            <Alert variant="destructive">
+                            <AlertCircle className="h-4 w-4" />
+                            <AlertTitle>Error</AlertTitle>
+                            <AlertDescription>{state.error}</AlertDescription>
+                            </Alert>
+                        )}
+                        {state?.message && (
+                            <Alert variant="default" className="bg-green-50 border-green-200 text-green-800 dark:bg-green-950 dark:border-green-800 dark:text-green-200 [&>svg]:text-green-600">
+                            <CheckCircle className="h-4 w-4" />
+                            <AlertTitle>Success</AlertTitle>
+                            <AlertDescription>{state.message}</AlertDescription>
+                            </Alert>
+                        )}
 
-            <div className="space-y-2">
-                 {dataCategories.map(category => {
-                    const areAllSubcategoriesSelected = category.subcategories.every(sub => selectedCategories.has(sub.id));
-                    const isIndeterminate = !areAllSubcategoriesSelected && category.subcategories.some(sub => selectedCategories.has(sub.id));
+                        <div className="space-y-2">
+                            {dataCategories.map(category => {
+                                const areAllSubcategoriesSelected = category.subcategories.every(sub => selectedCategories.has(sub.id));
+                                const isIndeterminate = !areAllSubcategoriesSelected && category.subcategories.some(sub => selectedCategories.has(sub.id));
 
-                    return (
-                        <Collapsible key={category.id} className="space-y-2 border rounded-lg p-4">
-                            <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-3">
-                                    <Checkbox 
-                                        id={category.id} 
-                                        checked={areAllSubcategoriesSelected}
-                                        onCheckedChange={(checked) => handleParentCheckboxChange(category, !!checked)}
-                                        aria-label={`Select all ${category.label}`}
-                                        data-state={isIndeterminate ? 'indeterminate' : (areAllSubcategoriesSelected ? 'checked' : 'unchecked')}
-                                    />
-                                    <div className="grid gap-1.5 leading-none">
-                                        <Label htmlFor={category.id} className="cursor-pointer font-semibold text-base">
-                                            {category.label}
-                                        </Label>
-                                        <p className="text-sm text-muted-foreground">
-                                            {category.description}
-                                        </p>
-                                    </div>
-                                </div>
-                                <CollapsibleTrigger asChild>
-                                    <Button variant="ghost" size="sm" className="w-9 p-0">
-                                        <ChevronDown className="h-4 w-4" />
-                                        <span className="sr-only">Toggle</span>
-                                    </Button>
-                                </CollapsibleTrigger>
-                            </div>
-                            <CollapsibleContent className="space-y-3 pl-8 pt-2">
-                                {category.subcategories.map(subcategory => (
-                                    <div key={subcategory.id} className="flex items-start space-x-3">
-                                        <Checkbox 
-                                            id={subcategory.id} 
-                                            name="categories"
-                                            value={subcategory.id}
-                                            checked={selectedCategories.has(subcategory.id)}
-                                            onCheckedChange={(checked) => handleCheckboxChange(subcategory.id, !!checked)}
-                                        />
-                                        <div className="grid gap-1.5 leading-none">
-                                            <Label htmlFor={subcategory.id} className="cursor-pointer font-normal">
-                                                {subcategory.label}
-                                            </Label>
-                                            <p className="text-sm text-muted-foreground">
-                                                {subcategory.description}
-                                            </p>
+                                return (
+                                    <Collapsible key={category.id} className="space-y-2 border rounded-lg p-4">
+                                        <div className="flex items-center justify-between">
+                                            <div className="flex items-center gap-3">
+                                                <Checkbox 
+                                                    id={category.id} 
+                                                    checked={areAllSubcategoriesSelected}
+                                                    onCheckedChange={(checked) => handleParentCheckboxChange(category, !!checked)}
+                                                    aria-label={`Select all ${category.label}`}
+                                                    data-state={isIndeterminate ? 'indeterminate' : (areAllSubcategoriesSelected ? 'checked' : 'unchecked')}
+                                                />
+                                                <div className="grid gap-1.5 leading-none">
+                                                    <Label htmlFor={category.id} className="cursor-pointer font-semibold text-base">
+                                                        {category.label}
+                                                    </Label>
+                                                    <p className="text-sm text-muted-foreground">
+                                                        {category.description}
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <CollapsibleTrigger asChild>
+                                                <Button variant="ghost" size="sm" className="w-9 p-0">
+                                                    <ChevronDown className="h-4 w-4" />
+                                                    <span className="sr-only">Toggle</span>
+                                                </Button>
+                                            </CollapsibleTrigger>
                                         </div>
-                                    </div>
-                                ))}
-                            </CollapsibleContent>
-                        </Collapsible>
-                    )
-                 })}
-            </div>
+                                        <CollapsibleContent className="space-y-3 pl-8 pt-2">
+                                            {category.subcategories.map(subcategory => (
+                                                <div key={subcategory.id} className="flex items-start space-x-3">
+                                                    <Checkbox 
+                                                        id={subcategory.id} 
+                                                        name="categories"
+                                                        value={subcategory.id}
+                                                        checked={selectedCategories.has(subcategory.id)}
+                                                        onCheckedChange={(checked) => handleCheckboxChange(subcategory.id, !!checked)}
+                                                    />
+                                                    <div className="grid gap-1.5 leading-none">
+                                                        <Label htmlFor={subcategory.id} className="cursor-pointer font-normal">
+                                                            {subcategory.label}
+                                                        </Label>
+                                                        <p className="text-sm text-muted-foreground">
+                                                            {subcategory.description}
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </CollapsibleContent>
+                                    </Collapsible>
+                                )
+                            })}
+                        </div>
 
-            <AlertDialog>
-                <AlertDialogTrigger asChild>
-                    <Button variant="destructive" className="w-full sm:w-auto" disabled={selectedCategories.size === 0}>
-                        <Trash2 className="mr-2 h-4 w-4" />
-                        Clear Selected Data ({selectedCategories.size})
-                    </Button>
-                </AlertDialogTrigger>
-                <AlertDialogContent>
-                        <AlertDialogHeader>
-                            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-                            <AlertDialogDescription>
-                                You are about to permanently delete the selected data categories. This action cannot be undone. Please confirm you wish to proceed.
-                            </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                            <AlertDialogCancel>Cancel</AlertDialogCancel>
-                            <ClearDataSubmitButton disabled={selectedCategories.size === 0} />
-                        </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
-        </CardContent>
-      </form>
-    </Card>
+                        <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                                <Button variant="destructive" className="w-full sm:w-auto" disabled={selectedCategories.size === 0}>
+                                    <Trash2 className="mr-2 h-4 w-4" />
+                                    Clear Selected Data ({selectedCategories.size})
+                                </Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                                    <AlertDialogHeader>
+                                        <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                                        <AlertDialogDescription>
+                                            You are about to permanently delete the selected data categories. This action cannot be undone. Please confirm you wish to proceed.
+                                        </AlertDialogDescription>
+                                    </AlertDialogHeader>
+                                    <AlertDialogFooter>
+                                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                        <ClearDataSubmitButton disabled={selectedCategories.size === 0} />
+                                    </AlertDialogFooter>
+                            </AlertDialogContent>
+                        </AlertDialog>
+                    </CardContent>
+                </form>
+            </Card>
+        ) : (
+            <Card>
+                <CardHeader>
+                    <CardTitle>Danger Zone Disabled</CardTitle>
+                    <CardDescription>
+                        For safety, destructive actions like clearing data are disabled in the production environment.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <p className="text-sm text-muted-foreground">This feature is only available when running the application in development mode.</p>
+                </CardContent>
+            </Card>
+        )}
+    </div>
   );
 }

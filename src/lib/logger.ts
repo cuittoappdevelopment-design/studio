@@ -3,6 +3,7 @@
 
 import { firestore } from '@/lib/firebase';
 import { collection, addDoc, serverTimestamp, query, orderBy, getDocs, Timestamp } from 'firebase/firestore';
+import { getLogSettings } from './settings';
 
 export type LogEntry = {
     action: string;
@@ -17,10 +18,16 @@ export type LogEntry = {
 
 export async function logAction(entry: Omit<LogEntry, 'timestamp'>) {
     try {
-        await addDoc(collection(firestore, 'logs'), {
-            ...entry,
-            timestamp: serverTimestamp(),
-        });
+        const logSettings = await getLogSettings();
+        const setting = logSettings.find(s => s.action === entry.action);
+
+        // Only log the action if it's enabled in settings, or if it's not in settings at all (default to log)
+        if (!setting || setting.enabled) {
+            await addDoc(collection(firestore, 'logs'), {
+                ...entry,
+                timestamp: serverTimestamp(),
+            });
+        }
     } catch (e) {
         // In a production environment, you might want to log this error to a different service
         // to avoid an infinite loop if Firestore itself is the problem.

@@ -71,6 +71,13 @@ const defaultPermissions = [
   },
 ];
 
+const availableLogActions = [
+    { action: 'create_user', description: 'When a new user is created.' },
+    { action: 'update_user_role', description: 'When a role is added to a user (e.g., made a student).' },
+    { action: 'delete_user', description: 'When a general user account is deleted.' },
+    { action: 'clear_data', description: 'When data is cleared from the Danger Zone.' },
+];
+
 
 // --- Zod Schemas ---
 const PermissionSchema = z.object({
@@ -82,17 +89,30 @@ const PermissionSchema = z.object({
 
 const PermissionsDataSchema = z.object({
   permissions: z.array(PermissionSchema),
-  updatedAt: z.string(), // Changed from Timestamp to string for serialization
+  updatedAt: z.string(), 
 });
 export type PermissionsData = z.infer<typeof PermissionsDataSchema>;
-
 const UpdatePermissionsSchema = z.array(PermissionSchema);
+
+const LogSettingSchema = z.object({
+    action: z.string(),
+    description: z.string(),
+    enabled: z.boolean(),
+});
+export type LogSetting = z.infer<typeof LogSettingSchema>;
+const LogSettingsSchema = z.array(LogSettingSchema);
+
 
 // --- State Types ---
 export type PermissionsState = {
   message?: string | null;
   error?: string | null;
 };
+
+export type LogSettingsState = {
+  message?: string | null;
+  error?: string | null;
+}
 
 
 // --- Server Actions ---
@@ -174,4 +194,62 @@ export async function updatePermissions(
     }
     return { error: 'An unexpected error occurred while saving.' };
   }
+}
+
+
+/**
+ * Fetches the audit log settings from Firestore.
+ * If no settings exist, it seeds them with all actions enabled by default.
+ */
+export async function getLogSettings(): Promise<LogSetting[]> {
+    const logSettingsRef = doc(firestore, 'settings', 'auditLog');
+    try {
+        const docSnap = await getDoc(logSettingsRef);
+        if (docSnap.exists()) {
+            return LogSettingsSchema.parse(docSnap.data().settings);
+        }
+
+        // If doc doesn't exist, seed with defaults (all enabled)
+        const defaultSettings = availableLogActions.map(action => ({ ...action, enabled: true }));
+        await setDoc(logSettingsRef, { settings: defaultSettings });
+        return defaultSettings;
+    } catch (error) {
+        console.error("Error getting or seeding log settings:", error);
+        // Return defaults in case of any error
+        return availableLogActions.map(action => ({ ...action, enabled: true }));
+    }
+}
+
+/**
+ * Updates the audit log settings in Firestore.
+ */
+export async function updateLogSettings(prevState: LogSettingsState, formData: FormData): Promise<LogSettingsState> {
+    const settings: LogSetting[] = [];
+    availableLogActions.forEach(action => {
+        settings.push({
+            action: action.action,
+            description: action.description,
+            enabled: formData.get(action.action) === 'on',
+        });
+    });
+
+    const validatedData = LogSettingsSchema.safeParse(settings);
+    if (!validatedData.success) {
+        console.error(validatedData.error);
+        return { error: "Invalid log settings data provided." };
+    }
+
+    try {
+        const logSettingsRef = doc(firestore, 'settings', 'auditLog');
+        await setDoc(logSettingsRef, { settings: validatedData.data });
+
+        revalidatePath('/admin/dashboard/settings');
+        return { message: "Audit log settings updated successfully." };
+    } catch (e) {
+        console.error("Error updating log settings:", e);
+        if (e instanceof Error && e.message.includes('permission-denied')) {
+            return { error: 'Database permission denied.' };
+        }
+        return { error: "An unexpected error occurred." };
+    }
 }
