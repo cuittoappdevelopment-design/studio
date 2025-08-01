@@ -1,21 +1,24 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import AddClassForm from '@/components/admin/add-class-form';
 import { getCourses, type Course } from '../courses/actions';
 import { getUsers, type UserData } from '../actions';
 import { getClasses, type ClassData } from './actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { format, parseISO, isBefore, isAfter, endOfDay } from 'date-fns';
-import { Clock, CheckCircle, ArrowRight, FileBadge } from 'lucide-react';
+import { format, parseISO, isBefore, isAfter, endOfDay, getYear, getMonth } from 'date-fns';
+import { Clock, CheckCircle, ArrowRight, FileBadge, Search } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import DeleteClassButton from '@/components/admin/delete-class-button';
 import { getAllClassResults, type AllClassResults } from '../classes/[id]/results/actions';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Label } from '@/components/ui/label';
 
 function formatDuration(cls: ClassData): string {
     const parts = [];
@@ -55,8 +58,7 @@ function ClassList({ classes, allResults }: { classes: Array<ClassData & { enrol
                 </CardHeader>
                 <CardContent>
                     <div className="text-center py-12 text-muted-foreground">
-                        <p>No classes have been scheduled yet.</p>
-                        <p>Use the form above to create the first one.</p>
+                        <p>No classes match your search or filter criteria.</p>
                     </div>
                 </CardContent>
             </Card>
@@ -69,7 +71,7 @@ function ClassList({ classes, allResults }: { classes: Array<ClassData & { enrol
         <Card>
             <CardHeader>
                 <CardTitle>Scheduled Classes</CardTitle>
-                <CardDescription>A list of all past, current, and future classes.</CardDescription>
+                <CardDescription>A list of all past, current, and future classes matching your criteria.</CardDescription>
             </CardHeader>
             <CardContent>
                 <Table>
@@ -183,9 +185,14 @@ export default function ClassManagementPage() {
     const [courses, setCourses] = useState<Course[]>([]);
     const [instructors, setInstructors] = useState<UserData[]>([]);
     const [trainingManagers, setTrainingManagers] = useState<UserData[]>([]);
-    const [classes, setClasses] = useState<(ClassData & { enrolledCount: number })[]>([]);
+    const [allClasses, setAllClasses] = useState<(ClassData & { enrolledCount: number })[]>([]);
     const [allResults, setAllResults] = useState<AllClassResults>({});
     const [loading, setLoading] = useState(true);
+
+    const [searchTerm, setSearchTerm] = useState('');
+    const [filterType, setFilterType] = useState('all');
+    const [selectedMonth, setSelectedMonth] = useState('');
+    const [selectedYear, setSelectedYear] = useState('');
 
     useEffect(() => {
         async function fetchData() {
@@ -201,7 +208,7 @@ export default function ClassManagementPage() {
                 setCourses(fetchedCourses);
                 setInstructors(allUsers.filter(user => user.roles.includes('employee') && user.isInstructor));
                 setTrainingManagers(allUsers.filter(user => user.roles.includes('employee') && user.isTrainingManager));
-                setClasses(fetchedClasses);
+                setAllClasses(fetchedClasses);
                 setAllResults(fetchedResults);
 
             } catch (error) {
@@ -212,6 +219,56 @@ export default function ClassManagementPage() {
         }
         fetchData();
     }, []);
+
+    const { availableMonths, availableYears } = useMemo(() => {
+        const months = new Set<string>();
+        const years = new Set<string>();
+        allClasses.forEach(cls => {
+            const date = parseISO(cls.startDate);
+            months.add(format(date, 'MM-yyyy'));
+            years.add(getYear(date).toString());
+        });
+        const sortedMonths = Array.from(months).sort((a, b) => {
+            const [mA, yA] = a.split('-');
+            const [mB, yB] = b.split('-');
+            return new Date(Number(yB), Number(mB) - 1).getTime() - new Date(Number(yA), Number(mA) - 1).getTime();
+        });
+        return { availableMonths: sortedMonths, availableYears: Array.from(years).sort((a,b) => Number(b) - Number(a)) };
+    }, [allClasses]);
+
+    const filteredClasses = useMemo(() => {
+        let classes = [...allClasses];
+        const lowerSearchTerm = searchTerm.toLowerCase();
+
+        if (lowerSearchTerm) {
+            classes = classes.filter(cls => 
+                cls.courseName.toLowerCase().includes(lowerSearchTerm) || 
+                cls.classCode.toLowerCase().includes(lowerSearchTerm)
+            );
+        }
+
+        switch (filterType) {
+            case 'last10':
+                return classes.sort((a, b) => parseISO(b.startDate).getTime() - parseISO(a.startDate).getTime()).slice(0, 10);
+            case 'month':
+                if (selectedMonth) {
+                    const [month, year] = selectedMonth.split('-').map(Number);
+                    return classes.filter(cls => {
+                        const date = parseISO(cls.startDate);
+                        return getYear(date) === year && getMonth(date) === month - 1;
+                    });
+                }
+                return classes;
+            case 'year':
+                if (selectedYear) {
+                    const year = Number(selectedYear);
+                    return classes.filter(cls => getYear(parseISO(cls.startDate)) === year);
+                }
+                return classes;
+            default: // 'all'
+                return classes;
+        }
+    }, [allClasses, searchTerm, filterType, selectedMonth, selectedYear]);
 
     if (loading) {
         return (
@@ -242,9 +299,68 @@ export default function ClassManagementPage() {
                 </div>
                 
                 <AddClassForm courses={courses} instructors={instructors} trainingManagers={trainingManagers} />
+                
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Filter & Search Classes</CardTitle>
+                        <div className="flex flex-col sm:flex-row gap-4 pt-4">
+                            <div className="relative flex-grow">
+                                <Label htmlFor="search-input" className="sr-only">Search</Label>
+                                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                <Input
+                                    id="search-input"
+                                    type="search"
+                                    placeholder="Search by class name or code..."
+                                    className="pl-8 w-full"
+                                    value={searchTerm}
+                                    onChange={(e) => setSearchTerm(e.target.value)}
+                                />
+                            </div>
+                            <div className="flex flex-col sm:flex-row gap-2 items-center">
+                                <Select value={filterType} onValueChange={setFilterType}>
+                                    <SelectTrigger className="w-full sm:w-[180px]">
+                                        <SelectValue placeholder="Filter by..." />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="all">All</SelectItem>
+                                        <SelectItem value="last10">Last 10</SelectItem>
+                                        <SelectItem value="month">By Month</SelectItem>
+                                        <SelectItem value="year">By Year</SelectItem>
+                                    </SelectContent>
+                                </Select>
 
-                <ClassList classes={classes} allResults={allResults} />
+                                {filterType === 'month' && (
+                                     <Select value={selectedMonth} onValueChange={setSelectedMonth}>
+                                        <SelectTrigger className="w-full sm:w-[180px]">
+                                            <SelectValue placeholder="Select month..." />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {availableMonths.map(month => (
+                                                <SelectItem key={month} value={month}>{format(parseISO(`${month.split('-')[1]}-${month.split('-')[0]}-01`), 'MMMM yyyy')}</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                )}
+                                {filterType === 'year' && (
+                                     <Select value={selectedYear} onValueChange={setSelectedYear}>
+                                        <SelectTrigger className="w-full sm:w-[180px]">
+                                            <SelectValue placeholder="Select year..." />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {availableYears.map(year => (
+                                                <SelectItem key={year} value={year}>{year}</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                )}
+                            </div>
+                        </div>
+                    </CardHeader>
+                </Card>
+
+                <ClassList classes={filteredClasses} allResults={allResults} />
             </div>
         </div>
     );
 }
+
