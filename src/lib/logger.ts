@@ -2,7 +2,7 @@
 'use server';
 
 import { firestore } from '@/lib/firebase';
-import { collection, addDoc, serverTimestamp, query, orderBy, getDocs } from 'firebase/firestore';
+import { collection, addDoc, serverTimestamp, query, orderBy, getDocs, Timestamp } from 'firebase/firestore';
 
 export type LogEntry = {
     action: string;
@@ -37,13 +37,20 @@ export async function getLogs(): Promise<(LogEntry & { id: string, timestamp: st
 
         const logs = logsSnapshot.docs.map(doc => {
             const data = doc.data();
+            const timestamp = data.timestamp;
+
+            // Ensure timestamp is a serializable string.
+            // Firestore Timestamps need to be converted with .toDate().toISOString()
+            const serializableTimestamp = timestamp instanceof Timestamp
+                ? timestamp.toDate().toISOString()
+                : new Date().toISOString(); // Fallback for any other case
+
             return {
                 id: doc.id,
                 action: data.action,
                 user: data.user,
                 details: data.details,
-                // Convert Firestore Timestamp to a serializable string
-                timestamp: data.timestamp?.toDate().toISOString() ?? new Date().toISOString(),
+                timestamp: serializableTimestamp,
             } as (LogEntry & { id: string, timestamp: string });
         });
         
