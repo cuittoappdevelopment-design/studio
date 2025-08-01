@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -10,14 +11,15 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { Pencil, Search, Eye, Camera } from 'lucide-react';
+import { Pencil, Search, Eye, Camera, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 interface StudentListProps {
   students: UserData[];
@@ -29,6 +31,9 @@ export default function StudentList({ students, role }: StudentListProps) {
   const [isIdViewVisible, setIsIdViewVisible] = useState(false);
   const [viewingImageUri, setViewingImageUri] = useState<string | null>(null);
   const [zoomLevel, setZoomLevel] = useState([1]);
+  
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState('10');
 
 
   const filteredStudents = students.filter(student => {
@@ -48,6 +53,16 @@ export default function StudentList({ students, role }: StudentListProps) {
     setZoomLevel([1]);
     setIsIdViewVisible(true);
   };
+  
+  const numItemsPerPage = itemsPerPage === 'all' ? filteredStudents.length : parseInt(itemsPerPage, 10);
+  const totalPages = Math.ceil(filteredStudents.length / numItemsPerPage);
+  const paginatedStudents = filteredStudents.slice((currentPage - 1) * numItemsPerPage, currentPage * numItemsPerPage);
+
+  const handleItemsPerPageChange = (value: string) => {
+      setItemsPerPage(value);
+      setCurrentPage(1); // Reset to first page when changing items per page
+  };
+
 
   return (
     <>
@@ -64,7 +79,10 @@ export default function StudentList({ students, role }: StudentListProps) {
                   placeholder="Search students..."
                   className="pl-8 w-full sm:w-1/2 md:w-1/3"
                   value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
+                  onChange={(e) => {
+                      setSearchTerm(e.target.value);
+                      setCurrentPage(1); // Reset to first page on new search
+                  }}
               />
           </div>
         </CardHeader>
@@ -80,8 +98,8 @@ export default function StudentList({ students, role }: StudentListProps) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredStudents.length > 0 ? (
-                filteredStudents.map((student) => (
+              {paginatedStudents.length > 0 ? (
+                paginatedStudents.map((student) => (
                   <TableRow key={student.id}>
                     <TableCell className="font-medium">{student.name}</TableCell>
                     <TableCell>{student.email}</TableCell>
@@ -123,6 +141,45 @@ export default function StudentList({ students, role }: StudentListProps) {
             </TableBody>
           </Table>
         </CardContent>
+         <CardFooter className="flex items-center justify-between p-4 border-t">
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <span>Rows per page:</span>
+                <Select value={itemsPerPage} onValueChange={handleItemsPerPageChange}>
+                    <SelectTrigger className="w-20 h-8">
+                        <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="10">10</SelectItem>
+                        <SelectItem value="25">25</SelectItem>
+                        <SelectItem value="50">50</SelectItem>
+                        <SelectItem value="all">All</SelectItem>
+                    </SelectContent>
+                </Select>
+            </div>
+            <div className="flex items-center gap-4">
+                <div className="text-sm text-muted-foreground">
+                    Page {currentPage} of {totalPages}
+                </div>
+                <div className="flex items-center gap-2">
+                    <Button
+                        variant="outline"
+                        size="icon"
+                        onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                        disabled={currentPage === 1}
+                    >
+                        <ChevronLeft className="h-4 w-4" />
+                    </Button>
+                    <Button
+                        variant="outline"
+                        size="icon"
+                        onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                        disabled={currentPage === totalPages}
+                    >
+                        <ChevronRight className="h-4 w-4" />
+                    </Button>
+                </div>
+            </div>
+        </CardFooter>
       </Card>
 
        <Dialog open={isIdViewVisible} onOpenChange={setIsIdViewVisible}>
