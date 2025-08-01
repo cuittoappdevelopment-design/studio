@@ -13,11 +13,10 @@ import type { CompanyDetails } from '@/app/admin/dashboard/company/actions';
 
 import { Card, CardContent } from '@/components/ui/card';
 import StudentResultStatement from '@/components/admin/student-result-statement';
-import { AlertCircle, ArrowLeft } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
-import Link from 'next/link';
-import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import BackButton from '@/components/admin/back-button';
 
 function PageSkeleton() {
     return (
@@ -101,12 +100,7 @@ export default function StudentResultsClientPage() {
         return (
             <div className="p-4 md:p-8 max-w-4xl mx-auto">
                 <div className="mb-4 print:hidden">
-                    <Button asChild variant="outline">
-                        <Link href="/dashboard/class-history">
-                            <ArrowLeft className="mr-2 h-4 w-4" />
-                            Back to Class History
-                        </Link>
-                    </Button>
+                   <BackButton />
                 </div>
                 <Card>
                     <CardContent className="p-6">
@@ -127,12 +121,7 @@ export default function StudentResultsClientPage() {
         <div className="p-4 md:p-8 bg-muted/20 min-h-screen">
             <div className="max-w-4xl mx-auto space-y-8">
                 <div className="print:hidden">
-                    <Button asChild variant="outline">
-                        <Link href="/dashboard/class-history">
-                            <ArrowLeft className="mr-2 h-4 w-4" />
-                            Back to Class History
-                        </Link>
-                    </Button>
+                   <BackButton />
                 </div>
                 <div className="statement-container" data-student-id={student.id}>
                     <StudentResultStatement

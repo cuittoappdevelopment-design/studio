@@ -5,22 +5,20 @@ import { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
 import { getUserProfileByEmail } from '../../profile/actions';
 import { getStudentDashboardDataForClass } from './actions';
-import { Card, CardContent } from '@/components/ui/card';
 import CourseCertificate from '@/components/admin/course-certificate';
-import { AlertCircle, ArrowLeft } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
-import Link from 'next/link';
-import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { UserData } from '@/app/admin/dashboard/actions';
 import type { EnrolledStudent, ClassData } from '@/app/admin/dashboard/classes/actions';
 import type { Course } from '@/app/admin/dashboard/courses/actions';
 import type { CompanyDetails } from '@/app/admin/dashboard/company/actions';
+import BackButton from '@/components/admin/back-button';
 
 function CertificateSkeleton() {
     return (
         <div className="space-y-4">
-            <Skeleton className="h-10 w-48" />
+            <Skeleton className="h-10 w-24" />
             <Skeleton className="h-[500px] w-full" />
         </div>
     );
@@ -63,7 +61,6 @@ export default function CertificatePage() {
             }
             setStudentProfile(profile);
 
-            // Fetch only necessary data, studentResults are not used on certificate
             const { classData, course, companyDetails } = await getStudentDashboardDataForClass(profile.id, classId);
 
              if (!classData || !course) {
@@ -92,18 +89,13 @@ export default function CertificatePage() {
 
   if (error) {
      return (
-      <div className="p-4 md:p-8 max-w-4xl mx-auto">
+      <div className="p-4 md:p-8 max-w-4xl mx-auto space-y-4">
+        <BackButton />
         <Alert variant="destructive">
           <AlertCircle className="h-4 w-4" />
           <AlertTitle>Error</AlertTitle>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
-         <Button asChild variant="outline" className="mt-4">
-            <Link href="/dashboard/class-history">
-                <ArrowLeft className="mr-2 h-4 w-4" />
-                Back to Class History
-            </Link>
-        </Button>
       </div>
     );
   }
@@ -125,12 +117,7 @@ export default function CertificatePage() {
     <div className="bg-muted/40 p-4 sm:p-8 print:bg-white">
         <div className="max-w-4xl mx-auto space-y-4">
             <div className="print:hidden">
-                <Button asChild variant="outline">
-                    <Link href="/dashboard/class-history">
-                        <ArrowLeft className="mr-2 h-4 w-4" />
-                        Back to Class History
-                    </Link>
-                </Button>
+                <BackButton />
             </div>
             <CourseCertificate
                 student={studentForCertificate}
