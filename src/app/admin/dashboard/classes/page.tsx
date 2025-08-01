@@ -240,7 +240,9 @@ export default function ClassManagementPage() {
         if (lowerSearchTerm) {
             classes = classes.filter(cls => 
                 cls.courseName.toLowerCase().includes(lowerSearchTerm) || 
-                cls.classCode.toLowerCase().includes(lowerSearchTerm)
+                cls.classCode.toLowerCase().includes(lowerSearchTerm) ||
+                String(cls.classIdNumber).includes(lowerSearchTerm) ||
+                cls.instructorName.toLowerCase().includes(lowerSearchTerm)
             );
         }
 
@@ -301,7 +303,7 @@ export default function ClassManagementPage() {
                                 <Input
                                     id="search-input"
                                     type="search"
-                                    placeholder="Search by class name or code..."
+                                    placeholder="Search by name, code, ID, or instructor..."
                                     className="pl-8 w-full"
                                     value={searchTerm}
                                     onChange={(e) => setSearchTerm(e.target.value)}
