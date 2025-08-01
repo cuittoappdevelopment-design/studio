@@ -1,5 +1,4 @@
 
-
 'use server';
 
 import { redirect } from 'next/navigation';
@@ -432,25 +431,18 @@ export type DataClearState = {
 async function deleteCollection(collectionPath: string) {
     const BATCH_SIZE = 500;
     const collRef = collection(firestore, collectionPath);
-    const snapshot = await getDocs(collRef);
+    let querySnapshot = await getDocs(query(collRef, limit(BATCH_SIZE)));
 
-    if (snapshot.empty) {
-        return; // Nothing to delete
-    }
-
-    const totalDocs = snapshot.size;
-    let docsDeleted = 0;
-
-    while (docsDeleted < totalDocs) {
+    while (querySnapshot.size > 0) {
         const batch = writeBatch(firestore);
-        const chunk = snapshot.docs.slice(docsDeleted, docsDeleted + BATCH_SIZE);
-        
-        chunk.forEach(doc => {
+        querySnapshot.docs.forEach(doc => {
             batch.delete(doc.ref);
         });
 
         await batch.commit();
-        docsDeleted += chunk.length;
+        
+        const lastVisible = querySnapshot.docs[querySnapshot.docs.length - 1];
+        querySnapshot = await getDocs(query(collRef, limit(BATCH_SIZE)));
     }
 }
 
@@ -491,21 +483,21 @@ export async function clearSelectedData(prevState: DataClearState, formData: For
 
         // --- Collections to delete ---
         const collectionsToDelete = [
-            { id: 'courses', name: 'Courses' },
-            { id: 'modules', name: 'Master Modules' },
-            { id: 'assignments', name: 'Master Assignments' },
-            { id: 'coursePrices', name: 'Course Prices' },
-            { id: 'psiraReportPrices', name: 'PSIRA Prices' },
-            { id: 'classes', name: 'Classes' },
-            { id: 'classResults', name: 'Class Results' },
-            { id: 'payments', name: 'Financial Data' },
-            { id: 'sampleDocuments', name: 'Sample Documents' },
-            { id: 'logs', name: 'System Audit Log' },
+            { id: 'courses', name: 'Courses', firestoreId: 'courses' },
+            { id: 'master_modules', name: 'Master Modules', firestoreId: 'modules' },
+            { id: 'master_assignments', name: 'Master Assignments', firestoreId: 'assignments' },
+            { id: 'course_prices', name: 'Course Prices', firestoreId: 'coursePrices' },
+            { id: 'psira_prices', name: 'PSIRA Prices', firestoreId: 'psiraReportPrices' },
+            { id: 'classes', name: 'Classes', firestoreId: 'classes' },
+            { id: 'class_results', name: 'Class Results', firestoreId: 'classResults' },
+            { id: 'finance', name: 'Financial Data', firestoreId: 'payments' },
+            { id: 'sample_documents', name: 'Sample Documents', firestoreId: 'sampleDocuments' },
+            { id: 'system_logs', name: 'System Audit Log', firestoreId: 'logs' },
         ];
 
-        for (const { id, name } of collectionsToDelete) {
-             if (selectedCategories.includes(id) || selectedCategories.includes(id.replace(/([A-Z])/g, '_$1').toLowerCase())) {
-                await deleteCollection(id);
+        for (const { id, name, firestoreId } of collectionsToDelete) {
+             if (selectedCategories.includes(id)) {
+                await deleteCollection(firestoreId);
                 clearedCategories.push(name);
             }
         }
@@ -698,3 +690,5 @@ export async function getDashboardStats(): Promise<DashboardStats> {
         };
     }
 }
+
+    
