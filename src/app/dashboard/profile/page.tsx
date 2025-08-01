@@ -12,6 +12,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
+import BackButton from '@/components/admin/back-button';
 
 function ProfileSkeleton() {
     return (
@@ -96,11 +97,14 @@ export default function ProfilePage() {
     return (
         <div className="p-4 md:p-8">
              <div className="max-w-4xl mx-auto">
-                <div className="mb-8">
-                    <h1 className="text-3xl font-bold font-headline">Personal Information</h1>
-                    <p className="text-muted-foreground mt-1">
-                        View your personal information.
-                    </p>
+                <div className="mb-8 space-y-4">
+                    <BackButton />
+                    <div>
+                        <h1 className="text-3xl font-bold font-headline">Personal Information</h1>
+                        <p className="text-muted-foreground mt-1">
+                            View your personal information.
+                        </p>
+                    </div>
                 </div>
                 {loading && <ProfileSkeleton />}
                 {error && !loading && (

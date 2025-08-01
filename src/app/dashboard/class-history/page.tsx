@@ -21,6 +21,7 @@ import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
+import BackButton from '@/components/admin/back-button';
 
 
 function HistorySkeleton() {
@@ -152,11 +153,14 @@ export default function ClassHistoryPage() {
     return (
         <div className="p-4 md:p-8">
              <div className="max-w-6xl mx-auto space-y-8">
-                <div className="mb-8">
-                    <h1 className="text-3xl font-bold font-headline">Financial History</h1>
-                    <p className="text-muted-foreground mt-1">
-                        View your financial summary, payments, and allocations.
-                    </p>
+                <div className="mb-8 space-y-4">
+                    <BackButton />
+                    <div>
+                        <h1 className="text-3xl font-bold font-headline">Financial History</h1>
+                        <p className="text-muted-foreground mt-1">
+                            View your financial summary, payments, and allocations.
+                        </p>
+                    </div>
                 </div>
                 {loading && <div className="space-y-8"><HistorySkeleton /><HistorySkeleton /></div>}
                 {error && !loading && (
