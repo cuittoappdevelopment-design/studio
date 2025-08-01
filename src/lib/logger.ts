@@ -2,7 +2,7 @@
 'use server';
 
 import { firestore } from '@/lib/firebase';
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, addDoc, serverTimestamp, query, orderBy, getDocs } from 'firebase/firestore';
 
 export type LogEntry = {
     action: string;
@@ -31,7 +31,10 @@ export async function logAction(entry: Omit<LogEntry, 'timestamp'>) {
 
 export async function getLogs(): Promise<(LogEntry & { id: string, timestamp: string })[]> {
     try {
-        const logsSnapshot = await getDocs(collection(firestore, 'logs'));
+        const logsRef = collection(firestore, 'logs');
+        const q = query(logsRef, orderBy('timestamp', 'desc'));
+        const logsSnapshot = await getDocs(q);
+
         const logs = logsSnapshot.docs.map(doc => {
             const data = doc.data();
             return {
@@ -43,8 +46,7 @@ export async function getLogs(): Promise<(LogEntry & { id: string, timestamp: st
                 timestamp: data.timestamp?.toDate().toISOString() ?? new Date().toISOString(),
             } as (LogEntry & { id: string, timestamp: string });
         });
-        // Sort by timestamp descending
-        logs.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+        
         return logs;
     } catch (e) {
         console.error("Error fetching logs:", e);
