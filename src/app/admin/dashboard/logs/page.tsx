@@ -4,10 +4,10 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { getLogs, type LogEntry } from '@/lib/logger';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { format, parseISO } from 'date-fns';
-import { History, ArrowLeft, Search } from 'lucide-react';
+import { History, ArrowLeft, Search, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Input } from '@/components/ui/input';
@@ -36,6 +36,9 @@ export default function LogsPage() {
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
     const [filterAction, setFilterAction] = useState('all');
+    
+    const [currentPage, setCurrentPage] = useState(1);
+    const [itemsPerPage, setItemsPerPage] = useState('10');
 
     useEffect(() => {
         getLogs().then(data => {
@@ -59,6 +62,14 @@ export default function LogsPage() {
             return matchesAction && matchesSearch;
         });
     }, [allLogs, searchTerm, filterAction]);
+    
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [searchTerm, filterAction, itemsPerPage]);
+
+    const numItemsPerPage = itemsPerPage === 'all' ? filteredLogs.length : parseInt(itemsPerPage, 10);
+    const totalPages = Math.ceil(filteredLogs.length / numItemsPerPage);
+    const paginatedLogs = filteredLogs.slice((currentPage - 1) * numItemsPerPage, currentPage * numItemsPerPage);
 
     if (loading) {
         return (
@@ -112,7 +123,7 @@ export default function LogsPage() {
                             </Select>
                         </div>
                     </CardHeader>
-                    <CardContent>
+                    <CardContent className="p-0">
                         <Table>
                             <TableHeader>
                                 <TableRow>
@@ -123,8 +134,8 @@ export default function LogsPage() {
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {filteredLogs.length > 0 ? (
-                                    filteredLogs.map((log) => (
+                                {paginatedLogs.length > 0 ? (
+                                    paginatedLogs.map((log) => (
                                         <TableRow key={log.id}>
                                             <TableCell className="whitespace-nowrap">
                                                 {format(parseISO(log.timestamp), 'dd MMM yyyy, HH:mm:ss')}
@@ -149,6 +160,45 @@ export default function LogsPage() {
                             </TableBody>
                         </Table>
                     </CardContent>
+                    <CardFooter className="flex items-center justify-between p-4 border-t">
+                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                            <span>Rows per page:</span>
+                            <Select value={itemsPerPage} onValueChange={setItemsPerPage}>
+                                <SelectTrigger className="w-20 h-8">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="10">10</SelectItem>
+                                    <SelectItem value="25">25</SelectItem>
+                                    <SelectItem value="50">50</SelectItem>
+                                    <SelectItem value="all">All</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <div className="flex items-center gap-4">
+                            <div className="text-sm text-muted-foreground">
+                                Page {currentPage} of {totalPages}
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <Button
+                                    variant="outline"
+                                    size="icon"
+                                    onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                                    disabled={currentPage === 1}
+                                >
+                                    <ChevronLeft className="h-4 w-4" />
+                                </Button>
+                                <Button
+                                    variant="outline"
+                                    size="icon"
+                                    onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                                    disabled={currentPage === totalPages}
+                                >
+                                    <ChevronRight className="h-4 w-4" />
+                                </Button>
+                            </div>
+                        </div>
+                    </CardFooter>
                 </Card>
             </div>
         </div>
