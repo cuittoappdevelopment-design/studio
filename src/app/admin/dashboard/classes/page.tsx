@@ -190,9 +190,8 @@ export default function ClassManagementPage() {
     const [loading, setLoading] = useState(true);
 
     const [searchTerm, setSearchTerm] = useState('');
-    const [filterType, setFilterType] = useState('all');
+    const [filterType, setFilterType] = useState('last10');
     const [selectedMonth, setSelectedMonth] = useState('');
-    const [selectedYear, setSelectedYear] = useState('');
 
     useEffect(() => {
         async function fetchData() {
@@ -220,20 +219,18 @@ export default function ClassManagementPage() {
         fetchData();
     }, []);
 
-    const { availableMonths, availableYears } = useMemo(() => {
+    const availableMonths = useMemo(() => {
         const months = new Set<string>();
-        const years = new Set<string>();
         allClasses.forEach(cls => {
             const date = parseISO(cls.startDate);
             months.add(format(date, 'MM-yyyy'));
-            years.add(getYear(date).toString());
         });
         const sortedMonths = Array.from(months).sort((a, b) => {
             const [mA, yA] = a.split('-');
             const [mB, yB] = b.split('-');
             return new Date(Number(yB), Number(mB) - 1).getTime() - new Date(Number(yA), Number(mA) - 1).getTime();
         });
-        return { availableMonths: sortedMonths, availableYears: Array.from(years).sort((a,b) => Number(b) - Number(a)) };
+        return sortedMonths;
     }, [allClasses]);
 
     const filteredClasses = useMemo(() => {
@@ -259,16 +256,10 @@ export default function ClassManagementPage() {
                     });
                 }
                 return classes;
-            case 'year':
-                if (selectedYear) {
-                    const year = Number(selectedYear);
-                    return classes.filter(cls => getYear(parseISO(cls.startDate)) === year);
-                }
-                return classes;
             default: // 'all'
                 return classes;
         }
-    }, [allClasses, searchTerm, filterType, selectedMonth, selectedYear]);
+    }, [allClasses, searchTerm, filterType, selectedMonth]);
 
     if (loading) {
         return (
@@ -325,7 +316,6 @@ export default function ClassManagementPage() {
                                         <SelectItem value="all">All</SelectItem>
                                         <SelectItem value="last10">Last 10</SelectItem>
                                         <SelectItem value="month">By Month</SelectItem>
-                                        <SelectItem value="year">By Year</SelectItem>
                                     </SelectContent>
                                 </Select>
 
@@ -341,18 +331,6 @@ export default function ClassManagementPage() {
                                         </SelectContent>
                                     </Select>
                                 )}
-                                {filterType === 'year' && (
-                                     <Select value={selectedYear} onValueChange={setSelectedYear}>
-                                        <SelectTrigger className="w-full sm:w-[180px]">
-                                            <SelectValue placeholder="Select year..." />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {availableYears.map(year => (
-                                                <SelectItem key={year} value={year}>{year}</SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                )}
                             </div>
                         </div>
                     </CardHeader>
@@ -363,4 +341,3 @@ export default function ClassManagementPage() {
         </div>
     );
 }
-
