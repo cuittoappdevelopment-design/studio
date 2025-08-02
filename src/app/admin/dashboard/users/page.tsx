@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { getUsers, UserData, addStudentRoleToUser, deleteGeneralUser } from '@/app/admin/dashboard/actions';
 import {
@@ -13,8 +13,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { User, Building, Users, Pencil, PlusCircle, Loader2, Trash2 } from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
+import { User, Building, Users, Pencil, PlusCircle, Loader2, Trash2, Eye, Search, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import Link from 'next/link';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -31,7 +31,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
-
+import { Input } from '@/components/ui/input';
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 
 type DisplayUser = {
     id: string; // react key
@@ -160,6 +161,14 @@ function DeleteGeneralUserButton({ userId, userName, onUserDeleted }: { userId: 
 export default function ViewUsersPage() {
   const [users, setUsers] = useState<UserData[]>([]);
   const [loading, setLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState('');
+
+  // Pagination state for each table
+  const [studentPage, setStudentPage] = useState(1);
+  const [employeePage, setEmployeePage] = useState(1);
+  const [generalUserPage, setGeneralUserPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState('10');
+
 
   const fetchUsers = async () => {
     setLoading(true);
@@ -171,12 +180,31 @@ export default function ViewUsersPage() {
   useEffect(() => {
     fetchUsers();
   }, []);
+  
+  const filteredUsers = useMemo(() => {
+      if (!searchTerm) return users;
+      const lowerCaseSearchTerm = searchTerm.toLowerCase();
+      return users.filter(user => 
+          user.name.toLowerCase().includes(lowerCaseSearchTerm) ||
+          user.email.toLowerCase().includes(lowerCaseSearchTerm) ||
+          (user.studentNumber && user.studentNumber.toLowerCase().includes(lowerCaseSearchTerm)) ||
+          (user.employeeNumber && user.employeeNumber.toLowerCase().includes(lowerCaseSearchTerm)) ||
+          (user.userNumber && user.userNumber.toLowerCase().includes(lowerCaseSearchTerm)) ||
+          (user.identityNumber && user.identityNumber.toLowerCase().includes(lowerCaseSearchTerm))
+      );
+  }, [searchTerm, users]);
+
+  useEffect(() => {
+    setStudentPage(1);
+    setEmployeePage(1);
+    setGeneralUserPage(1);
+  }, [searchTerm, itemsPerPage]);
 
   const studentList: DisplayUser[] = [];
   const employeeList: DisplayUser[] = [];
   const generalUserList: DisplayUser[] = [];
 
-  for (const user of users) {
+  for (const user of filteredUsers) {
     const isStudent = user.roles.includes('student');
     const isEmployee = user.roles.includes('employee');
     
@@ -215,6 +243,17 @@ export default function ViewUsersPage() {
     }
   }
 
+  const numItemsPerPage = itemsPerPage === 'all' ? Number.MAX_SAFE_INTEGER : parseInt(itemsPerPage, 10);
+  
+  const studentTotalPages = Math.ceil(studentList.length / numItemsPerPage);
+  const employeeTotalPages = Math.ceil(employeeList.length / numItemsPerPage);
+  const generalUserTotalPages = Math.ceil(generalUserList.length / numItemsPerPage);
+
+  const paginatedStudents = studentList.slice((studentPage - 1) * numItemsPerPage, studentPage * numItemsPerPage);
+  const paginatedEmployees = employeeList.slice((employeePage - 1) * numItemsPerPage, employeePage * numItemsPerPage);
+  const paginatedGeneralUsers = generalUserList.slice((generalUserPage - 1) * numItemsPerPage, generalUserPage * numItemsPerPage);
+
+
   if (loading) {
     return (
       <div className="p-4 md:p-8">
@@ -230,12 +269,27 @@ export default function ViewUsersPage() {
   return (
     <div className="p-4 md:p-8">
       <div className="max-w-6xl mx-auto space-y-8">
-        <div className="mb-8">
+        <div className="mb-4">
           <h1 className="text-3xl font-bold font-headline">User Overview</h1>
           <p className="text-muted-foreground mt-1">
             A detailed list of all registered users, separated by role.
           </p>
         </div>
+
+        <Card>
+            <CardHeader>
+                <div className="relative">
+                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input
+                        type="search"
+                        placeholder="Search all users..."
+                        className="pl-8 w-full sm:w-1/2 md:w-1/3"
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                    />
+                </div>
+            </CardHeader>
+        </Card>
 
         {/* Students Table */}
         <Card>
@@ -257,33 +311,52 @@ export default function ViewUsersPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {studentList.length > 0 ? (
-                  studentList.map((user) => (
+                {paginatedStudents.length > 0 ? (
+                  paginatedStudents.map((user) => (
                     <TableRow key={user.id}>
                       <TableCell className="font-medium">{user.name}</TableCell>
                       <TableCell>{user.email}</TableCell>
                       <TableCell>{user.number ?? 'N/A'}</TableCell>
                       <TableCell>{user.identityNumber ?? 'N/A'}</TableCell>
                       <TableCell>
-                        <Button asChild variant="outline" size="icon">
-                            <Link href={`/admin/dashboard/students/${user.docId}/edit`}>
-                                <Pencil className="h-4 w-4" />
-                                <span className="sr-only">Edit Student</span>
-                            </Link>
-                        </Button>
+                          <div className="flex items-center gap-2">
+                            <Button asChild variant="outline" size="icon">
+                                <Link href={`/admin/dashboard/students/${user.docId}/view`}>
+                                    <Eye className="h-4 w-4" />
+                                    <span className="sr-only">View Student</span>
+                                </Link>
+                            </Button>
+                            <Button asChild variant="outline" size="icon">
+                                <Link href={`/admin/dashboard/students/${user.docId}/edit`}>
+                                    <Pencil className="h-4 w-4" />
+                                    <span className="sr-only">Edit Student</span>
+                                </Link>
+                            </Button>
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))
                 ) : (
                   <TableRow>
                     <TableCell colSpan={5} className="h-24 text-center">
-                      No students found.
+                      {searchTerm ? 'No students match your search.' : 'No students found.'}
                     </TableCell>
                   </TableRow>
                 )}
               </TableBody>
             </Table>
           </CardContent>
+           {studentTotalPages > 1 && (
+            <CardFooter className="flex items-center justify-between p-4 border-t">
+                <div className="text-sm text-muted-foreground">
+                    Page {studentPage} of {studentTotalPages}
+                </div>
+                <div className="flex items-center gap-2">
+                    <Button variant="outline" size="icon" onClick={() => setStudentPage(prev => Math.max(prev - 1, 1))} disabled={studentPage === 1}><ChevronLeft className="h-4 w-4" /></Button>
+                    <Button variant="outline" size="icon" onClick={() => setStudentPage(prev => Math.min(prev + 1, studentTotalPages))} disabled={studentPage === studentTotalPages}><ChevronRight className="h-4 w-4" /></Button>
+                </div>
+            </CardFooter>
+            )}
         </Card>
 
         {/* Employees Table */}
@@ -306,8 +379,8 @@ export default function ViewUsersPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {employeeList.length > 0 ? (
-                  employeeList.map((user) => {
+                {paginatedEmployees.length > 0 ? (
+                  paginatedEmployees.map((user) => {
                     const isAlreadyStudent = user.allRoles.includes('student');
                     return (
                         <TableRow key={user.id}>
@@ -344,13 +417,24 @@ export default function ViewUsersPage() {
                 ) : (
                   <TableRow>
                     <TableCell colSpan={5} className="h-24 text-center">
-                      No employees or staff found.
+                      {searchTerm ? 'No employees match your search.' : 'No employees or staff found.'}
                     </TableCell>
                   </TableRow>
                 )}
               </TableBody>
             </Table>
           </CardContent>
+           {employeeTotalPages > 1 && (
+            <CardFooter className="flex items-center justify-between p-4 border-t">
+                <div className="text-sm text-muted-foreground">
+                    Page {employeePage} of {employeeTotalPages}
+                </div>
+                <div className="flex items-center gap-2">
+                    <Button variant="outline" size="icon" onClick={() => setEmployeePage(prev => Math.max(prev - 1, 1))} disabled={employeePage === 1}><ChevronLeft className="h-4 w-4" /></Button>
+                    <Button variant="outline" size="icon" onClick={() => setEmployeePage(prev => Math.min(prev + 1, employeeTotalPages))} disabled={employeePage === employeeTotalPages}><ChevronRight className="h-4 w-4" /></Button>
+                </div>
+            </CardFooter>
+            )}
         </Card>
 
         {/* General Users Table */}
@@ -373,8 +457,8 @@ export default function ViewUsersPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {generalUserList.length > 0 ? (
-                  generalUserList.map((user) => (
+                {paginatedGeneralUsers.length > 0 ? (
+                  paginatedGeneralUsers.map((user) => (
                     <TableRow key={user.id}>
                       <TableCell className="font-medium">{user.name}</TableCell>
                       <TableCell>{user.email}</TableCell>
@@ -403,13 +487,24 @@ export default function ViewUsersPage() {
                 ) : (
                   <TableRow>
                     <TableCell colSpan={5} className="h-24 text-center">
-                      No general users found.
+                      {searchTerm ? 'No users match your search.' : 'No general users found.'}
                     </TableCell>
                   </TableRow>
                 )}
               </TableBody>
             </Table>
           </CardContent>
+           {generalUserTotalPages > 1 && (
+            <CardFooter className="flex items-center justify-between p-4 border-t">
+                <div className="text-sm text-muted-foreground">
+                    Page {generalUserPage} of {generalUserTotalPages}
+                </div>
+                <div className="flex items-center gap-2">
+                    <Button variant="outline" size="icon" onClick={() => setGeneralUserPage(prev => Math.max(prev - 1, 1))} disabled={generalUserPage === 1}><ChevronLeft className="h-4 w-4" /></Button>
+                    <Button variant="outline" size="icon" onClick={() => setGeneralUserPage(prev => Math.min(prev + 1, generalUserTotalPages))} disabled={generalUserPage === generalUserTotalPages}><ChevronRight className="h-4 w-4" /></Button>
+                </div>
+            </CardFooter>
+            )}
         </Card>
 
       </div>
