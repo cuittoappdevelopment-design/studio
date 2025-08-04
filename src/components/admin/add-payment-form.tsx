@@ -232,10 +232,10 @@ export default function AddPaymentForm({ students }: AddPaymentFormProps) {
                     )}
                     
                     <input type="hidden" name="paymentSlipDataUri" value={capturedImageUri || ''} />
-                    <input type="hidden" name="studentId" value={selectedStudentId || ''} />
                                         
                     <div className="space-y-2">
                         <Label htmlFor="studentId">Student</Label>
+                        <input type="hidden" name="studentId" value={selectedStudentId || ''} />
                         <Combobox
                             options={studentOptions}
                             value={selectedStudentId}

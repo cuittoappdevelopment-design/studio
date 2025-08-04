@@ -18,6 +18,7 @@ import { Separator } from '../ui/separator';
 import { format, parseISO, isAfter } from 'date-fns';
 import { type AvailableClass } from '@/app/admin/dashboard/enrollment/page';
 import { type PsiraReportPrice } from '@/app/admin/dashboard/psira-prices/actions';
+import { Combobox } from '../ui/combobox';
 
 function SubmitButton({ disabled }: { disabled?: boolean }) {
   const { pending } = useFormStatus();
@@ -187,6 +188,10 @@ export default function EnrollmentForm({ students, allAvailableClasses, currentP
         }, 0);
     }, [classesToEnroll, currentPsiraPrice]);
 
+    const studentOptions = students.map(student => ({
+        value: student.id,
+        label: `${student.name} (${student.studentNumber})`,
+    }));
 
     return (
         <Card>
@@ -214,18 +219,13 @@ export default function EnrollmentForm({ students, allAvailableClasses, currentP
                     <div className="space-y-2">
                         <Label htmlFor="studentId">Select Student</Label>
                         <input type="hidden" name="studentId" value={selectedStudentId} />
-                        <Select name="studentId_display" required onValueChange={handleStudentChange}>
-                            <SelectTrigger id="studentId">
-                                <SelectValue placeholder="Select a student..." />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {students.map((student) => (
-                                    <SelectItem key={student.id} value={student.id}>
-                                        {student.name} ({student.studentNumber})
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
+                         <Combobox
+                            options={studentOptions}
+                            value={selectedStudentId}
+                            onSelect={handleStudentChange}
+                            placeholder="Select a student..."
+                            searchPlaceholder="Search students..."
+                        />
                     </div>
 
                     {validationError && (

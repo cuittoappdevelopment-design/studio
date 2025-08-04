@@ -16,6 +16,7 @@ import type { MasterDeduction } from '@/app/admin/dashboard/settings/deductions/
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '../../ui/textarea';
 import { Separator } from '@/components/ui/separator';
+import { Combobox } from '@/components/ui/combobox';
 
 const initialState: DeductionApplicationState = {
   message: null,
@@ -88,6 +89,11 @@ export default function ApplyDeductionForm({ students, studentCreditMap, employe
         setSelectedDeductions(prev => prev.filter(d => d.id !== deductionId));
     };
 
+    const studentOptions = students.map(student => ({
+        value: student.id,
+        label: `${student.name} (${student.studentNumber}) - Credit: R${(studentCreditMap.get(student.id) || 0).toFixed(2)}`,
+    }));
+
     return (
         <Card>
             <form action={formAction} ref={formRef}>
@@ -108,20 +114,13 @@ export default function ApplyDeductionForm({ students, studentCreditMap, employe
                     
                     <div className="space-y-2">
                         <Label htmlFor="studentId_display">Student with Credit</Label>
-                        <Select name="studentId_display" required value={selectedStudentId} onValueChange={setSelectedStudentId}>
-                            <SelectTrigger id="studentId_display"><SelectValue placeholder="Select a student..." /></SelectTrigger>
-                            <SelectContent>
-                                {students.length > 0 ? (
-                                    students.map(student => (
-                                        <SelectItem key={student.id} value={student.id}>
-                                            {student.name} ({student.studentNumber}) - Credit: R{(studentCreditMap.get(student.id) || 0).toFixed(2)}
-                                        </SelectItem>
-                                    ))
-                                ) : (
-                                    <div className="p-4 text-center text-sm text-muted-foreground">No students with a credit balance found.</div>
-                                )}
-                            </SelectContent>
-                        </Select>
+                        <Combobox
+                            options={studentOptions}
+                            value={selectedStudentId}
+                            onSelect={setSelectedStudentId}
+                            placeholder="Select a student..."
+                            searchPlaceholder="Search students..."
+                        />
                     </div>
 
                     <div className="space-y-2">

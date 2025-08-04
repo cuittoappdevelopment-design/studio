@@ -32,11 +32,6 @@ export function Combobox({ options, value, onSelect, placeholder, searchPlacehol
   const [open, setOpen] = React.useState(false)
 
   const getLabelFromValue = (val: string | undefined) => {
-    // This logic now supports both student name (for search term state)
-    // and student ID (for student selection state).
-    const foundOptionByName = options.find((option) => option.name?.toLowerCase() === val?.toLowerCase());
-    if (foundOptionByName) return foundOptionByName.label;
-    
     const foundOptionById = options.find((option) => option.value === val);
     if (foundOptionById) return foundOptionById.label;
 
@@ -64,7 +59,7 @@ export function Combobox({ options, value, onSelect, placeholder, searchPlacehol
             <CommandGroup>
               {options.map((option) => (
                 <CommandItem
-                  key={option.value} // Use the unique ID for the key
+                  key={option.value}
                   value={option.label}
                   onSelect={() => {
                     onSelect(option.value === value ? "" : option.value);
