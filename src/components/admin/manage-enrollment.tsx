@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useActionState, useEffect, useRef, useState, useMemo } from 'react';
@@ -5,7 +6,7 @@ import { useFormStatus } from 'react-dom';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
-import { Loader2, UserPlus, AlertCircle, CheckCircle, Trash2, X, FileBadge } from 'lucide-react';
+import { Loader2, UserPlus, AlertCircle, CheckCircle, Trash2, X, FileBadge, Pencil } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { enrollStudent, unenrollStudent, type ClassActionState, type ClassData, type EnrolledStudent } from '@/app/admin/dashboard/classes/actions';
 import type { UserData } from '@/app/admin/dashboard/actions';
@@ -25,12 +26,13 @@ import {
 } from "@/components/ui/alert-dialog";
 import { cn } from '@/lib/utils';
 import type { PsiraReportPrice } from '@/app/admin/dashboard/psira-prices/actions';
+import Link from 'next/link';
 
-function SubmitButton() {
+function SubmitButton({ disabled }: { disabled?: boolean }) {
   const { pending } = useFormStatus();
 
   return (
-    <Button type="submit" disabled={pending} className="w-full">
+    <Button type="submit" disabled={pending || disabled} className="w-full">
       {pending ? (
         <>
           <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -117,6 +119,8 @@ function EnrollmentForm({
     const formRef = useRef<HTMLFormElement>(null);
     const enrollStudentAction = enrollStudent.bind(null, classData.id);
     const [state, formAction] = useActionState(enrollStudentAction, { message: null, error: null });
+    const [selectedStudentId, setSelectedStudentId] = useState('');
+    const [validationError, setValidationError] = useState<string | null>(null);
 
     useEffect(() => {
         if (state.message) {
@@ -124,6 +128,15 @@ function EnrollmentForm({
             onSuccess();
         }
     }, [state.message, onSuccess]);
+
+    const handleStudentChange = (studentId: string) => {
+        setValidationError(null);
+        setSelectedStudentId(studentId);
+        const student = availableStudents.find(s => s.id === studentId);
+        if (student && (!student.identityNumber || !student.address || !student.cellNumber)) {
+            setValidationError(`Student "${student.name}" has incomplete details. Please update their identity number, address, and cell number before enrolling.`);
+        }
+    };
 
     const isFull = (classData.enrolledStudents?.length || 0) >= classData.classCapacity;
 
@@ -144,6 +157,22 @@ function EnrollmentForm({
                 </Alert>
             )}
 
+            {validationError && (
+                 <Alert variant="destructive">
+                    <AlertCircle className="h-4 w-4" />
+                    <AlertTitle>Incomplete Student Profile</AlertTitle>
+                    <AlertDescription>
+                        {validationError}
+                        <Button asChild variant="secondary" size="sm" className="mt-2">
+                            <Link href={`/admin/dashboard/students/${selectedStudentId}/edit`}>
+                                <Pencil className="mr-2 h-4 w-4" />
+                                Update Details
+                            </Link>
+                        </Button>
+                    </AlertDescription>
+                </Alert>
+            )}
+
             {currentPsiraPrice && (
                 <Alert>
                     <FileBadge className="h-4 w-4" />
@@ -156,7 +185,7 @@ function EnrollmentForm({
 
             <div className="space-y-2">
                 <Label htmlFor="studentId">Student</Label>
-                <Select name="studentId" required disabled={isFull}>
+                <Select name="studentId" required disabled={isFull} value={selectedStudentId} onValueChange={handleStudentChange}>
                     <SelectTrigger id="studentId">
                         <SelectValue placeholder={isFull ? 'Class is full' : 'Select a student...'} />
                     </SelectTrigger>
@@ -170,7 +199,7 @@ function EnrollmentForm({
                 </Select>
             </div>
 
-            <SubmitButton />
+            <SubmitButton disabled={!!validationError} />
         </form>
     )
 }
