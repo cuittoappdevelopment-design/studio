@@ -75,12 +75,12 @@ export default function EnrollmentForm({ students, allAvailableClasses, currentP
     };
 
     useEffect(() => {
-        if (state?.message) {
+        if (state?.message && !state.error) {
             fetchEnrolledCourses(selectedStudentId);
             setClassesToEnroll([]);
         }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [state?.message]);
+    }, [state?.message, state?.error]);
     
     const handleStudentChange = (studentId: string) => {
         setValidationError(null);
@@ -203,7 +203,7 @@ export default function EnrollmentForm({ students, allAvailableClasses, currentP
                             <AlertDescription>{state.error}</AlertDescription>
                         </Alert>
                     )}
-                    {state?.message && (
+                    {state?.message && !state.error && (
                         <Alert>
                             <CheckCircle className="h-4 w-4" />
                             <AlertTitle>Enrollment Status</AlertTitle>

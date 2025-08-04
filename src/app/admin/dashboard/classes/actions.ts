@@ -658,5 +658,3 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
         return { error: 'An unexpected error occurred.' };
     }
 }
-
-    
