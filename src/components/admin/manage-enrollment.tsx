@@ -10,7 +10,6 @@ import { Loader2, UserPlus, AlertCircle, CheckCircle, Trash2, X, FileBadge, Penc
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { enrollStudent, unenrollStudent, getClassesForStudent, type ClassActionState, type ClassData, type EnrolledStudent } from '@/app/admin/dashboard/classes/actions';
 import type { UserData } from '@/app/admin/dashboard/actions';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { Separator } from '../ui/separator';
 import {
@@ -29,6 +28,7 @@ import type { PsiraReportPrice } from '@/app/admin/dashboard/psira-prices/action
 import Link from 'next/link';
 import { Skeleton } from '../ui/skeleton';
 import { format, parseISO } from 'date-fns';
+import { Combobox } from '../ui/combobox';
 
 function SubmitButton({ disabled }: { disabled?: boolean }) {
   const { pending } = useFormStatus();
@@ -154,6 +154,11 @@ function EnrollmentForm({
         }
     };
 
+    const studentOptions = availableStudents.map(student => ({
+        value: student.id,
+        label: `${student.name} (${student.studentNumber})`,
+    }));
+
     const isFull = (classData.enrolledStudents?.length || 0) >= classData.classCapacity;
 
     return (
@@ -201,18 +206,14 @@ function EnrollmentForm({
 
             <div className="space-y-2">
                 <Label htmlFor="studentId">Student</Label>
-                <Select name="studentId" required disabled={isFull} value={selectedStudentId} onValueChange={handleStudentChange}>
-                    <SelectTrigger id="studentId">
-                        <SelectValue placeholder={isFull ? 'Class is full' : 'Select a student...'} />
-                    </SelectTrigger>
-                    <SelectContent>
-                        {availableStudents.map(student => (
-                            <SelectItem key={student.id} value={student.id}>
-                                {student.name} ({student.studentNumber})
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
+                <input type="hidden" name="studentId" value={selectedStudentId} />
+                <Combobox
+                    options={studentOptions}
+                    value={selectedStudentId}
+                    onSelect={handleStudentChange}
+                    placeholder={isFull ? 'Class is full' : 'Select a student...'}
+                    searchPlaceholder="Search students..."
+                />
             </div>
             
             {isLoadingHistory && (
@@ -238,7 +239,7 @@ function EnrollmentForm({
                 </div>
             )}
 
-            <SubmitButton disabled={!!validationError} />
+            <SubmitButton disabled={!!validationError || !selectedStudentId} />
         </form>
     )
 }
