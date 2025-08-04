@@ -1,14 +1,14 @@
 
 'use client';
 
-import { useActionState, useEffect, useRef, useState, useMemo } from 'react';
+import { useActionState, useEffect, useRef, useState, useMemo, startTransition } from 'react';
 import { useFormStatus } from 'react-dom';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Loader2, UserPlus, AlertCircle, CheckCircle, Trash2, X, FileBadge, Pencil } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { enrollStudent, unenrollStudent, type ClassActionState, type ClassData, type EnrolledStudent } from '@/app/admin/dashboard/classes/actions';
+import { enrollStudent, unenrollStudent, getClassesForStudent, type ClassActionState, type ClassData, type EnrolledStudent } from '@/app/admin/dashboard/classes/actions';
 import type { UserData } from '@/app/admin/dashboard/actions';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
@@ -27,6 +27,8 @@ import {
 import { cn } from '@/lib/utils';
 import type { PsiraReportPrice } from '@/app/admin/dashboard/psira-prices/actions';
 import Link from 'next/link';
+import { Skeleton } from '../ui/skeleton';
+import { format, parseISO } from 'date-fns';
 
 function SubmitButton({ disabled }: { disabled?: boolean }) {
   const { pending } = useFormStatus();
@@ -121,6 +123,8 @@ function EnrollmentForm({
     const [state, formAction] = useActionState(enrollStudentAction, { message: null, error: null });
     const [selectedStudentId, setSelectedStudentId] = useState('');
     const [validationError, setValidationError] = useState<string | null>(null);
+    const [enrollmentHistory, setEnrollmentHistory] = useState<ClassData[]>([]);
+    const [isLoadingHistory, setIsLoadingHistory] = useState(false);
 
     useEffect(() => {
         if (state.message) {
@@ -132,9 +136,21 @@ function EnrollmentForm({
     const handleStudentChange = (studentId: string) => {
         setValidationError(null);
         setSelectedStudentId(studentId);
+        setEnrollmentHistory([]);
+        
         const student = availableStudents.find(s => s.id === studentId);
-        if (student && (!student.identityNumber || !student.address || !student.cellNumber)) {
-            setValidationError(`Student "${student.name}" has incomplete details. Please update their identity number, address, and cell number before enrolling.`);
+        if (student) {
+            if (!student.identityNumber || !student.address || !student.cellNumber) {
+                setValidationError(`Student "${student.name}" has incomplete details. Please update their identity number, address, and cell number before enrolling.`);
+            }
+
+            setIsLoadingHistory(true);
+            startTransition(() => {
+                getClassesForStudent(studentId).then(history => {
+                    setEnrollmentHistory(history);
+                    setIsLoadingHistory(false);
+                });
+            });
         }
     };
 
@@ -198,6 +214,29 @@ function EnrollmentForm({
                     </SelectContent>
                 </Select>
             </div>
+            
+            {isLoadingHistory && (
+                 <div className="space-y-2 pt-2">
+                    <Skeleton className="h-4 w-32" />
+                    <Skeleton className="h-20 w-full" />
+                </div>
+            )}
+            
+            {!isLoadingHistory && enrollmentHistory.length > 0 && (
+                <div className="space-y-2 pt-2">
+                    <Label>Enrollment History</Label>
+                    <div className="border rounded-md p-3 space-y-2 max-h-40 overflow-y-auto">
+                        {enrollmentHistory.sort((a,b) => parseISO(a.startDate).getTime() - parseISO(b.startDate).getTime()).map(cls => (
+                            <div key={cls.id} className="text-sm">
+                                <p className="font-medium">{cls.courseName}</p>
+                                <p className="text-muted-foreground">
+                                    {format(parseISO(cls.startDate), 'dd MMM yyyy')} - {format(parseISO(cls.endDate), 'dd MMM yyyy')}
+                                </p>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            )}
 
             <SubmitButton disabled={!!validationError} />
         </form>
