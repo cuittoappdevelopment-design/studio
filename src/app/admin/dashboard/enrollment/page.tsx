@@ -1,19 +1,13 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
 import { getUsers } from '../actions';
 import { getClasses, type ClassData } from '../classes/actions';
 import { getCoursesWithCurrentPrices } from '../prices/actions';
 import EnrollmentForm from '@/components/admin/enrollment-form';
-import { Button } from '@/components/ui/button';
-import { ArrowLeft } from 'lucide-react';
-import { isAfter, parseISO, endOfDay } from 'date-fns';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { UserData } from '../actions';
 import { getCurrentPsiraReportPrice, type PsiraReportPrice } from '../psira-prices/actions';
-import { type Course } from '../courses/actions';
 
 function PageSkeleton() {
     return (
@@ -38,7 +32,6 @@ export default function StudentEnrollmentPage() {
     const [availableClasses, setAvailableClasses] = useState<AvailableClass[]>([]);
     const [currentPsiraPrice, setCurrentPsiraPrice] = useState<PsiraReportPrice | null>(null);
     const [loading, setLoading] = useState(true);
-    const router = useRouter();
 
     useEffect(() => {
         async function fetchData() {
@@ -57,11 +50,6 @@ export default function StudentEnrollmentPage() {
                 const coursesInfoMap = new Map(coursesWithPrices.map(c => [c.id, { price: c.price, courseCode: c.courseCode }]));
 
                 const filteredClasses = allClasses
-                    .filter(c => {
-                        const now = new Date();
-                        const end = endOfDay(parseISO(c.endDate));
-                        return !isAfter(now, end);
-                    })
                     .map(c => {
                         const courseInfo = coursesInfoMap.get(c.courseId);
                         return {
@@ -85,12 +73,6 @@ export default function StudentEnrollmentPage() {
     return (
         <div className="p-4 md:p-8">
             <div className="max-w-4xl mx-auto space-y-8">
-                <div className="mb-4">
-                    <Button variant="outline" onClick={() => router.back()}>
-                        <ArrowLeft className="mr-2 h-4 w-4" />
-                        Back
-                    </Button>
-                </div>
                  <div>
                     <h1 className="text-3xl font-bold font-headline">Student Enrollment</h1>
                     <p className="text-muted-foreground mt-1">

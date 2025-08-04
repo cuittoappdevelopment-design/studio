@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useActionState, useEffect, useRef, useState, useMemo } from 'react';
@@ -150,7 +149,7 @@ function EnrollmentForm({
                     <FileBadge className="h-4 w-4" />
                     <AlertTitle>PSIRA Course Report Fee</AlertTitle>
                     <AlertDescription>
-                        Please note: A mandatory fee of R{currentPsiraPrice.price.toFixed(2)} will apply to this enrollment.
+                        Please note: A mandatory fee of R{currentPsiraPrice.price.toFixed(2)} will apply to this enrollment. This will be automatically debited from the student's credit balance if available.
                     </AlertDescription>
                 </Alert>
             )}

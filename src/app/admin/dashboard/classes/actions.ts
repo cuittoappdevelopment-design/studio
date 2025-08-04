@@ -1,12 +1,10 @@
-
-
 'use server';
 
 import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
 import { collection, addDoc, getDoc, doc, getDocs, updateDoc, arrayUnion, arrayRemove, deleteDoc, writeBatch, runTransaction, query, where } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
-import { add, format, parseISO, addBusinessDays, isAfter } from 'date-fns';
+import { add, format, parseISO, addBusinessDays, isAfter, isBefore, areIntervalsOverlapping } from 'date-fns';
 import type { UserData } from '../actions';
 import { getStudentCreditBalance } from '../finance/actions';
 import { getCurrentPsiraReportPrice } from '../psira-prices/actions';
@@ -319,8 +317,6 @@ export async function enrollStudent(classId: string, prevState: ClassActionState
     const { studentId } = validatedFields.data;
 
     try {
-        const batch = writeBatch(firestore);
-        
         const classRef = doc(firestore, 'classes', classId);
         const classSnap = await getDoc(classRef);
         if (!classSnap.exists()) return { error: 'Class not found.' };
@@ -333,11 +329,45 @@ export async function enrollStudent(classId: string, prevState: ClassActionState
         if (classData.enrolledStudents?.some(s => s.studentId === studentId)) {
             return { error: 'This student is already enrolled.' };
         }
+        
+        // --- Advanced Validation ---
+        const [studentRef, studentEnrolledClasses] = await Promise.all([
+            getDoc(doc(firestore, 'users', studentId)),
+            getClassesForStudent(studentId)
+        ]);
 
-        const studentRef = doc(firestore, 'users', studentId);
-        const studentSnap = await getDoc(studentRef);
-        if (!studentSnap.exists()) return { error: 'Student not found.' };
-        const studentData = studentSnap.data() as UserData;
+        if (!studentRef.exists()) return { error: 'Student not found.' };
+        const studentData = studentRef.data() as UserData;
+        
+        // Validate schedule conflicts
+        for (const enrolledClass of studentEnrolledClasses) {
+             const existingInterval = { start: parseISO(enrolledClass.startDate), end: parseISO(enrolledClass.endDate) };
+             const newInterval = { start: parseISO(classData.startDate), end: parseISO(classData.endDate) };
+             if (areIntervalsOverlapping(existingInterval, newInterval)) {
+                 return { error: `Scheduling conflict: This class overlaps with '${enrolledClass.courseName}' which runs from ${enrolledClass.startDate} to ${enrolledClass.endDate}.` };
+             }
+        }
+        
+        // Validate grade progression
+        const gradeSequence = ['E', 'D', 'C', 'B', 'A', 'AR'];
+        if (studentEnrolledClasses.length > 0) {
+            studentEnrolledClasses.sort((a, b) => parseISO(b.endDate).getTime() - parseISO(a.endDate).getTime());
+            const lastClass = studentEnrolledClasses[0];
+            const lastGradeCode = lastClass.courseCode?.toUpperCase();
+            const newGradeCode = classData.courseCode?.toUpperCase();
+
+            if (lastGradeCode && newGradeCode && gradeSequence.includes(lastGradeCode) && gradeSequence.includes(newGradeCode)) {
+                const lastGradeIndex = gradeSequence.indexOf(lastGradeCode);
+                const newGradeIndex = gradeSequence.indexOf(newGradeCode);
+
+                if (newGradeIndex <= lastGradeIndex) {
+                    return { error: `Invalid grade progression: Cannot enroll in Grade '${newGradeCode}' after Grade '${lastGradeCode}'.` };
+                }
+            }
+        }
+        
+        // --- Enrollment Logic ---
+        const batch = writeBatch(firestore);
 
         // Add student to class
         const newEnrolledStudent: EnrolledStudent = {
@@ -407,6 +437,9 @@ export async function enrollStudent(classId: string, prevState: ClassActionState
         return { message: `${studentData.name} enrolled successfully.${psiraFeeMessage}` };
     } catch (e) {
         console.error('Error enrolling student:', e);
+        if (e instanceof Error) {
+            return { error: e.message };
+        }
         return { error: 'An unexpected error occurred.' };
     }
 }
@@ -484,11 +517,18 @@ export async function unenrollStudent(classId: string, studentId: string): Promi
 export async function getClassesForStudent(studentId: string): Promise<ClassData[]> {
     if (!studentId) return [];
     try {
-        const allClasses = await getClasses(); // This function already exists and gets all classes
-        const studentClasses = allClasses.filter(cls => 
-            cls.enrolledStudents?.some(s => s.studentId === studentId)
-        );
+        const classesRef = collection(firestore, 'classes');
+        const q = query(classesRef, where('enrolledStudents', 'array-contains-any', [{ studentId }]));
+        
+        const qSnapshot = await getDocs(query(collection(firestore, 'classes'), where('enrolledStudents', 'array-contains-any', [{studentId: studentId}])));
+
+        const studentClasses = (await getDocs(
+            query(collection(firestore, "classes"))
+        )).docs.map(d => ({id: d.id, ...d.data()}) as ClassData)
+        .filter(d => d.enrolledStudents.find(s => s.studentId === studentId));
+        
         return studentClasses;
+
     } catch (e) {
         console.error('Error fetching classes for student:', e);
         return [];
@@ -552,7 +592,10 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
             if (i > 0) {
                 const previousClass = fullEnrollmentPlan[i - 1];
 
-                if (isAfter(parseISO(previousClass.endDate), parseISO(currentClass.startDate))) {
+                if (areIntervalsOverlapping(
+                    { start: parseISO(previousClass.startDate), end: parseISO(previousClass.endDate) },
+                    { start: parseISO(currentClass.startDate), end: parseISO(currentClass.endDate) }
+                )) {
                     return { error: `Scheduling conflict: '${currentClass.courseName}' starts before '${previousClass.courseName}' ends.` };
                 }
 
