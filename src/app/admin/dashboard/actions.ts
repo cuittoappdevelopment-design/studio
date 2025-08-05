@@ -311,6 +311,92 @@ export async function addStudentRoleToUser(userId: string): Promise<UserState> {
     }
 }
 
+const importedUserSchema = z.object({
+    firstName: z.string(),
+    surname: z.string(),
+    email: z.string().email(),
+    password: z.string().min(6).optional(),
+    identityNumber: z.string().optional(),
+    address: z.string().optional(),
+    cellNumber: z.string().optional(),
+});
+const importedUsersArraySchema = z.array(importedUserSchema);
+
+export async function importUsers(data: any[], role: 'student' | 'employee'): Promise<{message?: string; error?: string}> {
+    const validation = importedUsersArraySchema.safeParse(data);
+    if (!validation.success) {
+        console.error("Import validation error:", validation.error.flatten());
+        return { error: 'The provided data has an invalid structure. Please check the file and try again.' };
+    }
+
+    const usersToImport = validation.data;
+    let successCount = 0;
+    let errorCount = 0;
+    const errors: string[] = [];
+
+    const usersRef = collection(firestore, 'users');
+
+    for (const [index, user] of usersToImport.entries()) {
+        try {
+            const name = `${user.firstName} ${user.surname}`;
+            const emailQuery = query(usersRef, where('email', '==', user.email));
+            const emailSnapshot = await getDocs(emailQuery);
+            const existingUserDoc = emailSnapshot.empty ? null : emailSnapshot.docs[0];
+
+            if (existingUserDoc) {
+                // Update existing user
+                const existingUserData = existingUserDoc.data();
+                if (existingUserData.roles && existingUserData.roles.includes(role)) {
+                    continue; // Skip if already has this role
+                }
+                 await updateDoc(existingUserDoc.ref, { roles: arrayUnion(role), ...user });
+            } else {
+                // Create new user
+                if (!user.password) {
+                    throw new Error(`Password is required for new user at row ${index + 2} (${user.email}).`);
+                }
+                const baseData = {
+                    name,
+                    ...user,
+                    roles: [role, 'user']
+                }
+
+                if (role === 'student') {
+                    const year = new Date().getFullYear();
+                    const prefix = `Stu${year}`;
+                    const studentsQuery = query(collection(firestore, 'users'), where('studentNumber', '>=', `${prefix}0000`), where('studentNumber', '<', `Stu${year + 1}0000`), orderBy('studentNumber', 'desc'), limit(1));
+                    const studentsSnapshot = await getDocs(studentsQuery);
+                    let newStudentNumber;
+                    if (studentsSnapshot.empty) {
+                        newStudentNumber = `${prefix}0001`;
+                    } else {
+                        const lastStudentNumber = studentsSnapshot.docs[0].data().studentNumber;
+                        const lastSequence = parseInt(lastStudentNumber.substring(7), 10);
+                        newStudentNumber = `${prefix}${(lastSequence + 1).toString().padStart(4, '0')}`;
+                    }
+                    await addDoc(usersRef, { ...baseData, studentNumber: newStudentNumber });
+                } else {
+                    // Logic for employee number generation if needed
+                     await addDoc(usersRef, baseData);
+                }
+            }
+            successCount++;
+        } catch (e: any) {
+            errorCount++;
+            errors.push(`Row ${index + 2}: ${e.message}`);
+        }
+    }
+
+    revalidatePath('/admin/dashboard/users');
+    revalidatePath('/admin/dashboard/students');
+
+    if (errorCount > 0) {
+        return { error: `Import finished with errors. ${successCount} records imported, ${errorCount} failed. Errors: ${errors.slice(0, 3).join(', ')}...`};
+    }
+    
+    return { message: `Successfully imported ${successCount} user records.` };
+}
+
 
 export type UserData = {
   id: string;
@@ -582,5 +668,3 @@ export async function getDashboardStats(): Promise<DashboardStats> {
         };
     }
 }
-
-    
