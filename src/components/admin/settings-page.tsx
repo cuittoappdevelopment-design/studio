@@ -5,8 +5,7 @@ import * as React from 'react';
 import { useState, useEffect, useActionState, useRef } from 'react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Users, Undo2, MinusCircle, History, AlertTriangle, Loader2 } from 'lucide-react';
-import Link from 'next/link';
+import { AlertTriangle, Loader2 } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -51,7 +50,7 @@ function ActionCard({ title, description, buttonText, action, onActionSuccess }:
   onActionSuccess: (message: string) => void;
 }) {
   const [isOpen, setIsOpen] = useState(false);
-  const [state, formAction, isPending] = useActionState(action, initialActionState);
+  const [state, formAction] = useActionState(action, initialActionState);
   const { toast } = useToast();
   const stateRef = useRef(initialActionState);
 
@@ -90,8 +89,8 @@ function ActionCard({ title, description, buttonText, action, onActionSuccess }:
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <form action={formAction}>
-              <AlertDialogAction type="submit" disabled={isPending}>
-                {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              <AlertDialogAction type="submit" disabled={stateRef.current === state && state?.message !== undefined}>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin hidden" />
                 Yes, proceed
               </AlertDialogAction>
             </form>
@@ -116,33 +115,6 @@ export default function AdminSettingsPage({ isAdmin }: { isAdmin: boolean }) {
 
   return (
     <div className="space-y-8">
-        <div className="flex flex-wrap items-center gap-2">
-            <Button asChild variant="outline">
-                <Link href="/admin/dashboard/settings/roles">
-                    <Users className="mr-2 h-4 w-4" />
-                    View Roles & Responsibilities
-                </Link>
-            </Button>
-             <Button asChild variant="outline">
-                <Link href="/admin/dashboard/settings/refund-deductions">
-                    <Undo2 className="mr-2 h-4 w-4" />
-                    Refund Deductions
-                </Link>
-            </Button>
-            <Button asChild variant="outline">
-                <Link href="/admin/dashboard/settings/deductions">
-                    <MinusCircle className="mr-2 h-4 w-4" />
-                    Manage Deductions
-                </Link>
-            </Button>
-             <Button asChild variant="outline">
-                <Link href="/admin/dashboard/settings/logs">
-                    <History className="mr-2 h-4 w-4" />
-                    Audit Log Settings
-                </Link>
-            </Button>
-        </div>
-
         <Card className="border-destructive">
             <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-destructive">
