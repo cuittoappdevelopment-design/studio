@@ -4,7 +4,7 @@
 
 import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
-import { doc, getDoc, setDoc, Timestamp, collection, getDocs, writeBatch, updateDoc, deleteField } from 'firebase/firestore';
+import { doc, getDoc, setDoc, Timestamp, collection, getDocs, writeBatch, updateDoc, deleteField, deleteDoc } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
 import { logAction } from '@/lib/logger';
 
@@ -284,6 +284,53 @@ export async function updateLogSettings(prevState: LogSettingsState, formData: F
     }
 }
 
+async function deleteCollection(collectionName: string): Promise<number> {
+    const collectionRef = collection(firestore, collectionName);
+    const snapshot = await getDocs(collectionRef);
+    if (snapshot.empty) {
+        return 0;
+    }
+
+    const batch = writeBatch(firestore);
+    snapshot.docs.forEach(doc => {
+        batch.delete(doc.ref);
+    });
+    await batch.commit();
+    return snapshot.size;
+}
+
+async function handleClearAction(
+    formData: FormData,
+    collectionNames: string[],
+    actionName: string
+): Promise<ActionState> {
+  const actorEmail = formData.get('actorEmail') as string | null;
+  const actorName = formData.get('actorName') as string | null;
+  const actorId = formData.get('actorId') as string | null;
+
+  try {
+    let totalDeleted = 0;
+    for (const name of collectionNames) {
+      totalDeleted += await deleteCollection(name);
+    }
+    
+    const message = `Successfully deleted ${totalDeleted} record(s) from ${collectionNames.join(', ')}.`;
+
+    await logAction({
+        action: 'clear_data',
+        user: { id: actorId, email: actorEmail, name: actorName },
+        details: `Cleared ${actionName}: ${message}`,
+    });
+    
+    revalidatePath('/admin/dashboard');
+
+    return { message };
+  } catch (e) {
+    console.error(`Error clearing ${actionName}:`, e);
+    return { error: `An unexpected error occurred while clearing ${actionName}.` };
+  }
+}
+
 export async function clearGeneralUsers(prevState: ActionState, formData: FormData): Promise<ActionState> {
   const actorEmail = formData.get('actorEmail') as string | null;
   const actorName = formData.get('actorName') as string | null;
@@ -417,3 +464,42 @@ export async function clearEmployees(prevState: ActionState, formData: FormData)
     return { error: 'An unexpected error occurred while clearing employees.' };
   }
 }
+
+export async function clearClassDetails(prevState: ActionState, formData: FormData): Promise<ActionState> {
+    return handleClearAction(formData, ['classes'], 'Class Details');
+}
+
+export async function clearCourseDetails(prevState: ActionState, formData: FormData): Promise<ActionState> {
+    return handleClearAction(formData, ['courses', 'coursePrices'], 'Course Details');
+}
+
+export async function clearFinanceHistory(prevState: ActionState, formData: FormData): Promise<ActionState> {
+    return handleClearAction(formData, ['payments', 'refunds', 'psiraSubmissions'], 'Finance History');
+}
+
+export async function clearSampleDocs(prevState: ActionState, formData: FormData): Promise<ActionState> {
+    return handleClearAction(formData, ['sampleDocuments'], 'Sample Documents');
+}
+
+export async function clearCompanyDetails(prevState: ActionState, formData: FormData): Promise<ActionState> {
+  const actorEmail = formData.get('actorEmail') as string | null;
+  const actorName = formData.get('actorName') as string | null;
+  const actorId = formData.get('actorId') as string | null;
+
+  try {
+    await deleteDoc(doc(firestore, 'settings', 'companyDetails'));
+
+     await logAction({
+        action: 'clear_data',
+        user: { id: actorId, email: actorEmail, name: actorName },
+        details: 'Cleared Company Details.',
+    });
+
+    revalidatePath('/admin/dashboard/company');
+    return { message: 'Successfully cleared company details.' };
+  } catch (e) {
+    console.error('Error clearing company details:', e);
+    return { error: 'An unexpected error occurred while clearing company details.' };
+  }
+}
+

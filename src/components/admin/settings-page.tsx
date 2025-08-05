@@ -21,6 +21,11 @@ import {
     clearStudents,
     clearEmployees,
     clearGeneralUsers,
+    clearClassDetails,
+    clearCourseDetails,
+    clearFinanceHistory,
+    clearCompanyDetails,
+    clearSampleDocs,
     type ActionState
 } from '@/app/admin/dashboard/settings/actions';
 import { useToast } from '@/hooks/use-toast';
@@ -54,27 +59,35 @@ function ActionCard({ title, description, buttonText, action, onActionSuccess }:
   const [state, formAction] = useActionState(action, initialActionState);
   const [actor, setActor] = useState({ id: '', name: '', email: '' });
   const { toast } = useToast();
+  const submittedRef = useRef(false);
 
   useEffect(() => {
     const email = localStorage.getItem('loggedInUserEmail');
     if (email) {
-      // In a real app, you might fetch more user details from this email
-      // For now, email is sufficient for logging.
       setActor({ id: email, name: email, email });
     }
   }, []);
 
   useEffect(() => {
-    if (state.message) {
-      toast({ title: 'Success', description: state.message });
-      onActionSuccess(state.message);
-      setIsOpen(false);
-    }
-    if (state.error) {
-      toast({ variant: 'destructive', title: 'Error', description: state.error });
-      setIsOpen(false);
+    if (submittedRef.current) {
+        if (state.message) {
+            toast({ title: 'Success', description: state.message });
+            onActionSuccess(state.message);
+            setIsOpen(false);
+        }
+        if (state.error) {
+            toast({ variant: 'destructive', title: 'Error', description: state.error });
+            setIsOpen(false);
+        }
+        submittedRef.current = false; // Reset after handling
     }
   }, [state, toast, onActionSuccess]);
+
+  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    submittedRef.current = true;
+    formAction(new FormData(event.currentTarget));
+  };
+
 
   return (
     <div className="flex items-center justify-between p-4 border rounded-lg">
@@ -87,7 +100,7 @@ function ActionCard({ title, description, buttonText, action, onActionSuccess }:
           {buttonText}
         </Button>
         <AlertDialogContent>
-          <form action={formAction}>
+          <form onSubmit={(e) => { e.preventDefault(); handleSubmit(e); }}>
             <input type="hidden" name="actorId" value={actor.id} />
             <input type="hidden" name="actorName" value={actor.name} />
             <input type="hidden" name="actorEmail" value={actor.email} />
@@ -112,7 +125,6 @@ function ActionCard({ title, description, buttonText, action, onActionSuccess }:
 export default function AdminSettingsPage({ isAdmin }: { isAdmin: boolean }) {
   
   const handleActionSuccess = (message: string) => {
-    // This could trigger a re-fetch of data if needed, but for now a toast is enough.
     console.log('Action successful:', message);
   };
 
@@ -134,14 +146,14 @@ export default function AdminSettingsPage({ isAdmin }: { isAdmin: boolean }) {
             <CardContent className="space-y-4">
                  <ActionCard
                     title="Clear All General Users"
-                    description="Deletes all users who only have the 'user' role. This is useful for clearing out test or non-student/employee accounts."
+                    description="Deletes all users who only have the 'user' role. Useful for clearing out test accounts."
                     buttonText="Clear General Users"
                     action={clearGeneralUsers}
                     onActionSuccess={handleActionSuccess}
                 />
                  <ActionCard
                     title="Clear All Students"
-                    description="Removes the 'student' role and all student-specific data (e.g. student number) from every user. User accounts will NOT be deleted."
+                    description="Removes the 'student' role and all student-specific data from every user. User accounts will NOT be deleted."
                     buttonText="Clear Students"
                     action={clearStudents}
                     onActionSuccess={handleActionSuccess}
@@ -151,6 +163,41 @@ export default function AdminSettingsPage({ isAdmin }: { isAdmin: boolean }) {
                     description="Removes the 'employee' role and all employee-specific data from every user. User accounts will NOT be deleted."
                     buttonText="Clear Employees"
                     action={clearEmployees}
+                    onActionSuccess={handleActionSuccess}
+                />
+                 <ActionCard
+                    title="Clear All Classes"
+                    description="Deletes all scheduled classes. This does not affect enrolled students' profiles."
+                    buttonText="Clear Classes"
+                    action={clearClassDetails}
+                    onActionSuccess={handleActionSuccess}
+                />
+                <ActionCard
+                    title="Clear All Courses"
+                    description="Deletes all master courses and their price history. This can have wide-ranging effects."
+                    buttonText="Clear Courses"
+                    action={clearCourseDetails}
+                    onActionSuccess={handleActionSuccess}
+                />
+                <ActionCard
+                    title="Clear Finance History"
+                    description="Deletes all payments, refunds, and PSIRA submission records. This will reset all student balances."
+                    buttonText="Clear Finance History"
+                    action={clearFinanceHistory}
+                    onActionSuccess={handleActionSuccess}
+                />
+                 <ActionCard
+                    title="Clear Company Details"
+                    description="Deletes your company's information (name, logo, contact details) from the system."
+                    buttonText="Clear Company Details"
+                    action={clearCompanyDetails}
+                    onActionSuccess={handleActionSuccess}
+                />
+                <ActionCard
+                    title="Clear Sample Documents"
+                    description="Deletes all uploaded sample documents from the reports section."
+                    buttonText="Clear Sample Docs"
+                    action={clearSampleDocs}
                     onActionSuccess={handleActionSuccess}
                 />
             </CardContent>
