@@ -7,10 +7,10 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Loader2, UserPlus, AlertCircle, CheckCircle, Camera, Upload, Eye, Printer, FileBadge, FileUp } from 'lucide-react';
+import { Loader2, UserPlus, AlertCircle, CheckCircle, Camera, Upload, Eye, Printer, FileBadge } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { addUser, importUsers, type UserState } from '@/app/admin/dashboard/actions';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { addUser, type UserState } from '@/app/admin/dashboard/actions';
 import { scanId, type ScanIdOutput } from '@/ai/flows/id-scanner';
 import { Textarea } from '../ui/textarea';
 import { useToast } from '@/hooks/use-toast';
@@ -23,8 +23,7 @@ import {
 import { Slider } from '@/components/ui/slider';
 import { PasswordInput } from '../ui/password-input';
 import type { PsiraReportPrice } from '@/app/admin/dashboard/psira-prices/actions';
-import * as XLSX from 'xlsx';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../ui/table';
+
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -235,128 +234,6 @@ function UserForm({
   )
 }
 
-function ImportDialog({ onImportSuccess }: { onImportSuccess: () => void}) {
-    const { toast } = useToast();
-    const [isOpen, setIsOpen] = useState(false);
-    const [isParsing, setIsParsing] = useState(false);
-    const [isImporting, setIsImporting] = useState(false);
-    const [error, setError] = useState<string | null>(null);
-    const [parsedData, setParsedData] = useState<any[]>([]);
-    const fileInputRef = useRef<HTMLInputElement>(null);
-
-    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-
-        setIsParsing(true);
-        setError(null);
-        setParsedData([]);
-
-        const reader = new FileReader();
-        reader.onload = (event) => {
-            try {
-                const data = new Uint8Array(event.target?.result as ArrayBuffer);
-                const workbook = XLSX.read(data, { type: 'array' });
-                const sheetName = workbook.SheetNames[0];
-                const worksheet = workbook.Sheets[sheetName];
-                const json = XLSX.utils.sheet_to_json(worksheet);
-                setParsedData(json);
-                 if (json.length === 0) {
-                    setError("The selected file is empty or in an incorrect format.");
-                }
-            } catch (err) {
-                setError("Failed to parse the file. Please ensure it's a valid Excel file.");
-                console.error(err);
-            } finally {
-                setIsParsing(false);
-            }
-        };
-        reader.onerror = () => {
-            setError("Failed to read the file.");
-            setIsParsing(false);
-        }
-        reader.readAsArrayBuffer(file);
-    };
-    
-    const handleImport = async () => {
-        if (parsedData.length === 0) return;
-        setIsImporting(true);
-        setError(null);
-
-        const result = await importUsers(parsedData, 'student');
-        
-        if (result.error) {
-            setError(result.error);
-        } else {
-            toast({
-                title: 'Import Complete',
-                description: result.message,
-            });
-            onImportSuccess();
-            setIsOpen(false);
-        }
-        setIsImporting(false);
-    };
-    
-    const expectedHeaders = ["firstName", "surname", "email", "password", "identityNumber", "address", "cellNumber"];
-    const actualHeaders = parsedData.length > 0 ? Object.keys(parsedData[0]) : [];
-    const missingHeaders = expectedHeaders.filter(h => !actualHeaders.includes(h));
-
-    return (
-        <Dialog open={isOpen} onOpenChange={setIsOpen}>
-            <DialogTrigger asChild>
-                <Button variant="outline"><FileUp className="mr-2 h-4 w-4" /> Import Students</Button>
-            </DialogTrigger>
-            <DialogContent className="max-w-4xl">
-                <DialogHeader>
-                    <DialogTitle>Import Students from File</DialogTitle>
-                    <DialogDescription>Upload an Excel (.xlsx) file. The first sheet should contain student data with headers: {expectedHeaders.join(', ')}. 'password' is only required for new users.</DialogDescription>
-                </DialogHeader>
-                 {error && <Alert variant="destructive"><AlertCircle className="h-4 w-4" /><AlertTitle>Error</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
-                <div className="space-y-4">
-                    <Input type="file" accept=".xlsx" ref={fileInputRef} onChange={handleFileChange} disabled={isParsing || isImporting} />
-                    {isParsing && <div className="flex items-center text-sm text-muted-foreground"><Loader2 className="mr-2 h-4 w-4 animate-spin" />Parsing file...</div>}
-
-                    {parsedData.length > 0 && (
-                        <div className="space-y-4">
-                            {missingHeaders.length > 0 && (
-                                <Alert variant="destructive">
-                                    <AlertCircle className="h-4 w-4" />
-                                    <AlertTitle>Missing Columns</AlertTitle>
-                                    <AlertDescription>Your file is missing the following required columns: {missingHeaders.join(', ')}</AlertDescription>
-                                </Alert>
-                            )}
-                            <p>Found {parsedData.length} records. Here's a preview of the first 5:</p>
-                            <div className="max-h-64 overflow-y-auto border rounded-md">
-                                <Table>
-                                    <TableHeader>
-                                        <TableRow>
-                                            {expectedHeaders.map(h => <TableHead key={h}>{h}</TableHead>)}
-                                        </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {parsedData.slice(0, 5).map((row, i) => (
-                                            <TableRow key={i}>
-                                                {expectedHeaders.map(h => <TableCell key={h}>{row[h]}</TableCell>)}
-                                            </TableRow>
-                                        ))}
-                                    </TableBody>
-                                </Table>
-                            </div>
-                        </div>
-                    )}
-                </div>
-                <DialogFooter>
-                    <Button variant="ghost" onClick={() => setIsOpen(false)} disabled={isImporting}>Cancel</Button>
-                    <Button onClick={handleImport} disabled={isParsing || isImporting || parsedData.length === 0 || missingHeaders.length > 0}>
-                        {isImporting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileUp className="mr-2 h-4 w-4" />}
-                        Import {parsedData.length > 0 ? parsedData.length : ''} Records
-                    </Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
-    )
-}
 
 interface StudentManagementProps {
     onStudentAdded: () => void;
@@ -517,7 +394,6 @@ export default function StudentManagement({ onStudentAdded, currentPsiraPrice }:
                 <UserPlus className="mr-2 h-4 w-4" />
                 Add New Student
             </Button>
-            <ImportDialog onImportSuccess={onStudentAdded} />
         </div>
     );
   }

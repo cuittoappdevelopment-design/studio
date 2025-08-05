@@ -18,7 +18,7 @@ import {
   SidebarTrigger,
   useSidebar,
 } from '@/components/ui/sidebar';
-import { User, Building, LogOut, Users, Settings, Briefcase, BookCopy, Presentation, Landmark, LayoutDashboard, UserPlus, FileText, Wallet, History } from 'lucide-react';
+import { User, Building, LogOut, Users, Settings, Briefcase, BookCopy, Presentation, Landmark, LayoutDashboard, UserPlus, FileText, Wallet, History, Upload } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { logout } from './actions';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -70,6 +70,7 @@ function DashboardNav({ companyDetails, role }: { companyDetails: CompanyDetails
     { href: '/admin/dashboard/enrollment', icon: <UserPlus />, label: 'Student Enrollment', roles: ['admin', 'supervisor', 'admin_clerk'] },
     { href: '/admin/dashboard/finance', icon: <Landmark />, label: 'Finance Management', roles: ['admin'] },
     { href: '/admin/dashboard/reports', icon: <FileText />, label: 'Reports', roles: ['admin', 'supervisor'] },
+    { href: '/admin/dashboard/imports', icon: <Upload />, label: 'Imports', roles: ['admin', 'supervisor'] },
     { href: '/admin/dashboard/logs', icon: <History />, label: 'System Logs', roles: ['admin'] },
     { href: '/admin/dashboard/company', icon: <Briefcase />, label: 'Company', roles: ['admin'] },
     { href: '/admin/dashboard/settings', icon: <Settings />, label: 'Settings', roles: ['admin'] },
