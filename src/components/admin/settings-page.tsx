@@ -1,11 +1,9 @@
 
-
 'use client';
 
 import * as React from 'react';
-import { useState, useEffect, useActionState } from 'react';
+import { useState, useEffect, useActionState, useRef } from 'react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import { Users, Undo2, MinusCircle, History, AlertTriangle, Loader2 } from 'lucide-react';
 import Link from 'next/link';
@@ -53,19 +51,22 @@ function ActionCard({ title, description, buttonText, action, onActionSuccess }:
   onActionSuccess: (message: string) => void;
 }) {
   const [isOpen, setIsOpen] = useState(false);
-  // We need a separate dispatch function to reset the state.
   const [state, formAction, isPending] = useActionState(action, initialActionState);
   const { toast } = useToast();
+  const stateRef = useRef(initialActionState);
 
   useEffect(() => {
-    if (state.message) {
+    // Only show toast if the state has genuinely updated with a new message or error
+    if (state.message && state.message !== stateRef.current.message) {
         toast({ title: 'Success', description: state.message });
         onActionSuccess(state.message);
         setIsOpen(false);
+        stateRef.current = state; // Mark this state as seen
     }
-    if (state.error) {
+    if (state.error && state.error !== stateRef.current.error) {
         toast({ variant: 'destructive', title: 'Error', description: state.error });
         setIsOpen(false);
+        stateRef.current = state; // Mark this state as seen
     }
   }, [state, toast, onActionSuccess]);
 
@@ -103,16 +104,15 @@ function ActionCard({ title, description, buttonText, action, onActionSuccess }:
 
 
 export default function AdminSettingsPage({ isAdmin }: { isAdmin: boolean }) {
-  const { toast } = useToast();
-  
-  if (!isAdmin) {
-    return <AccessDeniedCard />;
-  }
   
   const handleActionSuccess = (message: string) => {
     // This could trigger a re-fetch of data if needed, but for now a toast is enough.
     console.log('Action successful:', message);
   };
+
+  if (!isAdmin) {
+    return <AccessDeniedCard />;
+  }
 
   return (
     <div className="space-y-8">
@@ -179,4 +179,3 @@ export default function AdminSettingsPage({ isAdmin }: { isAdmin: boolean }) {
       </div>
   );
 }
-
