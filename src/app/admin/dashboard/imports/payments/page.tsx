@@ -5,8 +5,11 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
 import PaymentsImportForm from '@/components/admin/imports/payments-import-form';
+import { useRouter } from 'next/navigation';
 
 export default function ImportPaymentsPage() {
+    const router = useRouter();
+    
     return (
         <div className="p-4 md:p-8">
             <div className="max-w-4xl mx-auto space-y-8">
@@ -26,7 +29,7 @@ export default function ImportPaymentsPage() {
                     </p>
                 </div>
                 
-                <PaymentsImportForm />
+                <PaymentsImportForm router={router} />
             </div>
         </div>
     );

@@ -12,7 +12,7 @@ import { FileSpreadsheet, FileUp, Loader2, AlertCircle } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { importPayments, type PaymentsImportState } from '@/app/admin/dashboard/imports/actions';
 import { useToast } from '@/hooks/use-toast';
-import { useRouter } from 'next/navigation';
+import type { AppRouterInstance } from 'next/dist/shared/lib/app-router-context.shared-runtime';
 import { Separator } from '@/components/ui/separator';
 
 const initialState: PaymentsImportState = {
@@ -22,9 +22,8 @@ const initialState: PaymentsImportState = {
 
 const expectedPaymentHeaders = ["studentNumber", "amount", "paymentDate", "paymentMethod", "bankReference", "companyReference", "notes"];
 
-export default function PaymentsImportForm() {
+export default function PaymentsImportForm({ router }: { router: AppRouterInstance }) {
     const { toast } = useToast();
-    const router = useRouter();
     const [isParsing, setIsParsing] = useState(false);
     const [parsedData, setParsedData] = useState<any[]>([]);
     const [fileError, setFileError] = useState<string | null>(null);
@@ -63,9 +62,8 @@ export default function PaymentsImportForm() {
                 const workbook = XLSX.read(data, { type: 'array', cellDates: true });
                 const sheetName = workbook.SheetNames[0];
                 const worksheet = workbook.Sheets[sheetName];
-                // Convert dates to YYYY-MM-DD format strings
                 const json = XLSX.utils.sheet_to_json(worksheet, {
-                     raw: false, // Use formatted text
+                     raw: false,
                      dateNF: 'yyyy-mm-dd'
                 });
                 
