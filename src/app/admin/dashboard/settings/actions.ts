@@ -4,7 +4,7 @@
 
 import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
-import { doc, getDoc, setDoc, Timestamp } from 'firebase/firestore';
+import { doc, getDoc, setDoc, Timestamp, collection, getDocs, writeBatch, updateDoc, deleteField } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
 
 // --- Default Data ---
@@ -115,6 +115,11 @@ export type LogSettingsState = {
   message?: string | null;
   error?: string | null;
 }
+
+export type ActionState = {
+  message?: string;
+  error?: string;
+};
 
 
 // --- Server Actions ---
@@ -276,4 +281,90 @@ export async function updateLogSettings(prevState: LogSettingsState, formData: F
         }
         return { error: "An unexpected error occurred." };
     }
+}
+
+async function deleteUsersByRole(roleFilter: (roles: string[]) => boolean, successMessage: string): Promise<ActionState> {
+  try {
+    const usersRef = collection(firestore, 'users');
+    const snapshot = await getDocs(usersRef);
+    const batch = writeBatch(firestore);
+    let count = 0;
+
+    snapshot.docs.forEach((doc) => {
+      const roles = doc.data().roles || [];
+      if (roleFilter(roles)) {
+        batch.delete(doc.ref);
+        count++;
+      }
+    });
+
+    if (count === 0) {
+      return { message: 'No matching users found to delete.' };
+    }
+
+    await batch.commit();
+    revalidatePath('/admin/dashboard/users');
+    return { message: `Successfully deleted ${count} ${successMessage}.` };
+  } catch (e) {
+    console.error(`Error clearing ${successMessage}:`, e);
+    return { error: 'An unexpected error occurred.' };
+  }
+}
+
+async function clearUsersByRole(
+  roleToRemove: 'student' | 'employee', 
+  fieldsToUnset: Record<string, any>, 
+  successMessage: string
+): Promise<ActionState> {
+  try {
+    const usersRef = collection(firestore, 'users');
+    const snapshot = await getDocs(usersRef);
+    const batch = writeBatch(firestore);
+    let count = 0;
+
+    snapshot.docs.forEach((doc) => {
+      const roles = doc.data().roles || [];
+      if (roles.includes(roleToRemove)) {
+        const newRoles = roles.filter((r: string) => r !== roleToRemove);
+        batch.update(doc.ref, { roles: newRoles, ...fieldsToUnset });
+        count++;
+      }
+    });
+
+    if (count === 0) {
+      return { message: 'No matching users found to clear.' };
+    }
+
+    await batch.commit();
+    revalidatePath('/admin/dashboard/users');
+    revalidatePath('/admin/dashboard/students');
+    revalidatePath('/admin/dashboard/employees');
+    return { message: `Successfully cleared ${count} ${successMessage}.` };
+  } catch (e) {
+    console.error(`Error clearing ${successMessage}:`, e);
+    return { error: 'An unexpected error occurred.' };
+  }
+}
+
+export async function clearGeneralUsers(): Promise<ActionState> {
+  return deleteUsersByRole(
+    (roles) => roles.length === 1 && roles[0] === 'user',
+    'general users'
+  );
+}
+
+export async function clearStudents(): Promise<ActionState> {
+  return clearUsersByRole(
+    'student', 
+    { studentNumber: deleteField(), address: deleteField(), cellNumber: deleteField() },
+    'students'
+  );
+}
+
+export async function clearEmployees(): Promise<ActionState> {
+  return clearUsersByRole(
+    'employee',
+    { employeeNumber: deleteField(), payrollNumber: deleteField(), isInstructor: deleteField(), isManager: deleteField(), isTrainingManager: deleteField(), isClerk: deleteField() },
+    'employees'
+  );
 }
