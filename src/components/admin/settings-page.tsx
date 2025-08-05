@@ -53,8 +53,8 @@ function ActionCard({ title, description, buttonText, action, onActionSuccess }:
   onActionSuccess: (message: string) => void;
 }) {
   const [isOpen, setIsOpen] = useState(false);
-  const [state, formAction] = useActionState(action, initialActionState);
-  const [isPending, startTransition] = React.useTransition();
+  // We need a separate dispatch function to reset the state.
+  const [state, formAction, isPending] = useActionState(action, initialActionState);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -88,7 +88,7 @@ function ActionCard({ title, description, buttonText, action, onActionSuccess }:
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <form action={() => startTransition(() => formAction())}>
+            <form action={formAction}>
               <AlertDialogAction type="submit" disabled={isPending}>
                 {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Yes, proceed
@@ -179,3 +179,4 @@ export default function AdminSettingsPage({ isAdmin }: { isAdmin: boolean }) {
       </div>
   );
 }
+
