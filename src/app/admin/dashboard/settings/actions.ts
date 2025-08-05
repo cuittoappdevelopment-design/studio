@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
 import { doc, getDoc, setDoc, Timestamp, collection, getDocs, writeBatch, updateDoc, deleteField } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
+import { logAction } from '@/lib/logger';
 
 // --- Default Data ---
 const defaultPermissions = [
@@ -283,7 +284,11 @@ export async function updateLogSettings(prevState: LogSettingsState, formData: F
     }
 }
 
-async function deleteUsersByRole(roleFilter: (roles: string[]) => boolean, successMessage: string): Promise<ActionState> {
+export async function clearGeneralUsers(prevState: ActionState, formData: FormData): Promise<ActionState> {
+  const actorEmail = formData.get('actorEmail') as string | null;
+  const actorName = formData.get('actorName') as string | null;
+  const actorId = formData.get('actorId') as string | null;
+
   try {
     const usersRef = collection(firestore, 'users');
     const snapshot = await getDocs(usersRef);
@@ -292,30 +297,37 @@ async function deleteUsersByRole(roleFilter: (roles: string[]) => boolean, succe
 
     snapshot.docs.forEach((doc) => {
       const roles = doc.data().roles || [];
-      if (roleFilter(roles)) {
+      if (roles.length === 1 && roles[0] === 'user') {
         batch.delete(doc.ref);
         count++;
       }
     });
 
     if (count === 0) {
-      return { message: 'No matching users found to delete.' };
+      return { message: 'No general users found to delete.' };
     }
 
     await batch.commit();
+
+    await logAction({
+        action: 'clear_data',
+        user: { id: actorId, email: actorEmail, name: actorName },
+        details: `Cleared ${count} general user account(s).`,
+    });
+
     revalidatePath('/admin/dashboard/users');
-    return { message: `Successfully deleted ${count} ${successMessage}.` };
+    return { message: `Successfully deleted ${count} general users.` };
   } catch (e) {
-    console.error(`Error clearing ${successMessage}:`, e);
-    return { error: 'An unexpected error occurred.' };
+    console.error('Error clearing general users:', e);
+    return { error: 'An unexpected error occurred while clearing general users.' };
   }
 }
 
-async function clearUsersByRole(
-  roleToRemove: 'student' | 'employee', 
-  fieldsToUnset: Record<string, any>, 
-  successMessage: string
-): Promise<ActionState> {
+export async function clearStudents(prevState: ActionState, formData: FormData): Promise<ActionState> {
+  const actorEmail = formData.get('actorEmail') as string | null;
+  const actorName = formData.get('actorName') as string | null;
+  const actorId = formData.get('actorId') as string | null;
+  
   try {
     const usersRef = collection(firestore, 'users');
     const snapshot = await getDocs(usersRef);
@@ -324,47 +336,84 @@ async function clearUsersByRole(
 
     snapshot.docs.forEach((doc) => {
       const roles = doc.data().roles || [];
-      if (roles.includes(roleToRemove)) {
-        const newRoles = roles.filter((r: string) => r !== roleToRemove);
-        batch.update(doc.ref, { roles: newRoles, ...fieldsToUnset });
+      if (roles.includes('student')) {
+        const newRoles = roles.filter((r: string) => r !== 'student');
+        batch.update(doc.ref, { 
+            roles: newRoles, 
+            studentNumber: deleteField(),
+            address: deleteField(),
+            cellNumber: deleteField()
+        });
         count++;
       }
     });
 
     if (count === 0) {
-      return { message: 'No matching users found to clear.' };
+      return { message: 'No students found to clear.' };
     }
 
     await batch.commit();
+
+    await logAction({
+        action: 'clear_data',
+        user: { id: actorId, email: actorEmail, name: actorName },
+        details: `Cleared ${count} student role(s).`,
+    });
+
     revalidatePath('/admin/dashboard/users');
     revalidatePath('/admin/dashboard/students');
-    revalidatePath('/admin/dashboard/employees');
-    return { message: `Successfully cleared ${count} ${successMessage}.` };
+    return { message: `Successfully cleared ${count} students.` };
   } catch (e) {
-    console.error(`Error clearing ${successMessage}:`, e);
-    return { error: 'An unexpected error occurred.' };
+    console.error('Error clearing students:', e);
+    return { error: 'An unexpected error occurred while clearing students.' };
   }
 }
 
-export async function clearGeneralUsers(): Promise<ActionState> {
-  return deleteUsersByRole(
-    (roles) => roles.length === 1 && roles[0] === 'user',
-    'general users'
-  );
-}
+export async function clearEmployees(prevState: ActionState, formData: FormData): Promise<ActionState> {
+  const actorEmail = formData.get('actorEmail') as string | null;
+  const actorName = formData.get('actorName') as string | null;
+  const actorId = formData.get('actorId') as string | null;
+  
+  try {
+    const usersRef = collection(firestore, 'users');
+    const snapshot = await getDocs(usersRef);
+    const batch = writeBatch(firestore);
+    let count = 0;
 
-export async function clearStudents(): Promise<ActionState> {
-  return clearUsersByRole(
-    'student', 
-    { studentNumber: deleteField(), address: deleteField(), cellNumber: deleteField() },
-    'students'
-  );
-}
+    snapshot.docs.forEach((doc) => {
+      const roles = doc.data().roles || [];
+      if (roles.includes('employee')) {
+        const newRoles = roles.filter((r: string) => r !== 'employee');
+        batch.update(doc.ref, { 
+            roles: newRoles, 
+            employeeNumber: deleteField(),
+            payrollNumber: deleteField(),
+            isInstructor: deleteField(),
+            isManager: deleteField(),
+            isTrainingManager: deleteField(),
+            isClerk: deleteField()
+        });
+        count++;
+      }
+    });
 
-export async function clearEmployees(): Promise<ActionState> {
-  return clearUsersByRole(
-    'employee',
-    { employeeNumber: deleteField(), payrollNumber: deleteField(), isInstructor: deleteField(), isManager: deleteField(), isTrainingManager: deleteField(), isClerk: deleteField() },
-    'employees'
-  );
+    if (count === 0) {
+      return { message: 'No employees found to clear.' };
+    }
+
+    await batch.commit();
+
+    await logAction({
+        action: 'clear_data',
+        user: { id: actorId, email: actorEmail, name: actorName },
+        details: `Cleared ${count} employee role(s).`,
+    });
+
+    revalidatePath('/admin/dashboard/users');
+    revalidatePath('/admin/dashboard/employees');
+    return { message: `Successfully cleared ${count} employees.` };
+  } catch (e) {
+    console.error('Error clearing employees:', e);
+    return { error: 'An unexpected error occurred while clearing employees.' };
+  }
 }

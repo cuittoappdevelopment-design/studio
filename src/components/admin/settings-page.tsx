@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import * as React from 'react';
@@ -46,26 +47,32 @@ function ActionCard({ title, description, buttonText, action, onActionSuccess }:
   title: string;
   description: string;
   buttonText: string;
-  action: () => Promise<ActionState>;
+  action: (prevState: ActionState, formData: FormData) => Promise<ActionState>;
   onActionSuccess: (message: string) => void;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [state, formAction] = useActionState(action, initialActionState);
+  const [actor, setActor] = useState({ id: '', name: '', email: '' });
   const { toast } = useToast();
-  const stateRef = useRef(initialActionState);
 
   useEffect(() => {
-    // Only show toast if the state has genuinely updated with a new message or error
-    if (state.message && state.message !== stateRef.current.message) {
-        toast({ title: 'Success', description: state.message });
-        onActionSuccess(state.message);
-        setIsOpen(false);
-        stateRef.current = state; // Mark this state as seen
+    const email = localStorage.getItem('loggedInUserEmail');
+    if (email) {
+      // In a real app, you might fetch more user details from this email
+      // For now, email is sufficient for logging.
+      setActor({ id: email, name: email, email });
     }
-    if (state.error && state.error !== stateRef.current.error) {
-        toast({ variant: 'destructive', title: 'Error', description: state.error });
-        setIsOpen(false);
-        stateRef.current = state; // Mark this state as seen
+  }, []);
+
+  useEffect(() => {
+    if (state.message) {
+      toast({ title: 'Success', description: state.message });
+      onActionSuccess(state.message);
+      setIsOpen(false);
+    }
+    if (state.error) {
+      toast({ variant: 'destructive', title: 'Error', description: state.error });
+      setIsOpen(false);
     }
   }, [state, toast, onActionSuccess]);
 
@@ -80,21 +87,21 @@ function ActionCard({ title, description, buttonText, action, onActionSuccess }:
           {buttonText}
         </Button>
         <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This action cannot be undone. This will permanently alter or delete data. Please confirm you wish to proceed.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <form action={formAction}>
-              <AlertDialogAction type="submit" disabled={stateRef.current === state && state?.message !== undefined}>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin hidden" />
-                Yes, proceed
-              </AlertDialogAction>
-            </form>
-          </AlertDialogFooter>
+          <form action={formAction}>
+            <input type="hidden" name="actorId" value={actor.id} />
+            <input type="hidden" name="actorName" value={actor.name} />
+            <input type="hidden" name="actorEmail" value={actor.email} />
+            <AlertDialogHeader>
+              <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This action cannot be undone. This will permanently alter or delete data. Please confirm you wish to proceed.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel type="button">Cancel</AlertDialogCancel>
+              <AlertDialogAction type="submit">Yes, proceed</AlertDialogAction>
+            </AlertDialogFooter>
+          </form>
         </AlertDialogContent>
       </AlertDialog>
     </div>
