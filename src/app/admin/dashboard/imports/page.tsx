@@ -3,7 +3,7 @@
 
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { ArrowRight, BookCheck, Users } from 'lucide-react';
+import { ArrowRight, BookCheck, Users, Wallet } from 'lucide-react';
 import Link from 'next/link';
 
 export default function ImportsPage() {
@@ -35,6 +35,23 @@ export default function ImportsPage() {
                                 <Button asChild variant="outline" size="sm">
                                     <Link href="/admin/dashboard/imports/students">
                                         Import Students <ArrowRight className="ml-2 h-4 w-4" />
+                                    </Link>
+                                </Button>
+                            </div>
+                        </div>
+                        
+                         <div className="flex items-center justify-between p-4 border rounded-lg gap-4">
+                            <div className="flex items-center gap-4 flex-grow">
+                                <Wallet className="h-6 w-6 text-primary" />
+                                <div>
+                                    <p className="font-semibold">Import Student Payments</p>
+                                    <p className="text-sm text-muted-foreground">Upload an Excel (.xlsx) file with student payment records.</p>
+                                </div>
+                            </div>
+                            <div className="flex items-center gap-2 flex-shrink-0">
+                                <Button asChild variant="outline" size="sm">
+                                    <Link href="/admin/dashboard/imports/payments">
+                                        Import Payments <ArrowRight className="ml-2 h-4 w-4" />
                                     </Link>
                                 </Button>
                             </div>

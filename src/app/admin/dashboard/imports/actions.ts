@@ -3,8 +3,9 @@
 
 import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
-import { collection, addDoc, getDocs, doc, writeBatch, query, where } from 'firebase/firestore';
+import { collection, addDoc, getDocs, doc, writeBatch, query, where, runTransaction } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
+import type { UserData } from '../../actions';
 
 const importedUserSchema = z.object({
     firstName: z.string(),
@@ -152,4 +153,93 @@ export async function importResults(classId: string, courseModules: { id: string
         }
         return { error: 'An unexpected error occurred.' };
     }
+}
+
+const ImportedPaymentSchema = z.object({
+  studentNumber: z.string().min(1, 'studentNumber is required.'),
+  amount: z.coerce.number().positive('Amount must be a positive number.'),
+  paymentDate: z.string().min(1, 'Payment date is required.'), // We expect YYYY-MM-DD string
+  paymentMethod: z.enum(['Cash', 'Card', 'Bank Transfer', 'Other']),
+  bankReference: z.string().optional().default(''),
+  companyReference: z.string().optional().default(''),
+  notes: z.string().optional().default(''),
+});
+const ImportedPaymentsArraySchema = z.array(ImportedPaymentSchema);
+
+export type PaymentsImportState = {
+  message?: string | null;
+  error?: string | null;
+  errors?: z.ZodIssue[];
+};
+
+export async function importPayments(data: any[]): Promise<PaymentsImportState> {
+    const validation = ImportedPaymentsArraySchema.safeParse(data);
+    if (!validation.success) {
+        console.error("Payment import validation error:", validation.error.flatten());
+        return { error: 'The provided data has an invalid structure. Please check the file and try again.' };
+    }
+
+    const paymentsToImport = validation.data;
+    let successCount = 0;
+    let errorCount = 0;
+    const errors: string[] = [];
+
+    const usersRef = collection(firestore, 'users');
+    const allStudentsSnap = await getDocs(query(usersRef, where('roles', 'array-contains', 'student')));
+    const studentMap = new Map(allStudentsSnap.docs.map(doc => [doc.data().studentNumber, { id: doc.id, ...doc.data() } as UserData]));
+
+    const batch = writeBatch(firestore);
+
+    for (const [index, payment] of paymentsToImport.entries()) {
+        const student = studentMap.get(payment.studentNumber);
+
+        if (!student) {
+            errorCount++;
+            errors.push(`Row ${index + 2}: Student with number '${payment.studentNumber}' not found.`);
+            continue;
+        }
+
+        try {
+            const paymentNumber = await runTransaction(firestore, async (transaction) => {
+                const counterRef = doc(firestore, 'counters', 'payments');
+                const counterSnap = await transaction.get(counterRef);
+                const newSequence = (counterSnap.exists() ? Number(counterSnap.data().currentNumber) || 0 : 0) + 1;
+                transaction.set(counterRef, { currentNumber: newSequence }, { merge: true });
+                return newSequence;
+            });
+
+            const newPaymentRef = doc(collection(firestore, 'payments'));
+            batch.set(newPaymentRef, {
+                studentId: student.id,
+                studentName: student.name,
+                studentNumber: student.studentNumber,
+                amount: payment.amount,
+                paymentDate: new Date(payment.paymentDate).toISOString(),
+                paymentMethod: payment.paymentMethod,
+                notes: `Imported payment. ${payment.notes || ''}`.trim(),
+                bankReference: payment.bankReference,
+                companyReference: payment.companyReference,
+                createdAt: new Date().toISOString(),
+                allocated: false,
+                courses: [],
+                paymentNumber,
+            });
+            successCount++;
+        } catch(e: any) {
+             errorCount++;
+            errors.push(`Row ${index + 2}: Failed to process payment for ${payment.studentNumber} - ${e.message}`);
+        }
+    }
+
+    if (successCount > 0) {
+        await batch.commit();
+    }
+    
+    revalidatePath('/admin/dashboard/finance');
+
+    if (errorCount > 0) {
+        return { error: `Import finished with errors. ${successCount} records imported, ${errorCount} failed. Errors: ${errors.slice(0, 3).join(', ')}...`};
+    }
+    
+    return { message: `Successfully imported ${successCount} payment records.` };
 }
