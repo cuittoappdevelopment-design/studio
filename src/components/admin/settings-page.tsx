@@ -6,7 +6,7 @@ import * as React from 'react';
 import { useState, useEffect, useActionState, useRef } from 'react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { AlertTriangle, Loader2 } from 'lucide-react';
+import { AlertTriangle, Loader2, Users, Undo2, MinusCircle, History } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,9 +26,11 @@ import {
     clearFinanceHistory,
     clearCompanyDetails,
     clearSampleDocs,
+    clearSystemLogs,
     type ActionState
 } from '@/app/admin/dashboard/settings/actions';
 import { useToast } from '@/hooks/use-toast';
+import Link from 'next/link';
 
 function AccessDeniedCard() {
     return (
@@ -198,6 +200,13 @@ export default function AdminSettingsPage({ isAdmin }: { isAdmin: boolean }) {
                     description="Deletes all uploaded sample documents from the reports section."
                     buttonText="Clear Sample Docs"
                     action={clearSampleDocs}
+                    onActionSuccess={handleActionSuccess}
+                />
+                <ActionCard
+                    title="Clear System Audit Logs"
+                    description="Deletes all audit log records. This will permanently erase all user and system activity history."
+                    buttonText="Clear Audit Logs"
+                    action={clearSystemLogs}
                     onActionSuccess={handleActionSuccess}
                 />
             </CardContent>

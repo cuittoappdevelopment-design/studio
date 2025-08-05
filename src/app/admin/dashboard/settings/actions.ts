@@ -503,3 +503,6 @@ export async function clearCompanyDetails(prevState: ActionState, formData: Form
   }
 }
 
+export async function clearSystemLogs(prevState: ActionState, formData: FormData): Promise<ActionState> {
+    return handleClearAction(formData, ['logs'], 'System Audit Logs');
+}
