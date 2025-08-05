@@ -1,12 +1,11 @@
 
-
 'use client';
 
 import * as React from 'react';
 import { useState, useEffect, useActionState, useRef } from 'react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { AlertTriangle, Loader2, Users, Undo2, MinusCircle, History } from 'lucide-react';
+import { AlertTriangle } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -30,7 +29,6 @@ import {
     type ActionState
 } from '@/app/admin/dashboard/settings/actions';
 import { useToast } from '@/hooks/use-toast';
-import Link from 'next/link';
 
 function AccessDeniedCard() {
     return (
@@ -66,6 +64,8 @@ function ActionCard({ title, description, buttonText, action, onActionSuccess }:
   useEffect(() => {
     const email = localStorage.getItem('loggedInUserEmail');
     if (email) {
+      // In a real app, you might fetch the user ID from a session.
+      // For now, using email as a stand-in for ID and name.
       setActor({ id: email, name: email, email });
     }
   }, []);
@@ -85,9 +85,9 @@ function ActionCard({ title, description, buttonText, action, onActionSuccess }:
     }
   }, [state, toast, onActionSuccess]);
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleFormAction = (formData: FormData) => {
     submittedRef.current = true;
-    formAction(new FormData(event.currentTarget));
+    formAction(formData);
   };
 
 
@@ -102,7 +102,7 @@ function ActionCard({ title, description, buttonText, action, onActionSuccess }:
           {buttonText}
         </Button>
         <AlertDialogContent>
-          <form onSubmit={(e) => { e.preventDefault(); handleSubmit(e); }}>
+          <form action={handleFormAction}>
             <input type="hidden" name="actorId" value={actor.id} />
             <input type="hidden" name="actorName" value={actor.name} />
             <input type="hidden" name="actorEmail" value={actor.email} />
