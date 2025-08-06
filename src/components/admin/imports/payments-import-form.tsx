@@ -23,11 +23,14 @@ const initialState: PaymentsImportState = {
 
 const expectedPaymentHeaders = ["studentNumber", "amount", "paymentDate", "paymentMethod", "paymentNumber", "bankReference", "companyReference", "notes"];
 
+const normalizeHeader = (header: string) => header.replace(/[\s_]/g, '').toLowerCase();
+
 export default function PaymentsImportForm({ router }: { router: AppRouterInstance }) {
     const { toast } = useToast();
     const [isParsing, setIsParsing] = useState(false);
     const [parsedData, setParsedData] = useState<any[]>([]);
     const [fileError, setFileError] = useState<string | null>(null);
+    const [actualHeaders, setActualHeaders] = useState<string[]>([]);
 
     const [state, formAction] = useActionState(importPayments, initialState);
 
@@ -55,6 +58,7 @@ export default function PaymentsImportForm({ router }: { router: AppRouterInstan
         setIsParsing(true);
         setFileError(null);
         setParsedData([]);
+        setActualHeaders([]);
 
         const reader = new FileReader();
         reader.onload = (event) => {
@@ -63,6 +67,21 @@ export default function PaymentsImportForm({ router }: { router: AppRouterInstan
                 const workbook = XLSX.read(data, { type: 'array', cellDates: true });
                 const sheetName = workbook.SheetNames[0];
                 const worksheet = workbook.Sheets[sheetName];
+                
+                const rawHeaders: any[] = XLSX.utils.sheet_to_json(worksheet, { header: 1 })[0] || [];
+                setActualHeaders(rawHeaders);
+
+                const headerMap = new Map<string, string>();
+                rawHeaders.forEach(h => headerMap.set(normalizeHeader(String(h)), String(h)));
+
+                const expectedToActualMap = new Map<string, string>();
+                expectedPaymentHeaders.forEach(expectedKey => {
+                    const normalizedExpected = normalizeHeader(expectedKey);
+                    if (headerMap.has(normalizedExpected)) {
+                        expectedToActualMap.set(expectedKey, headerMap.get(normalizedExpected)!);
+                    }
+                });
+                
                 const json = XLSX.utils.sheet_to_json(worksheet, {
                      raw: false,
                      dateNF: 'yyyy-mm-dd'
@@ -71,7 +90,16 @@ export default function PaymentsImportForm({ router }: { router: AppRouterInstan
                 if (json.length === 0) {
                     setFileError("The selected file is empty or in an incorrect format.");
                 } else {
-                    setParsedData(json);
+                     const standardizedJson = json.map(row => {
+                        const newRow: { [key: string]: any } = {};
+                        for (const [expectedKey, actualHeader] of expectedToActualMap.entries()) {
+                            if (row.hasOwnProperty(actualHeader)) {
+                                newRow[expectedKey] = row[actualHeader as keyof typeof row];
+                            }
+                        }
+                        return newRow;
+                    });
+                    setParsedData(standardizedJson);
                 }
             } catch (err) {
                 setFileError("Failed to parse the file. Please ensure it's a valid Excel file.");
@@ -86,11 +114,11 @@ export default function PaymentsImportForm({ router }: { router: AppRouterInstan
         }
         reader.readAsArrayBuffer(file);
     };
-
-    const headers = parsedData.length > 0 ? Object.keys(parsedData[0]) : [];
+    
+    const normalizedActualHeaders = new Set(actualHeaders.map(h => normalizeHeader(String(h))));
     const missingHeaders = expectedPaymentHeaders.filter(h => {
         const isOptional = ['paymentNumber', 'notes', 'bankReference', 'companyReference'].includes(h);
-        return !isOptional && !headers.includes(h);
+        return !isOptional && !normalizedActualHeaders.has(normalizeHeader(h));
     });
 
     return (
@@ -131,7 +159,7 @@ export default function PaymentsImportForm({ router }: { router: AppRouterInstan
                                 <Alert variant="destructive">
                                     <AlertCircle className="h-4 w-4" />
                                     <AlertTitle>Missing Columns</AlertTitle>
-                                    <AlertDescription>Your file is missing the following required columns: {missingHeaders.join(', ')}</AlertDescription>
+                                    <AlertDescription>Your file is missing the following required columns (or a close variant): {missingHeaders.join(', ')}</AlertDescription>
                                 </Alert>
                             )}
                             <p className="text-sm">Found {parsedData.length} records. Here's a preview:</p>
