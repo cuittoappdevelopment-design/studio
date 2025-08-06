@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import * as React from 'react';
@@ -26,6 +27,7 @@ import {
     clearCompanyDetails,
     clearSampleDocs,
     clearSystemLogs,
+    migratePaymentNumbers,
     type ActionState
 } from '@/app/admin/dashboard/settings/actions';
 import { useToast } from '@/hooks/use-toast';
@@ -146,6 +148,13 @@ export default function AdminSettingsPage({ isAdmin }: { isAdmin: boolean }) {
                 </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
+                 <ActionCard
+                    title="Migrate Payment Numbers"
+                    description="One-time action to add 25000 to all existing payment numbers. This should only be run once."
+                    buttonText="Migrate Payment Numbers"
+                    action={migratePaymentNumbers}
+                    onActionSuccess={handleActionSuccess}
+                />
                  <ActionCard
                     title="Clear All General Users"
                     description="Deletes all users who only have the 'user' role. Useful for clearing out test accounts."

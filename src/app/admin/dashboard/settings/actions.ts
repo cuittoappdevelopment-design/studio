@@ -506,3 +506,55 @@ export async function clearCompanyDetails(prevState: ActionState, formData: Form
 export async function clearSystemLogs(prevState: ActionState, formData: FormData): Promise<ActionState> {
     return handleClearAction(formData, ['logs'], 'System Audit Logs');
 }
+
+export async function migratePaymentNumbers(prevState: ActionState, formData: FormData): Promise<ActionState> {
+    const actorEmail = formData.get('actorEmail') as string | null;
+    const actorName = formData.get('actorName') as string | null;
+    const actorId = formData.get('actorId') as string | null;
+
+    try {
+        const paymentsRef = collection(firestore, 'payments');
+        const paymentsSnapshot = await getDocs(paymentsRef);
+
+        if (paymentsSnapshot.empty) {
+            return { message: "No payments found to migrate." };
+        }
+
+        const batch = writeBatch(firestore);
+        let migratedCount = 0;
+
+        paymentsSnapshot.docs.forEach(doc => {
+            const data = doc.data();
+            const oldPaymentNumber = data.paymentNumber;
+
+            // Only migrate if it's a number and hasn't been migrated already
+            if (typeof oldPaymentNumber === 'number' && oldPaymentNumber < 25000) {
+                const newPaymentNumber = oldPaymentNumber + 25000;
+                batch.update(doc.ref, { paymentNumber: newPaymentNumber });
+                migratedCount++;
+            }
+        });
+
+        if (migratedCount === 0) {
+            return { message: "No payment numbers needed migration." };
+        }
+
+        await batch.commit();
+
+        const message = `Successfully migrated ${migratedCount} payment numbers.`;
+
+        await logAction({
+            action: 'data_migration',
+            user: { id: actorId, email: actorEmail, name: actorName },
+            details: `Migrated payment numbers. ${message}`,
+        });
+
+        revalidatePath('/admin/dashboard/finance');
+
+        return { message };
+
+    } catch (e) {
+        console.error('Error migrating payment numbers:', e);
+        return { error: 'An unexpected error occurred during payment number migration.' };
+    }
+}
