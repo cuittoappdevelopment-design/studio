@@ -507,10 +507,24 @@ export async function clearSystemLogs(prevState: ActionState, formData: FormData
     return handleClearAction(formData, ['logs'], 'System Audit Logs');
 }
 
+const migratePaymentNumbersSchema = z.object({
+    migrationNumber: z.coerce.number().int().positive("Migration number must be a positive integer."),
+});
+
 export async function migratePaymentNumbers(prevState: ActionState, formData: FormData): Promise<ActionState> {
     const actorEmail = formData.get('actorEmail') as string | null;
     const actorName = formData.get('actorName') as string | null;
     const actorId = formData.get('actorId') as string | null;
+
+    const validatedFields = migratePaymentNumbersSchema.safeParse({
+        migrationNumber: formData.get('migrationNumber')
+    });
+
+    if (!validatedFields.success) {
+        return { error: validatedFields.error.flatten().fieldErrors.migrationNumber?.[0] || 'Invalid number provided.' };
+    }
+    
+    const { migrationNumber } = validatedFields.data;
 
     try {
         const paymentsRef = collection(firestore, 'payments');
@@ -527,21 +541,20 @@ export async function migratePaymentNumbers(prevState: ActionState, formData: Fo
             const data = doc.data();
             const oldPaymentNumber = data.paymentNumber;
 
-            // Only migrate if it's a number and hasn't been migrated already
-            if (typeof oldPaymentNumber === 'number' && oldPaymentNumber < 25000) {
-                const newPaymentNumber = oldPaymentNumber + 25000;
+            if (typeof oldPaymentNumber === 'number') {
+                const newPaymentNumber = oldPaymentNumber + migrationNumber;
                 batch.update(doc.ref, { paymentNumber: newPaymentNumber });
                 migratedCount++;
             }
         });
 
         if (migratedCount === 0) {
-            return { message: "No payment numbers needed migration." };
+            return { message: "No payment numbers were eligible for migration." };
         }
 
         await batch.commit();
 
-        const message = `Successfully migrated ${migratedCount} payment numbers.`;
+        const message = `Successfully migrated ${migratedCount} payment numbers by adding ${migrationNumber}.`;
 
         await logAction({
             action: 'data_migration',

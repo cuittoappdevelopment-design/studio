@@ -6,7 +6,7 @@ import * as React from 'react';
 import { useState, useEffect, useActionState, useRef } from 'react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, Loader2 } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -31,6 +31,9 @@ import {
     type ActionState
 } from '@/app/admin/dashboard/settings/actions';
 import { useToast } from '@/hooks/use-toast';
+import { Input } from '../ui/input';
+import { Label } from '../ui/label';
+import { Alert } from '../ui/alert';
 
 function AccessDeniedCard() {
     return (
@@ -125,6 +128,82 @@ function ActionCard({ title, description, buttonText, action, onActionSuccess }:
   );
 }
 
+function MigratePaymentsCard() {
+    const [isOpen, setIsOpen] = useState(false);
+    const [state, formAction] = useActionState(migratePaymentNumbers, initialActionState);
+    const [actor, setActor] = useState({ id: '', name: '', email: '' });
+    const { toast } = useToast();
+    const submittedRef = useRef(false);
+    const formRef = useRef<HTMLFormElement>(null);
+
+    useEffect(() => {
+        const email = localStorage.getItem('loggedInUserEmail');
+        if (email) setActor({ id: email, name: email, email });
+    }, []);
+
+    useEffect(() => {
+        if (submittedRef.current) {
+            if (state.message) {
+                toast({ title: 'Success', description: state.message });
+                setIsOpen(false);
+                formRef.current?.reset();
+            }
+            if (state.error) {
+                toast({ variant: 'destructive', title: 'Error', description: state.error });
+            }
+            submittedRef.current = false;
+        }
+    }, [state, toast]);
+
+    const handleFormAction = (formData: FormData) => {
+        submittedRef.current = true;
+        formAction(formData);
+    };
+    
+    const { pending } = useFormStatus();
+
+    return (
+        <div className="flex items-center justify-between p-4 border rounded-lg">
+            <div>
+                <h4 className="font-semibold">Migrate Payment Numbers</h4>
+                <p className="text-sm text-muted-foreground">One-time action to add a specified number to all existing payment codes.</p>
+            </div>
+            <AlertDialog open={isOpen} onOpenChange={setIsOpen}>
+                <Button variant="destructive" onClick={() => setIsOpen(true)}>Migrate Payment Numbers</Button>
+                <AlertDialogContent>
+                    <form action={handleFormAction} ref={formRef}>
+                        <input type="hidden" name="actorId" value={actor.id} />
+                        <input type="hidden" name="actorName" value={actor.name} />
+                        <input type="hidden" name="actorEmail" value={actor.email} />
+                        <AlertDialogHeader>
+                            <AlertDialogTitle>Migrate Payment Numbers</AlertDialogTitle>
+                            <AlertDialogDescription>
+                                This is a one-time action. Enter a number to add to all existing payment codes. For example, entering 25000 will change payment code 1 to 25001.
+                            </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <div className="py-4 space-y-2">
+                             {state.error && (
+                                <Alert variant="destructive" className="text-left">
+                                    <AlertTriangle className="h-4 w-4" />
+                                    <p>{state.error}</p>
+                                </Alert>
+                            )}
+                            <Label htmlFor="migrationNumber">Number to Add</Label>
+                            <Input id="migrationNumber" name="migrationNumber" type="number" placeholder="e.g., 25000" required />
+                        </div>
+                        <AlertDialogFooter>
+                            <AlertDialogCancel type="button">Cancel</AlertDialogCancel>
+                            <AlertDialogAction type="submit" disabled={pending}>
+                                {pending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                Proceed
+                            </AlertDialogAction>
+                        </AlertDialogFooter>
+                    </form>
+                </AlertDialogContent>
+            </AlertDialog>
+        </div>
+    );
+}
 
 export default function AdminSettingsPage({ isAdmin }: { isAdmin: boolean }) {
   
@@ -148,13 +227,7 @@ export default function AdminSettingsPage({ isAdmin }: { isAdmin: boolean }) {
                 </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-                 <ActionCard
-                    title="Migrate Payment Numbers"
-                    description="One-time action to add 25000 to all existing payment numbers. This should only be run once."
-                    buttonText="Migrate Payment Numbers"
-                    action={migratePaymentNumbers}
-                    onActionSuccess={handleActionSuccess}
-                />
+                 <MigratePaymentsCard />
                  <ActionCard
                     title="Clear All General Users"
                     description="Deletes all users who only have the 'user' role. Useful for clearing out test accounts."
