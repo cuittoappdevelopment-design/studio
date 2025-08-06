@@ -16,6 +16,7 @@ const importedUserSchema = z.object({
     identityNumber: z.string().optional(),
     address: z.string().optional(),
     cellNumber: z.string().optional(),
+    psiraNumber: z.string().optional(),
     studentNumber: z.string().optional(),
     createdAt: z.string().optional(),
 });
@@ -256,5 +257,6 @@ export async function importPayments(data: any[]): Promise<PaymentsImportState> 
     
     return { message: `Successfully imported ${successCount} payment records.` };
 }
+
 
 
