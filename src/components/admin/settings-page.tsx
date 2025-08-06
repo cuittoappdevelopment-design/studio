@@ -4,6 +4,7 @@
 
 import * as React from 'react';
 import { useState, useEffect, useActionState, useRef } from 'react';
+import { useFormStatus } from 'react-dom';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { AlertTriangle, Loader2 } from 'lucide-react';
@@ -128,6 +129,16 @@ function ActionCard({ title, description, buttonText, action, onActionSuccess }:
   );
 }
 
+function MigrateButton() {
+    const { pending } = useFormStatus();
+    return (
+        <AlertDialogAction type="submit" disabled={pending}>
+            {pending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            Proceed
+        </AlertDialogAction>
+    );
+}
+
 function MigratePaymentsCard() {
     const [isOpen, setIsOpen] = useState(false);
     const [state, formAction] = useActionState(migratePaymentNumbers, initialActionState);
@@ -159,8 +170,6 @@ function MigratePaymentsCard() {
         submittedRef.current = true;
         formAction(formData);
     };
-    
-    const { pending } = useFormStatus();
 
     return (
         <div className="flex items-center justify-between p-4 border rounded-lg">
@@ -193,10 +202,7 @@ function MigratePaymentsCard() {
                         </div>
                         <AlertDialogFooter>
                             <AlertDialogCancel type="button">Cancel</AlertDialogCancel>
-                            <AlertDialogAction type="submit" disabled={pending}>
-                                {pending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                                Proceed
-                            </AlertDialogAction>
+                            <MigrateButton />
                         </AlertDialogFooter>
                     </form>
                 </AlertDialogContent>
