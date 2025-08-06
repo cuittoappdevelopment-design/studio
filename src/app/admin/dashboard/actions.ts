@@ -101,6 +101,18 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
                 }
             }
         }
+        
+        // Check for existing PSIRA Number, unless it's "pending"
+        if (psiraNumber && psiraNumber.trim().toLowerCase() !== 'pending') {
+            const psiraQuery = query(usersRef, where('psiraNumber', '==', psiraNumber));
+            const psiraSnapshot = await getDocs(psiraQuery);
+            if (!psiraSnapshot.empty) {
+                const userWithPsira = psiraSnapshot.docs[0];
+                if (!existingUserDoc || userWithPsira.id !== existingUserDoc.id) {
+                    return { error: `This PSIRA Number is already registered to another user (${userWithPsira.data().name}).` };
+                }
+            }
+        }
 
 
         if (existingUserDoc) {
