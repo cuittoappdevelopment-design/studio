@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useActionState } from 'react';
@@ -11,6 +12,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import type { UserData } from '@/app/admin/dashboard/actions';
 import { updateStudent, type StudentUpdateState } from '@/app/admin/dashboard/students/[id]/edit/actions';
 import { Textarea } from '../ui/textarea';
+import { format, parseISO } from 'date-fns';
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -106,9 +108,20 @@ export default function EditStudentForm({ student }: EditStudentFormProps) {
                 <Input id="psiraNumber" name="psiraNumber" defaultValue={student.psiraNumber ?? ''} />
                 {state.errors?.psiraNumber && <p className="text-sm font-medium text-destructive">{state.errors.psiraNumber[0]}</p>}
             </div>
-            <div className="space-y-2">
-                <Label htmlFor="studentNumber">Student Number</Label>
-                <Input id="studentNumber" name="studentNumber" defaultValue={student.studentNumber ?? ''} disabled />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="space-y-2">
+                    <Label htmlFor="studentNumber">Student Number</Label>
+                    <Input id="studentNumber" name="studentNumber" defaultValue={student.studentNumber ?? ''} disabled />
+                </div>
+                 <div className="space-y-2">
+                    <Label htmlFor="createdAt">Date Created</Label>
+                    <Input 
+                        id="createdAt" 
+                        name="createdAt" 
+                        defaultValue={student.createdAt ? format(parseISO(student.createdAt), 'PPP') : 'N/A'} 
+                        disabled 
+                    />
+                </div>
             </div>
         </CardContent>
         <CardFooter>
