@@ -48,7 +48,8 @@ export async function importUsers(data: any[], role: 'student' | 'employee'): Pr
                 // Update existing user
                 const existingUserData = existingUserDoc.data();
                 if (existingUserData.roles && existingUserData.roles.includes(role)) {
-                    continue; // Skip if already has this role
+                    // This is not an error, just skipping a duplicate role.
+                    continue; 
                 }
                  batch.update(existingUserDoc.ref, { roles: [...(existingUserData.roles || []), role], ...user });
             } else {
@@ -58,7 +59,7 @@ export async function importUsers(data: any[], role: 'student' | 'employee'): Pr
                 }
                 
                 let processedStudentNumber = user.studentNumber;
-                if (role === 'student' && processedStudentNumber && !processedStudentNumber.toLowerCase().startsWith('stu')) {
+                if (role === 'student' && processedStudentNumber && !String(processedStudentNumber).toLowerCase().startsWith('stu')) {
                     processedStudentNumber = `Stu${processedStudentNumber}`;
                 }
 
@@ -88,7 +89,8 @@ export async function importUsers(data: any[], role: 'student' | 'employee'): Pr
     revalidatePath('/admin/dashboard/students');
 
     if (errorCount > 0) {
-        return { error: `Import finished with errors. ${successCount} records imported, ${errorCount} failed. Errors: ${errors.slice(0, 3).join(', ')}...`};
+        const errorDetails = `Import finished with issues. ${successCount} records imported, ${errorCount} failed.\n\nErrors:\n- ${errors.join('\n- ')}`;
+        return { error: errorDetails };
     }
     
     return { message: `Successfully imported ${successCount} user records.` };
@@ -257,6 +259,7 @@ export async function importPayments(data: any[]): Promise<PaymentsImportState> 
     
     return { message: `Successfully imported ${successCount} payment records.` };
 }
+
 
 
 
