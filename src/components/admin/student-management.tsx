@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useActionState, useEffect, useRef, useState } from 'react';
@@ -7,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Loader2, UserPlus, AlertCircle, CheckCircle, Camera, Upload, Eye, Printer, FileBadge } from 'lucide-react';
+import { Loader2, UserPlus, AlertCircle, CheckCircle, Camera, Upload, Eye, Printer, FileBadge, Calendar as CalendarIcon } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { addUser, type UserState } from '@/app/admin/dashboard/actions';
@@ -23,6 +24,10 @@ import {
 import { Slider } from '@/components/ui/slider';
 import { PasswordInput } from '../ui/password-input';
 import type { PsiraReportPrice } from '@/app/admin/dashboard/psira-prices/actions';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
+import { format } from 'date-fns';
+import { cn } from '@/lib/utils';
 
 
 function SubmitButton() {
@@ -75,6 +80,7 @@ function UserForm({
 }) {
   const [state, formAction] = useActionState(addUser, initialState);
   const formRef = useRef<HTMLFormElement>(null);
+  const [createdAt, setCreatedAt] = useState<Date | undefined>(new Date());
 
   useEffect(() => {
     if (state.message && !state.error) {
@@ -181,6 +187,7 @@ function UserForm({
 
             <input type="hidden" name="role" value="student" />
             <input type="hidden" name="idPhotoDataUri" value={capturedImageUri || ''} />
+             <input type="hidden" name="createdAt" value={createdAt ? format(createdAt, 'yyyy-MM-dd') : ''} />
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-2">
                 <Label htmlFor="student-firstName">First Name(s)</Label>
@@ -200,18 +207,46 @@ function UserForm({
                 <Textarea id="student-address" name="address" placeholder="123 Main St, Anytown, 12345" required />
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="space-y-2">
-                <Label htmlFor="student-cellNumber">Cell Number</Label>
-                <Input id="student-cellNumber" name="cellNumber" type="tel" placeholder="e.g. 0821234567" required />
+                <div className="space-y-2">
+                    <Label htmlFor="student-cellNumber">Cell Number</Label>
+                    <Input id="student-cellNumber" name="cellNumber" type="tel" placeholder="e.g. 0821234567" required />
+                </div>
+                <div className="space-y-2">
+                    <Label htmlFor="student-identity-number">Identity Number</Label>
+                    <Input id="student-identity-number" name="identityNumber" placeholder="e.g., National ID" required />
+                </div>
             </div>
-            <div className="space-y-2">
-                <Label htmlFor="student-identity-number">Identity Number</Label>
-                <Input id="student-identity-number" name="identityNumber" placeholder="e.g., National ID" required />
-            </div>
-            </div>
-            <div className="space-y-2">
-                <Label htmlFor="student-password">Password</Label>
-                <PasswordInput id="student-password" name="password" placeholder="Required for new users" />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="space-y-2">
+                    <Label htmlFor="student-password">Password</Label>
+                    <PasswordInput id="student-password" name="password" placeholder="Required for new users" />
+                </div>
+                 <div className="space-y-2">
+                    <Label htmlFor="createdAt">Date Created</Label>
+                    <Popover>
+                        <PopoverTrigger asChild>
+                        <Button
+                            id="createdAt"
+                            variant={"outline"}
+                            className={cn(
+                            "w-full justify-start text-left font-normal",
+                            !createdAt && "text-muted-foreground"
+                            )}
+                        >
+                            <CalendarIcon className="mr-2 h-4 w-4" />
+                            {createdAt ? format(createdAt, "PPP") : <span>Pick a date</span>}
+                        </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0">
+                        <Calendar
+                            mode="single"
+                            selected={createdAt}
+                            onSelect={setCreatedAt}
+                            initialFocus
+                        />
+                        </PopoverContent>
+                    </Popover>
+                </div>
             </div>
              {capturedImageUri && (
                 <div className="space-y-2">

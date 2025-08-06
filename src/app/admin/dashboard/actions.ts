@@ -29,6 +29,7 @@ const userSchema = z.object({
     isManager: z.boolean().optional(),
     isTrainingManager: z.boolean().optional(),
     isClerk: z.boolean().optional(),
+    createdAt: z.string().optional(),
     actor: z.object({
         id: z.string().optional(),
         email: z.string().optional(),
@@ -63,8 +64,10 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
         };
     }
 
-    const { firstName, surname, email, password, role, identityNumber, payrollNumber, isInstructor, address, cellNumber, idPhotoDataUri, psiraNumber, isManager, isTrainingManager, isClerk } = validatedFields.data;
+    const { firstName, surname, email, password, role, identityNumber, payrollNumber, isInstructor, address, cellNumber, idPhotoDataUri, psiraNumber, isManager, isTrainingManager, isClerk, createdAt } = validatedFields.data;
     const name = `${firstName} ${surname}`;
+    const creationDate = createdAt ? new Date(createdAt).toISOString() : new Date().toISOString();
+
 
     if (role === 'student') {
         if (!identityNumber || identityNumber.trim() === '') return { error: 'Identity number is required for students.' };
@@ -191,7 +194,7 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
                 address,
                 cellNumber,
                 idPhotoDataUri: idPhotoDataUri || '',
-                createdAt: new Date().toISOString(),
+                createdAt: creationDate,
             };
 
             let newNumber;
