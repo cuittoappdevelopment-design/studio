@@ -1,4 +1,5 @@
 
+
 'use server';
 
 import { z } from 'zod';
@@ -15,6 +16,7 @@ const importedUserSchema = z.object({
     identityNumber: z.string().optional(),
     address: z.string().optional(),
     cellNumber: z.string().optional(),
+    studentNumber: z.string().optional(),
 });
 const importedUsersArraySchema = z.array(importedUserSchema);
 
@@ -31,6 +33,7 @@ export async function importUsers(data: any[], role: 'student' | 'employee'): Pr
     const errors: string[] = [];
 
     const usersRef = collection(firestore, 'users');
+    const batch = writeBatch(firestore);
 
     for (const [index, user] of usersToImport.entries()) {
         try {
@@ -45,29 +48,37 @@ export async function importUsers(data: any[], role: 'student' | 'employee'): Pr
                 if (existingUserData.roles && existingUserData.roles.includes(role)) {
                     continue; // Skip if already has this role
                 }
-                 await writeBatch(firestore).update(existingUserDoc.ref, { roles: [...(existingUserData.roles || []), role], ...user }).commit();
+                 batch.update(existingUserDoc.ref, { roles: [...(existingUserData.roles || []), role], ...user });
             } else {
                 // Create new user
                 if (!user.password) {
                     throw new Error(`Password is required for new user at row ${index + 2} (${user.email}).`);
                 }
+                
+                let processedStudentNumber = user.studentNumber;
+                if (role === 'student' && processedStudentNumber && !processedStudentNumber.toLowerCase().startsWith('stu')) {
+                    processedStudentNumber = `Stu${processedStudentNumber}`;
+                }
+
                 const baseData = {
                     name,
                     ...user,
-                    roles: [role, 'user']
+                    roles: [role, 'user'],
+                    studentNumber: processedStudentNumber, // Use the processed number
                 }
 
-                if (role === 'student') {
-                     await addDoc(usersRef, baseData);
-                } else {
-                     await addDoc(usersRef, baseData);
-                }
+                const newDocRef = doc(usersRef); // Generate a new document reference
+                batch.set(newDocRef, baseData);
             }
             successCount++;
         } catch (e: any) {
             errorCount++;
             errors.push(`Row ${index + 2}: ${e.message}`);
         }
+    }
+    
+    if (successCount > 0) {
+        await batch.commit();
     }
 
     revalidatePath('/admin/dashboard/users');
@@ -243,3 +254,4 @@ export async function importPayments(data: any[]): Promise<PaymentsImportState> 
     
     return { message: `Successfully imported ${successCount} payment records.` };
 }
+
