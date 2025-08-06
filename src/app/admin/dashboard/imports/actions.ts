@@ -17,6 +17,7 @@ const importedUserSchema = z.object({
     address: z.string().optional(),
     cellNumber: z.string().optional(),
     studentNumber: z.string().optional(),
+    createdAt: z.string().optional(),
 });
 const importedUsersArraySchema = z.array(importedUserSchema);
 
@@ -65,6 +66,7 @@ export async function importUsers(data: any[], role: 'student' | 'employee'): Pr
                     ...user,
                     roles: [role, 'user'],
                     studentNumber: processedStudentNumber, // Use the processed number
+                    createdAt: user.createdAt ? new Date(user.createdAt).toISOString() : new Date().toISOString(),
                 }
 
                 const newDocRef = doc(usersRef); // Generate a new document reference
@@ -254,4 +256,5 @@ export async function importPayments(data: any[]): Promise<PaymentsImportState> 
     
     return { message: `Successfully imported ${successCount} payment records.` };
 }
+
 

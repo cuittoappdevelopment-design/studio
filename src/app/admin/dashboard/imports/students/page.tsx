@@ -15,7 +15,7 @@ import { importUsers } from '@/app/admin/dashboard/imports/actions';
 import { useToast } from '@/hooks/use-toast';
 import * as XLSX from 'xlsx';
 
-const expectedStudentHeaders = ["firstName", "surname", "email", "password", "identityNumber", "address", "cellNumber", "studentNumber"];
+const expectedStudentHeaders = ["firstName", "surname", "email", "password", "identityNumber", "address", "cellNumber", "studentNumber", "createdAt"];
 
 function ImportCard({ title, description, expectedHeaders, role }: { title: string, description: string, expectedHeaders: string[], role: 'student' | 'employee' }) {
     const { toast } = useToast();
