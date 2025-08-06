@@ -62,7 +62,10 @@ function ImportCard({ title, description, expectedHeaders, role }: { title: stri
                     }
                 });
 
-                const json = XLSX.utils.sheet_to_json(worksheet);
+                const json = XLSX.utils.sheet_to_json(worksheet, {
+                    raw: false, // Ensures dates are parsed
+                    dateNF: 'yyyy-mm-dd', // Formats dates into strings
+                });
 
                 // Standardize the keys in the parsed JSON data
                 const standardizedJson = json.map(row => {
