@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useRef, useActionState, useEffect } from 'react';
@@ -20,7 +21,7 @@ const initialState: PaymentsImportState = {
     error: null,
 };
 
-const expectedPaymentHeaders = ["studentNumber", "amount", "paymentDate", "paymentMethod", "bankReference", "companyReference", "notes"];
+const expectedPaymentHeaders = ["studentNumber", "amount", "paymentDate", "paymentMethod", "paymentNumber", "bankReference", "companyReference", "notes"];
 
 export default function PaymentsImportForm({ router }: { router: AppRouterInstance }) {
     const { toast } = useToast();
@@ -87,7 +88,10 @@ export default function PaymentsImportForm({ router }: { router: AppRouterInstan
     };
 
     const headers = parsedData.length > 0 ? Object.keys(parsedData[0]) : [];
-    const missingHeaders = expectedPaymentHeaders.filter(h => !headers.includes(h) && h !== 'notes' && h !== 'bankReference' && h !== 'companyReference');
+    const missingHeaders = expectedPaymentHeaders.filter(h => {
+        const isOptional = ['paymentNumber', 'notes', 'bankReference', 'companyReference'].includes(h);
+        return !isOptional && !headers.includes(h);
+    });
 
     return (
         <Card>
@@ -114,7 +118,7 @@ export default function PaymentsImportForm({ router }: { router: AppRouterInstan
 
                     <div className="space-y-2">
                         <Label className="text-base font-semibold">Step 2: Upload Completed File</Label>
-                        <p className="text-sm text-muted-foreground">The `paymentDate` column must be in YYYY-MM-DD format. `paymentMethod` must be one of: Cash, Card, Bank Transfer, Other.</p>
+                        <p className="text-sm text-muted-foreground">The `paymentDate` column must be in YYYY-MM-DD format. `paymentMethod` must be one of: Cash, Card, Bank Transfer, Other. `paymentNumber` is optional.</p>
                         <Input id="payments-file-input" type="file" accept=".xlsx, .xls" onChange={handleFileChange} disabled={isParsing} />
                     </div>
 

@@ -36,11 +36,12 @@ export async function importUsers(data: any[], role: 'student' | 'employee'): Pr
     const skipped: string[] = [];
 
     const usersRef = collection(firestore, 'users');
-    const batch = writeBatch(firestore);
+    
 
     for (const [index, user] of usersToImport.entries()) {
         const rowNum = index + 2;
         try {
+            const batch = writeBatch(firestore); // Create a new batch for each user to isolate failures
             const name = `${user.firstName} ${user.surname}`;
             const emailQuery = query(usersRef, where('email', '==', user.email));
             const emailSnapshot = await getDocs(emailQuery);
@@ -96,15 +97,12 @@ export async function importUsers(data: any[], role: 'student' | 'employee'): Pr
                 const newDocRef = doc(usersRef);
                 batch.set(newDocRef, baseData);
             }
+            await batch.commit();
             successCount++;
         } catch (e: any) {
             errorCount++;
             errors.push(`Row ${rowNum}: ${e.message}`);
         }
-    }
-    
-    if (successCount > 0) {
-        await batch.commit();
     }
 
     revalidatePath('/admin/dashboard/users');
@@ -203,6 +201,7 @@ const ImportedPaymentSchema = z.object({
   amount: z.coerce.number().positive('Amount must be a positive number.'),
   paymentDate: z.string().min(1, 'Payment date is required.'), // We expect YYYY-MM-DD string
   paymentMethod: z.enum(['Cash', 'Card', 'Bank Transfer', 'Other']),
+  paymentNumber: z.coerce.number().optional(),
   bankReference: z.string().optional().default(''),
   companyReference: z.string().optional().default(''),
   notes: z.string().optional().default(''),
@@ -243,13 +242,16 @@ export async function importPayments(data: any[]): Promise<PaymentsImportState> 
         }
 
         try {
-            const paymentNumber = await runTransaction(firestore, async (transaction) => {
-                const counterRef = doc(firestore, 'counters', 'payments');
-                const counterSnap = await transaction.get(counterRef);
-                const newSequence = (counterSnap.exists() ? Number(counterSnap.data().currentNumber) || 0 : 0) + 1;
-                transaction.set(counterRef, { currentNumber: newSequence }, { merge: true });
-                return newSequence;
-            });
+            let finalPaymentNumber = payment.paymentNumber;
+            if (!finalPaymentNumber) {
+                finalPaymentNumber = await runTransaction(firestore, async (transaction) => {
+                    const counterRef = doc(firestore, 'counters', 'payments');
+                    const counterSnap = await transaction.get(counterRef);
+                    const newSequence = (counterSnap.exists() ? Number(counterSnap.data().currentNumber) || 0 : 0) + 1;
+                    transaction.set(counterRef, { currentNumber: newSequence }, { merge: true });
+                    return newSequence;
+                });
+            }
 
             const newPaymentRef = doc(collection(firestore, 'payments'));
             batch.set(newPaymentRef, {
@@ -265,7 +267,7 @@ export async function importPayments(data: any[]): Promise<PaymentsImportState> 
                 createdAt: new Date().toISOString(),
                 allocated: false,
                 courses: [],
-                paymentNumber,
+                paymentNumber: finalPaymentNumber,
             });
             successCount++;
         } catch(e: any) {
