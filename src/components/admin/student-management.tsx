@@ -175,16 +175,6 @@ function UserForm({
                 </Alert>
             )}
             
-            {currentPsiraPrice && (
-                <Alert>
-                    <FileBadge className="h-4 w-4" />
-                    <AlertTitle>PSIRA Course Report Fee</AlertTitle>
-                    <AlertDescription>
-                        Please note: A mandatory fee of R{currentPsiraPrice.price.toFixed(2)} will be added for each course enrollment.
-                    </AlertDescription>
-                </Alert>
-            )}
-
             <input type="hidden" name="role" value="student" />
             <input type="hidden" name="idPhotoDataUri" value={capturedImageUri || ''} />
              <input type="hidden" name="createdAt" value={createdAt ? format(createdAt, 'yyyy-MM-dd') : ''} />
