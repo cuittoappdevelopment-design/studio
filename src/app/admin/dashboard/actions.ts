@@ -244,7 +244,6 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
                 if (payrollNumber) {
                     userData.payrollNumber = payrollNumber;
                 }
-                userData.psiraNumber = psiraNumber;
                 userData.isInstructor = isInstructor ?? false;
                 userData.isManager = isManager ?? false;
                 userData.isTrainingManager = isTrainingManager ?? false;

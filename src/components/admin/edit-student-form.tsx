@@ -101,6 +101,11 @@ export default function EditStudentForm({ student }: EditStudentFormProps) {
                 <Input id="cellNumber" name="cellNumber" type="tel" defaultValue={student.cellNumber ?? ''} required />
                 {state.errors?.cellNumber && <p className="text-sm font-medium text-destructive">{state.errors.cellNumber[0]}</p>}
             </div>
+             <div className="space-y-2">
+                <Label htmlFor="psiraNumber">PSIRA Number (Optional)</Label>
+                <Input id="psiraNumber" name="psiraNumber" defaultValue={student.psiraNumber ?? ''} />
+                {state.errors?.psiraNumber && <p className="text-sm font-medium text-destructive">{state.errors.psiraNumber[0]}</p>}
+            </div>
             <div className="space-y-2">
                 <Label htmlFor="studentNumber">Student Number</Label>
                 <Input id="studentNumber" name="studentNumber" defaultValue={student.studentNumber ?? ''} disabled />

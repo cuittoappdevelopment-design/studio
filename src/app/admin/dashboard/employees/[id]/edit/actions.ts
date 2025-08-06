@@ -71,6 +71,7 @@ export async function getEmployeeById(id: string): Promise<UserData | null> {
             isManager: data.isManager,
             isTrainingManager: data.isTrainingManager,
             isClerk: data.isClerk,
+            createdAt: data.createdAt,
         } as UserData;
     } catch (e) {
         console.error('Error fetching employee by id:', e);

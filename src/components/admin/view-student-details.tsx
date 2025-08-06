@@ -184,6 +184,10 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
                                     <p className="font-medium text-lg">{student.cellNumber || 'N/A'}</p>
                                 </div>
                                 <div className="space-y-1">
+                                    <Label className="text-muted-foreground">PSIRA Number</Label>
+                                    <p className="font-medium text-lg">{student.psiraNumber || 'N/A'}</p>
+                                </div>
+                                <div className="space-y-1">
                                     <Label className="text-muted-foreground">Date Created</Label>
                                     <p className="font-medium text-lg">{student.createdAt ? format(parseISO(student.createdAt), 'PPP') : 'N/A'}</p>
                                 </div>

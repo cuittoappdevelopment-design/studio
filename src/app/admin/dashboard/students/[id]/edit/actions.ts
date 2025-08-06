@@ -14,6 +14,7 @@ const StudentUpdateSchema = z.object({
   identityNumber: z.string().min(1, { message: 'Identity number is required.' }),
   address: z.string().min(1, { message: 'Full address is required.' }),
   cellNumber: z.string().min(1, { message: 'Cell number is required.' }),
+  psiraNumber: z.string().optional(),
 });
 
 export type StudentUpdateState = {
@@ -26,6 +27,7 @@ export type StudentUpdateState = {
     identityNumber?: string[];
     address?: string[];
     cellNumber?: string[];
+    psiraNumber?: string[];
   }
 };
 
@@ -56,6 +58,7 @@ export async function getStudentById(id: string): Promise<UserData | null> {
             address: data.address,
             cellNumber: data.cellNumber,
             idPhotoDataUri: data.idPhotoDataUri,
+            psiraNumber: data.psiraNumber,
             createdAt: data.createdAt,
         } as UserData;
     } catch (e) {
@@ -76,7 +79,7 @@ export async function updateStudent(prevState: StudentUpdateState, formData: For
         };
     }
 
-    const { id, firstName, surname, email, identityNumber, address, cellNumber } = validatedFields.data;
+    const { id, firstName, surname, email, identityNumber, address, cellNumber, psiraNumber } = validatedFields.data;
     const name = `${firstName} ${surname}`;
 
     try {
@@ -95,6 +98,15 @@ export async function updateStudent(prevState: StudentUpdateState, formData: For
         if (!idSnapshot.empty && idSnapshot.docs[0].id !== id) {
             return { error: 'This identity number is already in use by another user.' };
         }
+        
+        // Check for PSIRA number uniqueness
+        if (psiraNumber && psiraNumber.trim().toLowerCase() !== 'pending') {
+            const psiraQuery = query(usersRef, where('psiraNumber', '==', psiraNumber));
+            const psiraSnapshot = await getDocs(psiraQuery);
+            if (!psiraSnapshot.empty && psiraSnapshot.docs[0].id !== id) {
+                return { error: 'This PSIRA number is already registered to another user.' };
+            }
+        }
 
         const userRef = doc(firestore, 'users', id);
         await updateDoc(userRef, {
@@ -105,6 +117,7 @@ export async function updateStudent(prevState: StudentUpdateState, formData: For
             identityNumber,
             address,
             cellNumber,
+            psiraNumber: psiraNumber || '',
         });
 
         revalidatePath('/admin/dashboard/users');

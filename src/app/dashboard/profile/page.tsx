@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -12,6 +13,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
+import { format, parseISO } from 'date-fns';
 
 function ProfileSkeleton() {
     return (
@@ -137,7 +139,7 @@ export default function ProfilePage() {
                         </CardHeader>
                         <CardContent className="space-y-6 pt-2">
 
-                            {(isStudent || isEmployee) && (user.identityNumber || user.cellNumber || user.address) && (
+                            {(isStudent || isEmployee) && (
                                 <div>
                                     <Separator className="my-4" />
                                     <div className="grid gap-4 sm:grid-cols-2">
@@ -148,6 +150,14 @@ export default function ProfilePage() {
                                         <div className="space-y-1">
                                             <Label className="text-muted-foreground">Cell Number</Label>
                                             <p className="font-medium text-lg">{user.cellNumber || 'N/A'}</p>
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label className="text-muted-foreground">PSIRA Number</Label>
+                                            <p className="font-medium text-lg">{user.psiraNumber || 'N/A'}</p>
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label className="text-muted-foreground">Date Created</Label>
+                                            <p className="font-medium text-lg">{user.createdAt ? format(parseISO(user.createdAt), 'PPP') : 'N/A'}</p>
                                         </div>
                                     </div>
                                     <div className="space-y-1 mt-4">
@@ -164,6 +174,10 @@ export default function ProfilePage() {
                                         <div className="space-y-1">
                                             <Label className="text-muted-foreground">System Number</Label>
                                             <p className="font-medium text-lg">{user.userNumber || 'N/A'}</p>
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label className="text-muted-foreground">Date Created</Label>
+                                            <p className="font-medium text-lg">{user.createdAt ? format(parseISO(user.createdAt), 'PPP') : 'N/A'}</p>
                                         </div>
                                     </div>
                                 </div>

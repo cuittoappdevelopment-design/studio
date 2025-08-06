@@ -13,6 +13,7 @@ import { updateEmployee, type EmployeeUpdateState } from '@/app/admin/dashboard/
 import { Checkbox } from '@/components/ui/checkbox';
 import { Textarea } from '../ui/textarea';
 import { Separator } from '../ui/separator';
+import { PasswordInput } from '../ui/password-input';
 
 function SubmitButton() {
   const { pending } = useFormStatus();

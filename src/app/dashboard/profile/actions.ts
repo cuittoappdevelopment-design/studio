@@ -42,6 +42,8 @@ export async function getUserProfileByEmail(email: string): Promise<UserData | n
             address: data.address,
             cellNumber: data.cellNumber,
             idPhotoDataUri: data.idPhotoDataUri,
+            psiraNumber: data.psiraNumber,
+            createdAt: data.createdAt,
         } as UserData;
 
     } catch (e) {
