@@ -226,6 +226,10 @@ export async function importPayments(data: any[]): Promise<PaymentsImportState> 
     let errorCount = 0;
     const errors: string[] = [];
 
+    const paymentsRef = collection(firestore, 'payments');
+    const existingPaymentsSnap = await getDocs(paymentsRef);
+    const existingPaymentNumbers = new Set(existingPaymentsSnap.docs.map(doc => doc.data().paymentNumber));
+
     const usersRef = collection(firestore, 'users');
     const allStudentsSnap = await getDocs(query(usersRef, where('roles', 'array-contains', 'student')));
     const studentMap = new Map(allStudentsSnap.docs.map(doc => [doc.data().studentNumber, { id: doc.id, ...doc.data() } as UserData]));
@@ -233,17 +237,21 @@ export async function importPayments(data: any[]): Promise<PaymentsImportState> 
     const batch = writeBatch(firestore);
 
     for (const [index, payment] of paymentsToImport.entries()) {
-        const student = studentMap.get(payment.studentNumber);
-
-        if (!student) {
-            errorCount++;
-            errors.push(`Row ${index + 2}: Student with number '${payment.studentNumber}' not found.`);
-            continue;
-        }
-
+        const rowNum = index + 2;
         try {
+            const student = studentMap.get(payment.studentNumber);
+
+            if (!student) {
+                throw new Error(`Student with number '${payment.studentNumber}' not found.`);
+            }
+
             let finalPaymentNumber = payment.paymentNumber;
-            if (!finalPaymentNumber) {
+
+            if (finalPaymentNumber) {
+                if (existingPaymentNumbers.has(finalPaymentNumber)) {
+                    throw new Error(`Payment number '${finalPaymentNumber}' already exists.`);
+                }
+            } else {
                 finalPaymentNumber = await runTransaction(firestore, async (transaction) => {
                     const counterRef = doc(firestore, 'counters', 'payments');
                     const counterSnap = await transaction.get(counterRef);
@@ -252,8 +260,11 @@ export async function importPayments(data: any[]): Promise<PaymentsImportState> 
                     return newSequence;
                 });
             }
+            
+            // Add to the set to prevent duplicates within the same import file
+            existingPaymentNumbers.add(finalPaymentNumber);
 
-            const newPaymentRef = doc(collection(firestore, 'payments'));
+            const newPaymentRef = doc(paymentsRef);
             batch.set(newPaymentRef, {
                 studentId: student.id,
                 studentName: student.name,
@@ -271,8 +282,8 @@ export async function importPayments(data: any[]): Promise<PaymentsImportState> 
             });
             successCount++;
         } catch(e: any) {
-             errorCount++;
-            errors.push(`Row ${index + 2}: Failed to process payment for ${payment.studentNumber} - ${e.message}`);
+            errorCount++;
+            errors.push(`Row ${rowNum}: ${e.message}`);
         }
     }
 
@@ -289,9 +300,3 @@ export async function importPayments(data: any[]): Promise<PaymentsImportState> 
     return { message: `Successfully imported ${successCount} payment records.` };
 }
 
-
-
-
-
-
-    
