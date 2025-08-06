@@ -33,29 +33,51 @@ export async function importUsers(data: any[], role: 'student' | 'employee'): Pr
     let successCount = 0;
     let errorCount = 0;
     const errors: string[] = [];
+    const skipped: string[] = [];
 
     const usersRef = collection(firestore, 'users');
     const batch = writeBatch(firestore);
 
     for (const [index, user] of usersToImport.entries()) {
+        const rowNum = index + 2;
         try {
             const name = `${user.firstName} ${user.surname}`;
             const emailQuery = query(usersRef, where('email', '==', user.email));
             const emailSnapshot = await getDocs(emailQuery);
             const existingUserDoc = emailSnapshot.empty ? null : emailSnapshot.docs[0];
 
+            if (user.identityNumber) {
+                const idQuery = query(usersRef, where('identityNumber', '==', user.identityNumber));
+                const idSnapshot = await getDocs(idQuery);
+                if (!idSnapshot.empty) {
+                    const userWithId = idSnapshot.docs[0];
+                    if (!existingUserDoc || userWithId.id !== existingUserDoc.id) {
+                         throw new Error(`Identity Number '${user.identityNumber}' is already registered to another user (${userWithId.data().name}).`);
+                    }
+                }
+            }
+            
+            if (user.psiraNumber && user.psiraNumber.trim().toLowerCase() !== 'pending') {
+                const psiraQuery = query(usersRef, where('psiraNumber', '==', user.psiraNumber));
+                const psiraSnapshot = await getDocs(psiraQuery);
+                if (!psiraSnapshot.empty) {
+                    const userWithPsira = psiraSnapshot.docs[0];
+                    if (!existingUserDoc || userWithPsira.id !== existingUserDoc.id) {
+                        throw new Error(`PSIRA Number '${user.psiraNumber}' is already registered to another user (${userWithPsira.data().name}).`);
+                    }
+                }
+            }
+
             if (existingUserDoc) {
-                // Update existing user
                 const existingUserData = existingUserDoc.data();
                 if (existingUserData.roles && existingUserData.roles.includes(role)) {
-                    // This is not an error, just skipping a duplicate role.
+                    skipped.push(`Row ${rowNum}: User ${user.email} already exists with the '${role}' role.`);
                     continue; 
                 }
                  batch.update(existingUserDoc.ref, { roles: [...(existingUserData.roles || []), role], ...user });
             } else {
-                // Create new user
                 if (!user.password) {
-                    throw new Error(`Password is required for new user at row ${index + 2} (${user.email}).`);
+                    throw new Error(`Password is required for new user at row ${rowNum} (${user.email}).`);
                 }
                 
                 let processedStudentNumber = user.studentNumber;
@@ -67,17 +89,17 @@ export async function importUsers(data: any[], role: 'student' | 'employee'): Pr
                     name,
                     ...user,
                     roles: [role, 'user'],
-                    studentNumber: processedStudentNumber, // Use the processed number
+                    studentNumber: processedStudentNumber,
                     createdAt: user.createdAt ? new Date(user.createdAt).toISOString() : new Date().toISOString(),
                 }
 
-                const newDocRef = doc(usersRef); // Generate a new document reference
+                const newDocRef = doc(usersRef);
                 batch.set(newDocRef, baseData);
             }
             successCount++;
         } catch (e: any) {
             errorCount++;
-            errors.push(`Row ${index + 2}: ${e.message}`);
+            errors.push(`Row ${rowNum}: ${e.message}`);
         }
     }
     
@@ -88,12 +110,17 @@ export async function importUsers(data: any[], role: 'student' | 'employee'): Pr
     revalidatePath('/admin/dashboard/users');
     revalidatePath('/admin/dashboard/students');
 
+    let finalMessage = `Successfully imported ${successCount} user records.`;
+    if (skipped.length > 0) {
+        finalMessage += ` ${skipped.length} record(s) were skipped because the user already had the specified role.`;
+    }
+
     if (errorCount > 0) {
-        const errorDetails = `Import finished with issues. ${successCount} records imported, ${errorCount} failed.\n\nErrors:\n- ${errors.join('\n- ')}`;
+        const errorDetails = `Import finished with issues. ${successCount} records imported, ${skipped.length} skipped, and ${errorCount} failed.\n\nErrors:\n- ${errors.join('\n- ')}`;
         return { error: errorDetails };
     }
     
-    return { message: `Successfully imported ${successCount} user records.` };
+    return { message: finalMessage };
 }
 
 const ResultRowSchema = z.record(z.string(), z.coerce.number().min(60).max(100).optional().nullable());
@@ -263,3 +290,6 @@ export async function importPayments(data: any[]): Promise<PaymentsImportState> 
 
 
 
+
+
+    
