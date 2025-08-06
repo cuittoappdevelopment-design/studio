@@ -56,6 +56,7 @@ export async function getStudentById(id: string): Promise<UserData | null> {
             address: data.address,
             cellNumber: data.cellNumber,
             idPhotoDataUri: data.idPhotoDataUri,
+            createdAt: data.createdAt,
         } as UserData;
     } catch (e) {
         console.error('Error fetching student by id:', e);

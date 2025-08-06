@@ -1,4 +1,5 @@
 
+
 'use server';
 
 import { redirect } from 'next/navigation';
@@ -190,6 +191,7 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
                 address,
                 cellNumber,
                 idPhotoDataUri: idPhotoDataUri || '',
+                createdAt: new Date().toISOString(),
             };
 
             let newNumber;
@@ -358,7 +360,8 @@ export async function importUsers(data: any[], role: 'student' | 'employee'): Pr
                 const baseData = {
                     name,
                     ...user,
-                    roles: [role, 'user']
+                    roles: [role, 'user'],
+                    createdAt: new Date().toISOString(),
                 }
 
                 if (role === 'student') {
@@ -418,6 +421,7 @@ export type UserData = {
   isManager?: boolean;
   isTrainingManager?: boolean;
   isClerk?: boolean;
+  createdAt?: string;
 };
 
 export async function getUsers(): Promise<UserData[]> {
@@ -446,6 +450,7 @@ export async function getUsers(): Promise<UserData[]> {
                 isManager: data.isManager,
                 isTrainingManager: data.isTrainingManager,
                 isClerk: data.isClerk,
+                createdAt: data.createdAt,
             };
         });
         return usersList as UserData[];
@@ -492,6 +497,7 @@ export async function getAdminUser(): Promise<UserData | null> {
             isManager: data.isManager,
             isTrainingManager: data.isTrainingManager,
             isClerk: data.isClerk,
+            createdAt: data.createdAt,
         } as UserData;
 
     } catch (e) {

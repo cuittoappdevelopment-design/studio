@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState } from 'react';
@@ -20,6 +21,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { format, parseISO } from 'date-fns';
 
 interface StudentListProps {
   students: UserData[];
@@ -93,7 +95,7 @@ export default function StudentList({ students, role }: StudentListProps) {
                 <TableHead className="w-[200px]">Name</TableHead>
                 <TableHead>Email</TableHead>
                 <TableHead className="w-[180px]">Student Number</TableHead>
-                <TableHead className="w-[150px]">Identity Number</TableHead>
+                <TableHead className="w-[150px]">Date Created</TableHead>
                 <TableHead className="w-[180px]">Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -104,7 +106,7 @@ export default function StudentList({ students, role }: StudentListProps) {
                     <TableCell className="font-medium">{student.name}</TableCell>
                     <TableCell>{student.email}</TableCell>
                     <TableCell>{student.studentNumber ?? 'N/A'}</TableCell>
-                    <TableCell>{student.identityNumber ?? 'N/A'}</TableCell>
+                    <TableCell>{student.createdAt ? format(parseISO(student.createdAt), 'dd MMM yyyy') : 'N/A'}</TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2">
                           <Button asChild variant="outline" size="sm">

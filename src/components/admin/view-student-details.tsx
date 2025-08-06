@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -182,6 +183,10 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
                                     <Label className="text-muted-foreground">Cell Number</Label>
                                     <p className="font-medium text-lg">{student.cellNumber || 'N/A'}</p>
                                 </div>
+                                <div className="space-y-1">
+                                    <Label className="text-muted-foreground">Date Created</Label>
+                                    <p className="font-medium text-lg">{student.createdAt ? format(parseISO(student.createdAt), 'PPP') : 'N/A'}</p>
+                                </div>
                             </div>
                             <div className="space-y-1 mt-4">
                                 <Label className="text-muted-foreground">Address</Label>
@@ -198,6 +203,10 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
                                 <div className="space-y-1">
                                     <Label className="text-muted-foreground">System Number</Label>
                                     <p className="font-medium text-lg">{student.userNumber || 'N/A'}</p>
+                                </div>
+                                <div className="space-y-1">
+                                    <Label className="text-muted-foreground">Date Created</Label>
+                                    <p className="font-medium text-lg">{student.createdAt ? format(parseISO(student.createdAt), 'PPP') : 'N/A'}</p>
                                 </div>
                             </div>
                         </div>
