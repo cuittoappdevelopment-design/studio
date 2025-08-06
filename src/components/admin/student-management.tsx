@@ -216,6 +216,10 @@ function UserForm({
                     <Input id="student-identity-number" name="identityNumber" placeholder="e.g., National ID" required />
                 </div>
             </div>
+             <div className="space-y-2">
+                <Label htmlFor="student-psira-number">PSIRA Number (Optional)</Label>
+                <Input id="student-psira-number" name="psiraNumber" placeholder="e.g., 1234567" />
+            </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="space-y-2">
                     <Label htmlFor="student-password">Password</Label>

@@ -137,6 +137,7 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
                 updateData.identityNumber = identityNumber;
                 updateData.address = address;
                 updateData.cellNumber = cellNumber;
+                updateData.psiraNumber = psiraNumber;
                 newNumber = newStudentNumber;
             } else if (role === 'employee') {
                 const year = new Date().getFullYear();
@@ -193,6 +194,7 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
                 identityNumber,
                 address,
                 cellNumber,
+                psiraNumber: psiraNumber || '',
                 idPhotoDataUri: idPhotoDataUri || '',
                 createdAt: creationDate,
             };
