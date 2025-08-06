@@ -71,7 +71,7 @@ export async function importUsers(data: any[], role: 'student' | 'employee'): Pr
             if (existingUserDoc) {
                 const existingUserData = existingUserDoc.data();
                 if (existingUserData.roles && existingUserData.roles.includes(role)) {
-                    skipped.push(`Row ${rowNum}: User ${user.email} already exists with the '${role}' role.`);
+                    skipped.push(`Row ${rowNum} (${user.email})`);
                     continue; 
                 }
                  batch.update(existingUserDoc.ref, { roles: [...(existingUserData.roles || []), role], ...user });
@@ -112,7 +112,7 @@ export async function importUsers(data: any[], role: 'student' | 'employee'): Pr
 
     let finalMessage = `Successfully imported ${successCount} user records.`;
     if (skipped.length > 0) {
-        finalMessage += ` ${skipped.length} record(s) were skipped because the user already had the specified role.`;
+        finalMessage += ` ${skipped.length} record(s) were skipped because the user already had the specified role: ${skipped.join(', ')}.`;
     }
 
     if (errorCount > 0) {
