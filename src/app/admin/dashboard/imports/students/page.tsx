@@ -17,12 +17,16 @@ import * as XLSX from 'xlsx';
 
 const expectedStudentHeaders = ["firstName", "surname", "email", "password", "identityNumber", "address", "cellNumber", "psiraNumber", "studentNumber", "createdAt"];
 
+// Normalizes a header string to a consistent format (lowercase, no spaces/underscores)
+const normalizeHeader = (header: string) => header.replace(/[\s_]/g, '').toLowerCase();
+
 function ImportCard({ title, description, expectedHeaders, role }: { title: string, description: string, expectedHeaders: string[], role: 'student' | 'employee' }) {
     const { toast } = useToast();
     const [isParsing, setIsParsing] = useState(false);
     const [isImporting, setIsImporting] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [parsedData, setParsedData] = useState<any[]>([]);
+    const [actualHeaders, setActualHeaders] = useState<string[]>([]);
 
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
@@ -31,6 +35,7 @@ function ImportCard({ title, description, expectedHeaders, role }: { title: stri
         setIsParsing(true);
         setError(null);
         setParsedData([]);
+        setActualHeaders([]);
 
         const reader = new FileReader();
         reader.onload = (event) => {
@@ -39,8 +44,38 @@ function ImportCard({ title, description, expectedHeaders, role }: { title: stri
                 const workbook = XLSX.read(data, { type: 'array' });
                 const sheetName = workbook.SheetNames[0];
                 const worksheet = workbook.Sheets[sheetName];
+                
+                // Get headers from the first row
+                const rawHeaders: any[] = XLSX.utils.sheet_to_json(worksheet, { header: 1 })[0] || [];
+                setActualHeaders(rawHeaders);
+
+                // Create a map of normalized headers to original headers
+                const headerMap = new Map<string, string>();
+                rawHeaders.forEach(h => headerMap.set(normalizeHeader(String(h)), String(h)));
+
+                // Create a reverse map from expected fields to original file headers
+                const expectedToActualMap = new Map<string, string>();
+                expectedHeaders.forEach(expectedKey => {
+                    const normalizedExpected = normalizeHeader(expectedKey);
+                    if (headerMap.has(normalizedExpected)) {
+                        expectedToActualMap.set(expectedKey, headerMap.get(normalizedExpected)!);
+                    }
+                });
+
                 const json = XLSX.utils.sheet_to_json(worksheet);
-                setParsedData(json);
+
+                // Standardize the keys in the parsed JSON data
+                const standardizedJson = json.map(row => {
+                    const newRow: { [key: string]: any } = {};
+                    for (const [expectedKey, actualHeader] of expectedToActualMap.entries()) {
+                         if (row.hasOwnProperty(actualHeader)) {
+                            newRow[expectedKey] = row[actualHeader as keyof typeof row];
+                        }
+                    }
+                    return newRow;
+                });
+                
+                setParsedData(standardizedJson);
                  if (json.length === 0) {
                     setError("The selected file is empty or in an incorrect format.");
                 }
@@ -76,8 +111,12 @@ function ImportCard({ title, description, expectedHeaders, role }: { title: stri
         setIsImporting(false);
     };
 
-    const actualHeaders = parsedData.length > 0 ? Object.keys(parsedData[0]) : [];
-    const missingHeaders = expectedHeaders.filter(h => !actualHeaders.includes(h));
+    const normalizedActualHeaders = new Set(actualHeaders.map(h => normalizeHeader(String(h))));
+    const missingHeaders = expectedHeaders.filter(h => {
+        const isOptional = ['password', 'identityNumber', 'address', 'cellNumber', 'psiraNumber', 'studentNumber', 'createdAt'].includes(h);
+        if (isOptional) return false;
+        return !normalizedActualHeaders.has(normalizeHeader(h));
+    });
 
 
     return (
@@ -99,8 +138,8 @@ function ImportCard({ title, description, expectedHeaders, role }: { title: stri
                         {missingHeaders.length > 0 && (
                             <Alert variant="destructive">
                                 <AlertCircle className="h-4 w-4" />
-                                <AlertTitle>Missing Columns</AlertTitle>
-                                <AlertDescription>Your file is missing the following required columns: {missingHeaders.join(', ')}</AlertDescription>
+                                <AlertTitle>Missing Required Columns</AlertTitle>
+                                <AlertDescription>Your file is missing the following required columns (or a close variant): {missingHeaders.join(', ')}</AlertDescription>
                             </Alert>
                         )}
                         <p className="text-sm">Found {parsedData.length} records. Here's a preview of the first 5 rows:</p>
@@ -154,14 +193,13 @@ export default function ImportsPage() {
                 
                 <ImportCard 
                     title="Import Students"
-                    description={`Upload an Excel (.xlsx) file with student data. Required columns are: ${expectedStudentHeaders.join(', ')}. 'password' is only required for new users.`}
+                    description={`Upload an Excel (.xlsx) file with student data. Required columns are: ${["firstName", "surname", "email"].join(', ')}. The other columns are optional. Column names are flexible.`}
                     expectedHeaders={expectedStudentHeaders}
                     role="student"
                 />
-
-                {/* You can add more import cards here in the future, e.g., for employees */}
 
             </div>
         </div>
     );
 }
+
