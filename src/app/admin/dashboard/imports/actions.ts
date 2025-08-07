@@ -83,7 +83,7 @@ export async function importUsers(data: any[], role: 'student' | 'employee'): Pr
                 
                 let processedStudentNumber = user.studentNumber;
                 if (role === 'student' && processedStudentNumber && !String(processedStudentNumber).toLowerCase().startsWith('stu')) {
-                    processedStudentNumber = `Stu${processedStudentNumber}`;
+                    processedStudentNumber = `stu${processedStudentNumber}`;
                 }
 
                 const baseData = {
@@ -248,7 +248,7 @@ export async function importPayments(data: any[]): Promise<PaymentsImportState> 
         try {
             let processedStudentNumber = payment.studentNumber;
             if (processedStudentNumber && !String(processedStudentNumber).toLowerCase().startsWith('stu')) {
-                processedStudentNumber = `Stu${processedStudentNumber}`;
+                processedStudentNumber = `stu${processedStudentNumber}`;
             }
 
             const student = studentMap.get(processedStudentNumber);
@@ -311,6 +311,7 @@ export async function importPayments(data: any[]): Promise<PaymentsImportState> 
     
     return { message: `Successfully imported ${successCount} payment records.` };
 }
+
 
 
 
