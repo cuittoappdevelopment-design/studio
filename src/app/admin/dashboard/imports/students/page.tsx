@@ -176,6 +176,13 @@ function ImportCard({ title, description, expectedHeaders, role }: { title: stri
 }
 
 export default function ImportsPage() {
+    const generateAndDownloadTemplate = () => {
+        const worksheet = XLSX.utils.aoa_to_sheet([expectedStudentHeaders]);
+        const workbook = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(workbook, worksheet, "Students");
+        XLSX.writeFile(workbook, `Student-Import-Template.xlsx`);
+    };
+
     return (
         <div className="p-4 md:p-8">
             <div className="max-w-4xl mx-auto space-y-8">
@@ -189,9 +196,9 @@ export default function ImportsPage() {
                 </div>
 
                 <div className="space-y-2">
-                    <a href="/templates/student_import_template.xlsx" download>
-                        <Button variant="outline"><FileSpreadsheet className="mr-2 h-4 w-4" />Download Student Import Template</Button>
-                    </a>
+                    <Button onClick={generateAndDownloadTemplate} variant="outline">
+                        <FileSpreadsheet className="mr-2 h-4 w-4" />Download Student Import Template
+                    </Button>
                 </div>
                 
                 <ImportCard 
@@ -205,4 +212,3 @@ export default function ImportsPage() {
         </div>
     );
 }
-
