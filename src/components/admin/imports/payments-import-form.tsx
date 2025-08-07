@@ -2,7 +2,7 @@
 
 'use client';
 
-import { useState, useRef, useActionState, useEffect } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -16,11 +16,6 @@ import { useToast } from '@/hooks/use-toast';
 import type { AppRouterInstance } from 'next/dist/shared/lib/app-router-context.shared-runtime';
 import { Separator } from '@/components/ui/separator';
 
-const initialState: PaymentsImportState = {
-    message: null,
-    error: null,
-};
-
 const expectedPaymentHeaders = ["studentNumber", "amount", "paymentDate", "paymentMethod", "paymentNumber", "bankReference", "companyReference", "notes"];
 
 const normalizeHeader = (header: string) => header.replace(/[\s_]/g, '').toLowerCase();
@@ -28,21 +23,10 @@ const normalizeHeader = (header: string) => header.replace(/[\s_]/g, '').toLower
 export default function PaymentsImportForm({ router }: { router: AppRouterInstance }) {
     const { toast } = useToast();
     const [isParsing, setIsParsing] = useState(false);
+    const [isImporting, setIsImporting] = useState(false);
     const [parsedData, setParsedData] = useState<any[]>([]);
     const [fileError, setFileError] = useState<string | null>(null);
     const [actualHeaders, setActualHeaders] = useState<string[]>([]);
-
-    const [state, formAction] = useActionState(importPayments, initialState);
-
-    useEffect(() => {
-        if (state.message) {
-            toast({ title: 'Success', description: state.message });
-            router.push(`/admin/dashboard/finance`);
-        }
-        if (state.error) {
-            toast({ variant: 'destructive', title: 'Import Failed', description: state.error });
-        }
-    }, [state, toast, router]);
     
     const generateAndDownloadTemplate = () => {
         const worksheet = XLSX.utils.aoa_to_sheet([expectedPaymentHeaders]);
@@ -115,6 +99,19 @@ export default function PaymentsImportForm({ router }: { router: AppRouterInstan
         reader.readAsArrayBuffer(file);
     };
     
+    const handleImportClick = async () => {
+        setIsImporting(true);
+        const result = await importPayments(parsedData);
+        if (result.message) {
+            toast({ title: 'Success', description: result.message });
+            router.push(`/admin/dashboard/finance`);
+        }
+        if (result.error) {
+            toast({ variant: 'destructive', title: 'Import Failed', description: <pre className="whitespace-pre-wrap">{result.error}</pre> });
+        }
+        setIsImporting(false);
+    };
+
     const normalizedActualHeaders = new Set(actualHeaders.map(h => normalizeHeader(String(h))));
     const missingHeaders = expectedPaymentHeaders.filter(h => {
         const isOptional = ['paymentNumber', 'notes', 'bankReference', 'companyReference'].includes(h);
@@ -123,72 +120,70 @@ export default function PaymentsImportForm({ router }: { router: AppRouterInstan
 
     return (
         <Card>
-            <form action={() => formAction(parsedData as any)}>
-                <CardHeader>
-                    <CardTitle>Import Payments</CardTitle>
-                    <CardDescription>
-                        Follow the steps below to bulk upload payment records.
-                    </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                    {fileError && <Alert variant="destructive"><AlertCircle className="h-4 w-4" /><AlertTitle>File Error</AlertTitle><AlertDescription>{fileError}</AlertDescription></Alert>}
+            <CardHeader>
+                <CardTitle>Import Payments</CardTitle>
+                <CardDescription>
+                    Follow the steps below to bulk upload payment records.
+                </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+                {fileError && <Alert variant="destructive"><AlertCircle className="h-4 w-4" /><AlertTitle>File Error</AlertTitle><AlertDescription>{fileError}</AlertDescription></Alert>}
 
-                    <div className="space-y-2">
-                        <Label className="text-base font-semibold">Step 1: Download Template</Label>
-                        <p className="text-sm text-muted-foreground">Download the Excel template to ensure your data is in the correct format.</p>
-                        <Button type="button" variant="secondary" onClick={generateAndDownloadTemplate}>
-                            <FileSpreadsheet className="mr-2 h-4 w-4" />
-                            Download Template
-                        </Button>
-                    </div>
-                    
-                    <Separator />
-
-                    <div className="space-y-2">
-                        <Label className="text-base font-semibold">Step 2: Upload Completed File</Label>
-                        <p className="text-sm text-muted-foreground">The `paymentDate` column must be in YYYY-MM-DD format. `paymentMethod` must be one of: Cash, Card, Bank Transfer, Other. `paymentNumber` is optional.</p>
-                        <Input id="payments-file-input" type="file" accept=".xlsx, .xls" onChange={handleFileChange} disabled={isParsing} />
-                    </div>
-
-                    {isParsing && <div className="flex items-center text-sm text-muted-foreground"><Loader2 className="mr-2 h-4 w-4 animate-spin" />Parsing file...</div>}
-
-                     {parsedData.length > 0 && (
-                        <div className="space-y-4">
-                            <Label className="text-base font-semibold">Step 3: Preview & Import</Label>
-                             {missingHeaders.length > 0 && (
-                                <Alert variant="destructive">
-                                    <AlertCircle className="h-4 w-4" />
-                                    <AlertTitle>Missing Columns</AlertTitle>
-                                    <AlertDescription>Your file is missing the following required columns (or a close variant): {missingHeaders.join(', ')}</AlertDescription>
-                                </Alert>
-                            )}
-                            <p className="text-sm">Found {parsedData.length} records. Here's a preview:</p>
-                            <div className="max-h-64 overflow-y-auto border rounded-md">
-                                <Table>
-                                    <TableHeader>
-                                        <TableRow>
-                                            {expectedPaymentHeaders.map(h => <TableHead key={h}>{h}</TableHead>)}
-                                        </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {parsedData.slice(0, 5).map((row, i) => (
-                                            <TableRow key={i}>
-                                                {expectedPaymentHeaders.map(h => <TableCell key={h}>{row[h] instanceof Date ? row[h].toLocaleDateString() : row[h]}</TableCell>)}
-                                            </TableRow>
-                                        ))}
-                                    </TableBody>
-                                </Table>
-                            </div>
-                        </div>
-                    )}
-                </CardContent>
-                <CardFooter>
-                    <Button type="submit" disabled={isParsing || parsedData.length === 0 || missingHeaders.length > 0}>
-                        <FileUp className="mr-2 h-4 w-4" />
-                        Import {parsedData.length > 0 ? parsedData.length : ''} Payments
+                <div className="space-y-2">
+                    <Label className="text-base font-semibold">Step 1: Download Template</Label>
+                    <p className="text-sm text-muted-foreground">Download the Excel template to ensure your data is in the correct format.</p>
+                    <Button type="button" variant="secondary" onClick={generateAndDownloadTemplate}>
+                        <FileSpreadsheet className="mr-2 h-4 w-4" />
+                        Download Template
                     </Button>
-                </CardFooter>
-            </form>
+                </div>
+                
+                <Separator />
+
+                <div className="space-y-2">
+                    <Label className="text-base font-semibold">Step 2: Upload Completed File</Label>
+                    <p className="text-sm text-muted-foreground">The `paymentDate` column must be in YYYY-MM-DD format. `paymentMethod` must be one of: Cash, Card, Bank Transfer, Deposito, Other. `paymentNumber` is optional.</p>
+                    <Input id="payments-file-input" type="file" accept=".xlsx, .xls" onChange={handleFileChange} disabled={isParsing} />
+                </div>
+
+                {isParsing && <div className="flex items-center text-sm text-muted-foreground"><Loader2 className="mr-2 h-4 w-4 animate-spin" />Parsing file...</div>}
+
+                 {parsedData.length > 0 && (
+                    <div className="space-y-4">
+                        <Label className="text-base font-semibold">Step 3: Preview & Import</Label>
+                         {missingHeaders.length > 0 && (
+                            <Alert variant="destructive">
+                                <AlertCircle className="h-4 w-4" />
+                                <AlertTitle>Missing Columns</AlertTitle>
+                                <AlertDescription>Your file is missing the following required columns (or a close variant): {missingHeaders.join(', ')}</AlertDescription>
+                            </Alert>
+                        )}
+                        <p className="text-sm">Found {parsedData.length} records. Here's a preview:</p>
+                        <div className="max-h-64 overflow-y-auto border rounded-md">
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        {expectedPaymentHeaders.map(h => <TableHead key={h}>{h}</TableHead>)}
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {parsedData.slice(0, 5).map((row, i) => (
+                                        <TableRow key={i}>
+                                            {expectedPaymentHeaders.map(h => <TableCell key={h}>{row[h] instanceof Date ? row[h].toLocaleDateString() : row[h]}</TableCell>)}
+                                        </TableRow>
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        </div>
+                    </div>
+                )}
+            </CardContent>
+            <CardFooter>
+                <Button onClick={handleImportClick} disabled={isParsing || isImporting || parsedData.length === 0 || missingHeaders.length > 0}>
+                    {isImporting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileUp className="mr-2 h-4 w-4" />}
+                    Import {parsedData.length > 0 ? parsedData.length : ''} Payments
+                </Button>
+            </CardFooter>
         </Card>
     );
 }
