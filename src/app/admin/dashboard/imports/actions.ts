@@ -217,8 +217,15 @@ export type PaymentsImportState = {
 export async function importPayments(data: any[]): Promise<PaymentsImportState> {
     const validation = ImportedPaymentsArraySchema.safeParse(data);
     if (!validation.success) {
-        console.error("Payment import validation error:", validation.error.flatten());
-        return { error: 'The provided data has an invalid structure. Please check the file and try again.' };
+        const errorMessages = validation.error.issues.map(issue => {
+            // Path[0] is the row index, path[1] is the field name
+            const rowNumber = Number(issue.path[0]) + 2; 
+            return `Invalid data on row ${rowNumber}: The '${issue.path[1]}' field ${issue.message.toLowerCase()}.`;
+        });
+        
+        const uniqueErrorMessages = [...new Set(errorMessages)];
+
+        return { error: `The provided data has an invalid structure. Please check the file and try again.\n\nDetails:\n- ${uniqueErrorMessages.join('\n- ')}` };
     }
 
     const paymentsToImport = validation.data;
@@ -304,5 +311,6 @@ export async function importPayments(data: any[]): Promise<PaymentsImportState> 
     
     return { message: `Successfully imported ${successCount} payment records.` };
 }
+
 
 
