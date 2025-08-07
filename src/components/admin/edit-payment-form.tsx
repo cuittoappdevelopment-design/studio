@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useActionState, useState, useRef, useEffect } from 'react';
@@ -141,7 +142,7 @@ export default function EditPaymentForm({ payment }: EditPaymentFormProps) {
                         <Label htmlFor="paymentMethod">Payment Method</Label>
                         <Select name="paymentMethod" required defaultValue={payment.paymentMethod}>
                             <SelectTrigger id="paymentMethod"><SelectValue /></SelectTrigger>
-                            <SelectContent><SelectItem value="Cash">Cash</SelectItem><SelectItem value="Card">Card</SelectItem><SelectItem value="Bank Transfer">Bank Transfer</SelectItem><SelectItem value="Other">Other</SelectItem></SelectContent>
+                            <SelectContent><SelectItem value="Cash">Cash</SelectItem><SelectItem value="Card">Card</SelectItem><SelectItem value="Bank Transfer">Bank Transfer</SelectItem><SelectItem value="Deposito">Deposito</SelectItem><SelectItem value="Other">Other</SelectItem></SelectContent>
                         </Select>
                         {state.errors?.paymentMethod && <p className="text-sm font-medium text-destructive">{state.errors.paymentMethod[0]}</p>}
                     </div>

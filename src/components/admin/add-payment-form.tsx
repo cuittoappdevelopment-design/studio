@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useActionState, useEffect, useRef, useState } from 'react';
@@ -268,7 +269,7 @@ export default function AddPaymentForm({ students }: AddPaymentFormProps) {
                         <Select name="paymentMethod" required>
                             <SelectTrigger id="paymentMethod"><SelectValue placeholder="Select a method" /></SelectTrigger>
                             <SelectContent>
-                                <SelectItem value="Cash">Cash</SelectItem><SelectItem value="Card">Card</SelectItem><SelectItem value="Bank Transfer">Bank Transfer</SelectItem><SelectItem value="Other">Other</SelectItem>
+                                <SelectItem value="Cash">Cash</SelectItem><SelectItem value="Card">Card</SelectItem><SelectItem value="Bank Transfer">Bank Transfer</SelectItem><SelectItem value="Deposito">Deposito</SelectItem><SelectItem value="Other">Other</SelectItem>
                             </SelectContent>
                         </Select>
                         {state.errors?.paymentMethod && <p className="text-sm font-medium text-destructive">{state.errors.paymentMethod[0]}</p>}

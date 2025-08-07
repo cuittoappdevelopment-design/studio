@@ -200,7 +200,7 @@ const ImportedPaymentSchema = z.object({
   studentNumber: z.string().min(1, 'studentNumber is required.'),
   amount: z.coerce.number().positive('Amount must be a positive number.'),
   paymentDate: z.string().min(1, 'Payment date is required.'), // We expect YYYY-MM-DD string
-  paymentMethod: z.enum(['Cash', 'Card', 'Bank Transfer', 'Other']),
+  paymentMethod: z.enum(['Cash', 'Card', 'Bank Transfer', 'Other', 'Deposito']),
   paymentNumber: z.coerce.number().optional(),
   bankReference: z.string().optional().default(''),
   companyReference: z.string().optional().default(''),
@@ -311,6 +311,7 @@ export async function importPayments(data: any[]): Promise<PaymentsImportState> 
     
     return { message: `Successfully imported ${successCount} payment records.` };
 }
+
 
 
 
