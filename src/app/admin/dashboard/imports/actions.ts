@@ -254,7 +254,7 @@ export async function importPayments(data: any[]): Promise<PaymentsImportState> 
             const student = studentMap.get(processedStudentNumber);
 
             if (!student) {
-                throw new Error(`Student with number '${payment.studentNumber}' not found.`);
+                throw new Error(`Student with number '${processedStudentNumber}' not found.`);
             }
 
             let finalPaymentNumber = payment.paymentNumber;
@@ -311,6 +311,7 @@ export async function importPayments(data: any[]): Promise<PaymentsImportState> 
     
     return { message: `Successfully imported ${successCount} payment records.` };
 }
+
 
 
 
