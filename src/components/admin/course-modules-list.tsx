@@ -18,9 +18,11 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { useRouter } from 'next/navigation';
 
 export default function CourseModulesList({ modules, courseId }: { modules: Module[]; courseId: string; }) {
     const { toast } = useToast();
+    const router = useRouter();
 
     const handleDelete = async (moduleId: string, moduleName: string) => {
         const result = await deleteModuleFromCourse(courseId, moduleId);
@@ -28,6 +30,7 @@ export default function CourseModulesList({ modules, courseId }: { modules: Modu
             toast({ variant: 'destructive', title: 'Error removing module', description: result.error });
         } else {
             toast({ title: 'Success', description: result.message || `"${moduleName}" removed.` });
+            router.refresh();
         }
     };
     
@@ -35,6 +38,8 @@ export default function CourseModulesList({ modules, courseId }: { modules: Modu
         const result = await reorderCourseModules(courseId, moduleId, direction);
         if (result.error) {
             toast({ variant: 'destructive', title: 'Error reordering module', description: result.error });
+        } else {
+            router.refresh();
         }
     };
 
