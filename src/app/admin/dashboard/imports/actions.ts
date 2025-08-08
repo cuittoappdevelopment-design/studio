@@ -1,13 +1,13 @@
 
-
-
 'use server';
 
 import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
-import { collection, addDoc, getDocs, doc, writeBatch, query, where, runTransaction } from 'firebase/firestore';
+import { collection, addDoc, getDocs, doc, writeBatch, query, where, runTransaction, getDoc } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
 import type { UserData } from '../../actions';
+import { add, format, parseISO, addBusinessDays } from 'date-fns';
+
 
 const importedUserSchema = z.object({
     firstName: z.string(),
@@ -389,4 +389,121 @@ export async function importCourses(data: any[]): Promise<{ message?: string; er
     }
 
     return { message: `Successfully imported ${successCount} course records.` };
+}
+
+const ImportedClassSchema = z.object({
+  courseId: z.string().min(1, 'courseId is required.'),
+  classCode: z.string().min(1, 'classCode is required.'),
+  classroomNumber: z.string().min(1, 'classroomNumber is required.'),
+  startDate: z.string().min(1, 'startDate is required in YYYY-MM-DD format.'),
+  durationWeeks: z.coerce.number().min(0).default(0),
+  durationDays: z.coerce.number().min(0).default(0),
+  dayType: z.enum(['consecutive', 'working']),
+  classCapacity: z.coerce.number().min(1, 'classCapacity must be at least 1.'),
+  instructorId: z.string().min(1, 'instructorId is required.'),
+  trainingManagerId: z.string().min(1, 'trainingManagerId is required.'),
+}).refine(data => data.durationWeeks > 0 || data.durationDays > 0, {
+    message: 'Total duration (weeks + days) cannot be zero.',
+    path: ['durationDays'],
+});
+const ImportedClassesArraySchema = z.array(ImportedClassSchema);
+
+export async function importClasses(data: any[]): Promise<{ message?: string; error?: string }> {
+    const validation = ImportedClassesArraySchema.safeParse(data);
+    if (!validation.success) {
+        const errorMessages = validation.error.issues.map(issue => {
+            const rowNumber = Number(issue.path[0]) + 2;
+            return `Row ${rowNumber}: Invalid data for field '${issue.path[1]}' (${issue.message}).`;
+        });
+        return { error: `The file has an invalid structure.\n\nDetails:\n- ${[...new Set(errorMessages)].join('\n- ')}` };
+    }
+
+    const classesToImport = validation.data;
+    let successCount = 0;
+    let errorCount = 0;
+    const errors: string[] = [];
+    const batch = writeBatch(firestore);
+
+    // Pre-fetch all courses and instructors to avoid multiple DB reads inside the loop
+    const [coursesSnap, instructorsSnap, managersSnap] = await Promise.all([
+        getDocs(collection(firestore, 'courses')),
+        getDocs(query(collection(firestore, 'users'), where('roles', 'array-contains', 'employee'), where('isInstructor', '==', true))),
+        getDocs(query(collection(firestore, 'users'), where('roles', 'array-contains', 'employee'), where('isTrainingManager', '==', true)))
+    ]);
+    const coursesMap = new Map(coursesSnap.docs.map(doc => [doc.id, { id: doc.id, ...doc.data() }]));
+    const instructorsMap = new Map(instructorsSnap.docs.map(doc => [doc.id, doc.data()]));
+    const managersMap = new Map(managersSnap.docs.map(doc => [doc.id, doc.data()]));
+
+    for (const [index, cls] of classesToImport.entries()) {
+        const rowNum = index + 2;
+        try {
+            const course = coursesMap.get(cls.courseId);
+            if (!course) throw new Error(`Course with ID '${cls.courseId}' not found.`);
+            
+            const instructor = instructorsMap.get(cls.instructorId);
+            if (!instructor) throw new Error(`Instructor with ID '${cls.instructorId}' not found or is not an instructor.`);
+
+            const manager = managersMap.get(cls.trainingManagerId);
+            if (!manager) throw new Error(`Training Manager with ID '${cls.trainingManagerId}' not found or is not a training manager.`);
+            
+            const parsedStartDate = parseISO(cls.startDate);
+            let endDate: Date;
+            if (cls.dayType === 'consecutive') {
+                endDate = add(parsedStartDate, { days: Math.max(0, (cls.durationWeeks * 7 + cls.durationDays) - 1) });
+            } else {
+                endDate = addBusinessDays(parsedStartDate, Math.max(0, (cls.durationWeeks * 5 + cls.durationDays) - 1));
+            }
+            
+            const newClassData = {
+                courseId: course.id, 
+                courseName: course.name, 
+                courseCode: course.courseCode || null,
+                classCode: cls.classCode, 
+                classroomNumber: cls.classroomNumber, 
+                startDate: cls.startDate, 
+                durationWeeks: cls.durationWeeks, 
+                durationDays: cls.durationDays, 
+                dayType: cls.dayType, 
+                classCapacity: cls.classCapacity, 
+                instructorId: cls.instructorId, 
+                instructorName: instructor.name,
+                trainingManagerId: cls.trainingManagerId, 
+                trainingManagerName: manager.name,
+                endDate: format(endDate, 'yyyy-MM-dd'),
+                createdAt: new Date().toISOString(),
+                enrolledStudents: [],
+                classIdNumber: 0, // Placeholder, will be set in transaction
+            };
+
+            const classIdNumber = await runTransaction(firestore, async (transaction) => {
+                const counterRef = doc(firestore, 'counters', 'classes');
+                const counterSnap = await transaction.get(counterRef);
+                const newSequence = (counterSnap.exists() ? Number(counterSnap.data().currentNumber) || 1699 : 1699) + 1;
+                transaction.set(counterRef, { currentNumber: newSequence }, { merge: true });
+                return newSequence;
+            });
+
+            newClassData.classIdNumber = classIdNumber;
+            
+            const newClassRef = doc(collection(firestore, 'classes'));
+            batch.set(newClassRef, newClassData);
+            successCount++;
+
+        } catch (e: any) {
+            errorCount++;
+            errors.push(`Row ${rowNum}: ${e.message}`);
+        }
+    }
+    
+    if (successCount > 0) {
+        await batch.commit();
+    }
+
+    revalidatePath('/admin/dashboard/classes');
+    
+    if (errorCount > 0) {
+        return { error: `Import finished with errors. ${successCount} classes imported, ${errorCount} failed.\n\nErrors:\n- ${errors.join('\n- ')}` };
+    }
+
+    return { message: `Successfully imported ${successCount} class records.` };
 }
