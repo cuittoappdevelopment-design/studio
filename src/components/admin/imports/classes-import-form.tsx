@@ -48,7 +48,7 @@ export default function ClassesImportForm({ router }: { router: AppRouterInstanc
         reader.onload = (event) => {
             try {
                 const data = new Uint8Array(event.target?.result as ArrayBuffer);
-                const workbook = XLSX.read(data, { type: 'array', cellDates: true });
+                const workbook = XLSX.read(data, { type: 'array' });
                 const sheetName = workbook.SheetNames[0];
                 const worksheet = workbook.Sheets[sheetName];
                 
@@ -66,8 +66,10 @@ export default function ClassesImportForm({ router }: { router: AppRouterInstanc
                     }
                 });
                 
+                // We read with raw: true to get the raw string/number value,
+                // and we let the server-side validation handle date parsing.
                 const json = XLSX.utils.sheet_to_json(worksheet, {
-                     raw: false, // Keep dates as JS Date objects
+                     raw: true,
                 });
                 
                 if (json.length === 0) {
