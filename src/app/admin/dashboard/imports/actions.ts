@@ -1,5 +1,6 @@
 
 
+
 'use server';
 
 import { z } from 'zod';
@@ -218,7 +219,6 @@ export async function importPayments(data: any[]): Promise<PaymentsImportState> 
     const validation = ImportedPaymentsArraySchema.safeParse(data);
     if (!validation.success) {
         const errorMessages = validation.error.issues.map(issue => {
-            // Path[0] is the row index, path[1] is the field name
             const rowNumber = Number(issue.path[0]) + 2; 
             return `Invalid data on row ${rowNumber}: The '${issue.path[1]}' field ${issue.message.toLowerCase()}.`;
         });
@@ -273,7 +273,6 @@ export async function importPayments(data: any[]): Promise<PaymentsImportState> 
                 });
             }
             
-            // Add to the set to prevent duplicates within the same import file
             existingPaymentNumbers.add(finalPaymentNumber);
 
             const newPaymentRef = doc(paymentsRef);
@@ -313,8 +312,81 @@ export async function importPayments(data: any[]): Promise<PaymentsImportState> 
 }
 
 
+const ImportedCourseSchema = z.object({
+  name: z.string().min(1, "Course name is required."),
+  description: z.string().optional(),
+  courseCode: z.string().min(1, "Course code is required."),
+  price: z.coerce.number().positive("Price must be a positive number."),
+  validFrom: z.string().min(1, "Effective date (validFrom) is required."),
+});
+const ImportedCoursesArraySchema = z.array(ImportedCourseSchema);
 
+export async function importCourses(data: any[]): Promise<{ message?: string; error?: string }> {
+    const validation = ImportedCoursesArraySchema.safeParse(data);
+    if (!validation.success) {
+        const errorMessages = validation.error.issues.map(issue => {
+            const rowNumber = Number(issue.path[0]) + 2; 
+            return `Row ${rowNumber}: Invalid data for field '${issue.path[1]}' (${issue.message}).`;
+        });
+        const uniqueErrorMessages = [...new Set(errorMessages)];
+        return { error: `The file has an invalid structure.\n\nDetails:\n- ${uniqueErrorMessages.join('\n- ')}` };
+    }
 
+    const coursesToImport = validation.data;
+    let successCount = 0;
+    let errorCount = 0;
+    const errors: string[] = [];
+    
+    const coursesRef = collection(firestore, 'courses');
+    const existingCoursesSnap = await getDocs(coursesRef);
+    const existingCourseCodes = new Set(existingCoursesSnap.docs.map(doc => doc.data().courseCode?.toUpperCase()));
+    const batch = writeBatch(firestore);
 
+    for (const [index, course] of coursesToImport.entries()) {
+        const rowNum = index + 2;
+        try {
+            if (existingCourseCodes.has(course.courseCode.toUpperCase())) {
+                throw new Error(`Course code '${course.courseCode}' already exists.`);
+            }
 
+            const courseData = {
+                name: course.name,
+                description: course.description || '',
+                courseCode: course.courseCode,
+                modules: [],
+                assignments: [],
+                imageUrl: '',
+            };
+            const courseRef = doc(coursesRef);
+            batch.set(courseRef, courseData);
 
+            const priceData = {
+                courseId: courseRef.id,
+                price: course.price,
+                validFrom: course.validFrom,
+                createdAt: new Date().toISOString(),
+            };
+            const priceRef = doc(collection(firestore, 'coursePrices'));
+            batch.set(priceRef, priceData);
+            
+            existingCourseCodes.add(course.courseCode.toUpperCase());
+            successCount++;
+        } catch(e: any) {
+            errorCount++;
+            errors.push(`Row ${rowNum}: ${e.message}`);
+        }
+    }
+    
+    if (successCount > 0) {
+        await batch.commit();
+    }
+
+    revalidatePath('/admin/dashboard/courses');
+    revalidatePath('/admin/dashboard/prices');
+    
+    if (errorCount > 0) {
+        return { error: `Import finished with errors. ${successCount} courses imported, ${errorCount} failed.\n\nErrors:\n- ${errors.join('\n- ')}` };
+    }
+
+    return { message: `Successfully imported ${successCount} course records.` };
+}
