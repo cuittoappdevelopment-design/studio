@@ -396,9 +396,8 @@ const ImportedClassSchema = z.object({
   classIdNumber: z.coerce.number().int().positive(),
   courseCode: z.string().min(1, 'courseCode is required.'),
   classroomNumber: z.string().min(1, 'classroomNumber is required.'),
-  startDate: z.date({
-    required_error: "A valid date for startDate is required.",
-    invalid_type_error: "startDate must be a valid date format (e.g., YYYY-MM-DD, DD/MM/YYYY).",
+  startDate: z.coerce.date({
+    errorMap: (issue, ctx) => ({ message: "startDate must be a valid date format (e.g., YYYY-MM-DD)." }),
   }),
   durationWeeks: z.coerce.number().min(0).default(0),
   durationDays: z.coerce.number().min(0).default(0),
