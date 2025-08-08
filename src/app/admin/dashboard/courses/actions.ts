@@ -1,6 +1,5 @@
 
 
-
 'use server';
 
 import { z } from 'zod';
@@ -662,7 +661,8 @@ export async function reorderCourseModules(
       modules[index] = modules[index + 1];
       modules[index + 1] = temp;
     } else {
-      return { error: 'Invalid move.' };
+      // This is not an error, just an invalid move (e.g., moving top item up).
+      return { message: 'Cannot move module further.' };
     }
 
     await updateDoc(courseRef, { modules });
