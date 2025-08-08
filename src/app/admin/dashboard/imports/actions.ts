@@ -7,7 +7,7 @@ import { firestore } from '@/lib/firebase';
 import { collection, addDoc, getDocs, doc, writeBatch, query, where, runTransaction, getDoc } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
 import type { UserData } from '../../actions';
-import { add, format, parseISO, addBusinessDays } from 'date-fns';
+import { add, format, parseISO, addBusinessDays, isValid } from 'date-fns';
 
 
 const importedUserSchema = z.object({
@@ -396,13 +396,9 @@ const ImportedClassSchema = z.object({
   classIdNumber: z.coerce.number().int().positive(),
   courseCode: z.string().min(1, 'courseCode is required.'),
   classroomNumber: z.string().min(1, 'classroomNumber is required.'),
-  startDate: z.union([z.string(), z.number()]).refine((val) => {
-    // This allows strings like '2023-10-09' or Excel's numeric date format
-    const date = new Date(val);
-    // Excel dates are numbers; string dates will be parsed. Check for validity.
-    return !isNaN(date.getTime());
-  }, {
-    message: "startDate must be a valid date format (e.g., DD/MM/YYYY or YYYY-MM-DD).",
+  startDate: z.date({
+    required_error: "A valid date for startDate is required.",
+    invalid_type_error: "startDate must be a valid date format (e.g., YYYY-MM-DD, DD/MM/YYYY).",
   }),
   durationWeeks: z.coerce.number().min(0).default(0),
   durationDays: z.coerce.number().min(0).default(0),
@@ -474,7 +470,7 @@ export async function importClasses(data: any[]): Promise<{ message?: string; er
             const manager = managersMap.get(cls.trainingManagerEmployeeNumber);
             if (!manager) throw new Error(`Training Manager with employee number '${cls.trainingManagerEmployeeNumber}' not found or is not a training manager.`);
             
-            const parsedStartDate = new Date(cls.startDate);
+            const parsedStartDate = cls.startDate;
 
             let endDate: Date;
             if (cls.dayType === 'consecutive') {
