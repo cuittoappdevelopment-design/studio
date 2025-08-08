@@ -4,7 +4,7 @@
 import { useToast } from '@/hooks/use-toast';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react';
-import { deleteModuleFromCourse, reorderCourseModules } from '@/app/admin/dashboard/courses/actions';
+import { deleteModuleFromCourse } from '@/app/admin/dashboard/courses/actions';
 import type { Module } from '@/app/admin/dashboard/courses/actions';
 import { cn } from '@/lib/utils';
 import {
@@ -20,7 +20,14 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useRouter } from 'next/navigation';
 
-export default function CourseModulesList({ modules, courseId }: { modules: Module[]; courseId: string; }) {
+type CourseModulesListProps = {
+    modules: Module[];
+    courseId: string;
+    onReorder: (moduleId: string, direction: 'up' | 'down') => Promise<void>;
+    onDelete: () => Promise<void>;
+}
+
+export default function CourseModulesList({ modules, courseId, onReorder, onDelete }: CourseModulesListProps) {
     const { toast } = useToast();
     const router = useRouter();
 
@@ -30,19 +37,9 @@ export default function CourseModulesList({ modules, courseId }: { modules: Modu
             toast({ variant: 'destructive', title: 'Error removing module', description: result.error });
         } else {
             toast({ title: 'Success', description: result.message || `"${moduleName}" removed.` });
-            router.refresh();
+            await onDelete();
         }
     };
-    
-    const handleReorder = async (moduleId: string, direction: 'up' | 'down') => {
-        const result = await reorderCourseModules(courseId, moduleId, direction);
-        if (result.error) {
-            toast({ variant: 'destructive', title: 'Error reordering module', description: result.error });
-        } else {
-            router.refresh();
-        }
-    };
-
 
     if (!modules || modules.length === 0) {
         return <p className="text-sm text-muted-foreground">No modules added yet.</p>;
@@ -61,7 +58,7 @@ export default function CourseModulesList({ modules, courseId }: { modules: Modu
                                 variant="ghost"
                                 size="icon"
                                 className="h-6 w-6"
-                                onClick={() => handleReorder(module.id, 'up')}
+                                onClick={() => onReorder(module.id, 'up')}
                                 disabled={index === 0}
                             >
                                 <ArrowUp className="h-4 w-4" />
@@ -71,7 +68,7 @@ export default function CourseModulesList({ modules, courseId }: { modules: Modu
                                 variant="ghost"
                                 size="icon"
                                 className="h-6 w-6"
-                                onClick={() => handleReorder(module.id, 'down')}
+                                onClick={() => onReorder(module.id, 'down')}
                                 disabled={index === modules.length - 1}
                             >
                                 <ArrowDown className="h-4 w-4" />

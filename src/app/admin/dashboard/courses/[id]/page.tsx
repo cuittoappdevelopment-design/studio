@@ -1,8 +1,9 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { getCourseById, type Course } from '../actions';
+import { getCourseById, reorderCourseModules, type Course } from '../actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, BookOpen, ClipboardCheck, ListOrdered } from 'lucide-react';
@@ -15,6 +16,7 @@ import { getAssignments, type MasterAssignment } from '../../assignments/actions
 import { Badge } from '@/components/ui/badge';
 import CourseModulesList from '@/components/admin/course-modules-list';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useToast } from '@/hooks/use-toast';
 
 function PageSkeleton() {
     return (
@@ -45,11 +47,18 @@ export default function ManageCoursePage() {
     const params = useParams();
     const router = useRouter();
     const id = typeof params.id === 'string' ? params.id : '';
+    const { toast } = useToast();
 
     const [course, setCourse] = useState<Course | null>(null);
     const [allActiveModules, setAllActiveModules] = useState<MasterModule[]>([]);
     const [masterAssignments, setMasterAssignments] = useState<MasterAssignment[]>([]);
     const [loading, setLoading] = useState(true);
+
+    const fetchCourseData = async () => {
+        if (!id) return;
+        const courseData = await getCourseById(id);
+        setCourse(courseData);
+    };
 
     useEffect(() => {
         if (!id) {
@@ -57,7 +66,7 @@ export default function ManageCoursePage() {
             return;
         }
 
-        async function fetchData() {
+        async function fetchInitialData() {
             setLoading(true);
             const [courseData, activeModulesData, masterAssignmentsData] = await Promise.all([
                 getCourseById(id),
@@ -71,8 +80,18 @@ export default function ManageCoursePage() {
             setLoading(false);
         }
 
-        fetchData();
+        fetchInitialData();
     }, [id]);
+
+    const handleReorder = async (moduleId: string, direction: 'up' | 'down') => {
+        const result = await reorderCourseModules(id, moduleId, direction);
+        if (result.error) {
+            toast({ variant: 'destructive', title: 'Error reordering module', description: result.error });
+        } else {
+            // Re-fetch the course data to get the new order
+            await fetchCourseData();
+        }
+    };
     
     if (loading) {
         return (
@@ -145,7 +164,12 @@ export default function ManageCoursePage() {
                                 <CardTitle>Existing Modules</CardTitle>
                             </CardHeader>
                             <CardContent>
-                               <CourseModulesList courseId={course.id} modules={course.modules || []} />
+                               <CourseModulesList 
+                                    courseId={course.id} 
+                                    modules={course.modules || []}
+                                    onReorder={handleReorder}
+                                    onDelete={fetchCourseData}
+                                />
                             </CardContent>
                         </Card>
                         <AddModuleForm 
