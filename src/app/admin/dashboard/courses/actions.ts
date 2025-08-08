@@ -1,5 +1,6 @@
 
 
+
 'use server';
 
 import { z } from 'zod';
@@ -626,4 +627,53 @@ export async function deleteModuleFromCourse(courseId: string, moduleId: string)
         }
         return { error: 'An unexpected error occurred.' };
     }
+}
+
+/**
+ * Reorders a module within a course's module list.
+ */
+export async function reorderCourseModules(
+  courseId: string,
+  moduleId: string,
+  direction: 'up' | 'down'
+): Promise<CourseModuleActionState> {
+  try {
+    const courseRef = doc(firestore, 'courses', courseId);
+    const courseSnap = await getDoc(courseRef);
+
+    if (!courseSnap.exists()) {
+      return { error: 'Course not found.' };
+    }
+
+    const courseData = courseSnap.data() as Course;
+    const modules = courseData.modules || [];
+    const index = modules.findIndex((m) => m.id === moduleId);
+
+    if (index === -1) {
+      return { error: 'Module not found in this course.' };
+    }
+
+    if (direction === 'up' && index > 0) {
+      const temp = modules[index];
+      modules[index] = modules[index - 1];
+      modules[index - 1] = temp;
+    } else if (direction === 'down' && index < modules.length - 1) {
+      const temp = modules[index];
+      modules[index] = modules[index + 1];
+      modules[index + 1] = temp;
+    } else {
+      return { error: 'Invalid move.' };
+    }
+
+    await updateDoc(courseRef, { modules });
+    
+    revalidatePath(`/admin/dashboard/courses/${courseId}`);
+    return { message: 'Module reordered successfully.' };
+  } catch (e) {
+    console.error('Error reordering modules:', e);
+    if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
+        return { error: 'Database permission denied.' };
+    }
+    return { error: 'An unexpected error occurred.' };
+  }
 }
