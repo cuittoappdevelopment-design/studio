@@ -544,13 +544,64 @@ export async function importCoursePrices(data: any[]): Promise<{ message?: strin
 export async function importPsiraPrices(data: any[]): Promise<{ message?: string; error?: string }> {
     const validation = z.array(z.object({
         price: z.coerce.number().positive('Price must be a positive number.'),
-        validFrom: z.string().min(1, 'validFrom is required in YYYY-MM-DD format.'),
+        validFrom: z.coerce.date({
+             errorMap: (issue, ctx) => ({ message: "validFrom must be a valid date format (e.g., YYYY-MM-DD)." }),
+        }),
     })).safeParse(data);
 
      if (!validation.success) {
-        // ... error handling
+        const errorMessages = validation.error.issues.map(issue => {
+            const rowNumber = Number(issue.path[0]) + 2; 
+            return `Row ${rowNumber}: Invalid data for field '${issue.path[1]}' (${issue.message}).`;
+        });
+        const uniqueErrorMessages = [...new Set(errorMessages)];
+        return { error: `The file has an invalid structure.\n\nDetails:\n- ${uniqueErrorMessages.join('\n- ')}` };
+    }
+
+    const pricesToImport = validation.data;
+    let successCount = 0;
+    let errorCount = 0;
+    const errors: string[] = [];
+
+    const pricesRef = collection(firestore, 'psiraReportPrices');
+    const existingPricesSnap = await getDocs(pricesRef);
+    const existingDates = new Set(existingPricesSnap.docs.map(doc => doc.data().validFrom));
+
+    const batch = writeBatch(firestore);
+
+    for (const [index, price] of pricesToImport.entries()) {
+        const rowNum = index + 2;
+        try {
+            const validFromStr = format(price.validFrom, 'yyyy-MM-dd');
+            if (existingDates.has(validFromStr)) {
+                throw new Error(`A price with the effective date '${validFromStr}' already exists.`);
+            }
+
+            const priceData = {
+                price: price.price,
+                validFrom: validFromStr,
+                createdAt: new Date().toISOString(),
+            };
+            const priceRef = doc(pricesRef);
+            batch.set(priceRef, priceData);
+            
+            existingDates.add(validFromStr);
+            successCount++;
+        } catch (e: any) {
+            errorCount++;
+            errors.push(`Row ${rowNum}: ${e.message}`);
+        }
     }
     
-    // Logic for importing PSIRA prices
-    return { message: "Not yet implemented." };
+    if (successCount > 0) {
+        await batch.commit();
+    }
+
+    revalidatePath('/admin/dashboard/psira-prices');
+    
+    if (errorCount > 0) {
+        return { error: `Import finished with errors. ${successCount} prices imported, ${errorCount} failed.\n\nErrors:\n- ${errors.join('\n- ')}` };
+    }
+
+    return { message: `Successfully imported ${successCount} PSIRA report prices.` };
 }
