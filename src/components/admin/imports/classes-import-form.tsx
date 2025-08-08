@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState } from 'react';
@@ -15,7 +16,7 @@ import { useToast } from '@/hooks/use-toast';
 import type { AppRouterInstance } from 'next/dist/shared/lib/app-router-context.shared-runtime';
 import { Separator } from '@/components/ui/separator';
 
-const expectedHeaders = ["classIdNumber", "courseId", "classCode", "classroomNumber", "startDate", "durationWeeks", "durationDays", "dayType", "classCapacity", "instructorId", "trainingManagerId"];
+const expectedHeaders = ["classIdNumber", "courseCode", "classroomNumber", "startDate", "durationWeeks", "durationDays", "dayType", "classCapacity", "instructorId", "trainingManagerId"];
 
 const normalizeHeader = (header: string) => header.replace(/[\s_]/g, '').toLowerCase();
 
@@ -138,7 +139,7 @@ export default function ClassesImportForm({ router }: { router: AppRouterInstanc
 
                 <div className="space-y-2">
                     <Label className="text-base font-semibold">Step 2: Upload Completed File</Label>
-                    <p className="text-sm text-muted-foreground">The `startDate` column must be in YYYY-MM-DD format. `dayType` must be either 'consecutive' or 'working'. `courseId`, `instructorId` and `trainingManagerId` must be valid IDs from the system.</p>
+                    <p className="text-sm text-muted-foreground">The `startDate` column must be in YYYY-MM-DD format. `dayType` must be either 'consecutive' or 'working'. `courseCode`, `instructorId` and `trainingManagerId` must be valid values from the system.</p>
                     <Input id="classes-file-input" type="file" accept=".xlsx, .xls" onChange={handleFileChange} disabled={isParsing} />
                 </div>
 
