@@ -139,7 +139,7 @@ export default function ClassesImportForm({ router }: { router: AppRouterInstanc
 
                 <div className="space-y-2">
                     <Label className="text-base font-semibold">Step 2: Upload Completed File</Label>
-                    <p className="text-sm text-muted-foreground">The `startDate` column must be in YYYY-MM-DD format. `dayType` must be either 'consecutive' or 'working'. Employee numbers and course codes must match existing records in the system.</p>
+                    <p className="text-sm text-muted-foreground">The `startDate` column must be in DD/MM/YYYY or YYYY-MM-DD format. `dayType` must be either 'consecutive' or 'working'. Employee numbers and course codes must match existing records in the system.</p>
                     <Input id="classes-file-input" type="file" accept=".xlsx, .xls" onChange={handleFileChange} disabled={isParsing} />
                 </div>
 
@@ -166,7 +166,7 @@ export default function ClassesImportForm({ router }: { router: AppRouterInstanc
                                 <TableBody>
                                     {parsedData.slice(0, 5).map((row, i) => (
                                         <TableRow key={i}>
-                                            {expectedHeaders.map(h => <TableCell key={h}>{row[h] instanceof Date ? row[h].toLocaleDateString() : String(row[h])}</TableCell>)}
+                                            {expectedHeaders.map(h => <TableCell key={h}>{row[h] instanceof Date ? row[h].toLocaleDateString() : String(row[h] ?? '')}</TableCell>)}
                                         </TableRow>
                                     ))}
                                 </TableBody>
