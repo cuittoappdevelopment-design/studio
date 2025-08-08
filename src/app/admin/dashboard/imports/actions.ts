@@ -396,7 +396,10 @@ const ImportedClassSchema = z.object({
   classIdNumber: z.coerce.number().int().positive(),
   courseCode: z.string().min(1, 'courseCode is required.'),
   classroomNumber: z.string().min(1, 'classroomNumber is required.'),
-  startDate: z.union([z.string(), z.date()]).refine(val => (val instanceof Date && !isNaN(val.getTime())) || (typeof val === 'string' && val.length > 0), { message: 'startDate is required and must be a valid date.' }),
+  startDate: z.date({
+    required_error: "A valid start date is required.",
+    invalid_type_error: "startDate must be a valid date format (e.g., DD/MM/YYYY or YYYY-MM-DD).",
+  }),
   durationWeeks: z.coerce.number().min(0).default(0),
   durationDays: z.coerce.number().min(0).default(0),
   dayType: z.enum(['consecutive', 'working']),
@@ -467,11 +470,7 @@ export async function importClasses(data: any[]): Promise<{ message?: string; er
             const manager = managersMap.get(cls.trainingManagerEmployeeNumber);
             if (!manager) throw new Error(`Training Manager with employee number '${cls.trainingManagerEmployeeNumber}' not found or is not a training manager.`);
             
-            // Handle both Date objects from Excel and string dates
-            const parsedStartDate = cls.startDate instanceof Date ? cls.startDate : parseISO(cls.startDate);
-            if (isNaN(parsedStartDate.getTime())) {
-                throw new Error('Invalid startDate format. Please use YYYY-MM-DD or a valid Excel date format.');
-            }
+            const parsedStartDate = cls.startDate;
 
             let endDate: Date;
             if (cls.dayType === 'consecutive') {

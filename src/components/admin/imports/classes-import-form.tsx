@@ -67,8 +67,7 @@ export default function ClassesImportForm({ router }: { router: AppRouterInstanc
                 });
                 
                 const json = XLSX.utils.sheet_to_json(worksheet, {
-                     raw: false,
-                     dateNF: 'yyyy-mm-dd'
+                     raw: false, // Keep dates as JS Date objects
                 });
                 
                 if (json.length === 0) {
@@ -139,7 +138,7 @@ export default function ClassesImportForm({ router }: { router: AppRouterInstanc
 
                 <div className="space-y-2">
                     <Label className="text-base font-semibold">Step 2: Upload Completed File</Label>
-                    <p className="text-sm text-muted-foreground">The `startDate` column must be in DD/MM/YYYY or YYYY-MM-DD format. `dayType` must be either 'consecutive' or 'working'. Employee numbers and course codes must match existing records in the system.</p>
+                    <p className="text-sm text-muted-foreground">The `startDate` column must be a valid date format (e.g., DD/MM/YYYY or YYYY-MM-DD). `dayType` must be either 'consecutive' or 'working'. Employee numbers and course codes must match existing records in the system.</p>
                     <Input id="classes-file-input" type="file" accept=".xlsx, .xls" onChange={handleFileChange} disabled={isParsing} />
                 </div>
 
