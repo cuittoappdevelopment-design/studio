@@ -1,4 +1,5 @@
 
+
 'use server';
 
 import { z } from 'zod';
@@ -392,6 +393,7 @@ export async function importCourses(data: any[]): Promise<{ message?: string; er
 }
 
 const ImportedClassSchema = z.object({
+  classIdNumber: z.coerce.number().int().positive(),
   courseId: z.string().min(1, 'courseId is required.'),
   classCode: z.string().min(1, 'classCode is required.'),
   classroomNumber: z.string().min(1, 'classroomNumber is required.'),
@@ -422,6 +424,11 @@ export async function importClasses(data: any[]): Promise<{ message?: string; er
     let successCount = 0;
     let errorCount = 0;
     const errors: string[] = [];
+    
+    const classesRef = collection(firestore, 'classes');
+    const existingClassesSnap = await getDocs(classesRef);
+    const existingClassIdNumbers = new Set(existingClassesSnap.docs.map(doc => doc.data().classIdNumber));
+
     const batch = writeBatch(firestore);
 
     // Pre-fetch all courses and instructors to avoid multiple DB reads inside the loop
@@ -437,6 +444,10 @@ export async function importClasses(data: any[]): Promise<{ message?: string; er
     for (const [index, cls] of classesToImport.entries()) {
         const rowNum = index + 2;
         try {
+            if (existingClassIdNumbers.has(cls.classIdNumber)) {
+                throw new Error(`Class ID Number '${cls.classIdNumber}' already exists.`);
+            }
+
             const course = coursesMap.get(cls.courseId);
             if (!course) throw new Error(`Course with ID '${cls.courseId}' not found.`);
             
@@ -455,6 +466,7 @@ export async function importClasses(data: any[]): Promise<{ message?: string; er
             }
             
             const newClassData = {
+                classIdNumber: cls.classIdNumber,
                 courseId: course.id, 
                 courseName: course.name, 
                 courseCode: course.courseCode || null,
@@ -472,21 +484,12 @@ export async function importClasses(data: any[]): Promise<{ message?: string; er
                 endDate: format(endDate, 'yyyy-MM-dd'),
                 createdAt: new Date().toISOString(),
                 enrolledStudents: [],
-                classIdNumber: 0, // Placeholder, will be set in transaction
             };
-
-            const classIdNumber = await runTransaction(firestore, async (transaction) => {
-                const counterRef = doc(firestore, 'counters', 'classes');
-                const counterSnap = await transaction.get(counterRef);
-                const newSequence = (counterSnap.exists() ? Number(counterSnap.data().currentNumber) || 1699 : 1699) + 1;
-                transaction.set(counterRef, { currentNumber: newSequence }, { merge: true });
-                return newSequence;
-            });
-
-            newClassData.classIdNumber = classIdNumber;
             
             const newClassRef = doc(collection(firestore, 'classes'));
             batch.set(newClassRef, newClassData);
+            
+            existingClassIdNumbers.add(cls.classIdNumber); // Add to set to catch duplicates within the same file
             successCount++;
 
         } catch (e: any) {

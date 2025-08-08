@@ -15,7 +15,7 @@ import { useToast } from '@/hooks/use-toast';
 import type { AppRouterInstance } from 'next/dist/shared/lib/app-router-context.shared-runtime';
 import { Separator } from '@/components/ui/separator';
 
-const expectedHeaders = ["courseId", "classCode", "classroomNumber", "startDate", "durationWeeks", "durationDays", "dayType", "classCapacity", "instructorId", "trainingManagerId"];
+const expectedHeaders = ["classIdNumber", "courseId", "classCode", "classroomNumber", "startDate", "durationWeeks", "durationDays", "dayType", "classCapacity", "instructorId", "trainingManagerId"];
 
 const normalizeHeader = (header: string) => header.replace(/[\s_]/g, '').toLowerCase();
 
