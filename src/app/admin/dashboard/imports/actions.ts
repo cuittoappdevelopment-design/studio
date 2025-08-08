@@ -530,15 +530,66 @@ export async function importCoursePrices(data: any[]): Promise<{ message?: strin
     const validation = z.array(z.object({
         courseCode: z.string().min(1, 'courseCode is required.'),
         price: z.coerce.number().positive('Price must be a positive number.'),
-        validFrom: z.string().min(1, 'validFrom is required in YYYY-MM-DD format.'),
+        validFrom: z.coerce.date({
+             errorMap: (issue, ctx) => ({ message: "validFrom must be a valid date format (e.g., YYYY-MM-DD)." }),
+        }),
     })).safeParse(data);
 
      if (!validation.success) {
-        // ... error handling
+        const errorMessages = validation.error.issues.map(issue => {
+            const rowNumber = Number(issue.path[0]) + 2;
+            return `Row ${rowNumber}: Invalid data for field '${issue.path[1]}' (${issue.message}).`;
+        });
+        return { error: `The file has an invalid structure.\n\nDetails:\n- ${[...new Set(errorMessages)].join('\n- ')}` };
     }
 
-    // Logic for importing course prices
-    return { message: "Not yet implemented." };
+    const pricesToImport = validation.data;
+    let successCount = 0;
+    let errorCount = 0;
+    const errors: string[] = [];
+
+    const pricesRef = collection(firestore, 'coursePrices');
+    const coursesRef = collection(firestore, 'courses');
+    const coursesSnap = await getDocs(coursesRef);
+    const coursesMap = new Map(coursesSnap.docs.map(doc => [doc.data().courseCode.toUpperCase(), doc.id]));
+    
+    const batch = writeBatch(firestore);
+
+    for (const [index, priceInfo] of pricesToImport.entries()) {
+        const rowNum = index + 2;
+        try {
+            const courseId = coursesMap.get(priceInfo.courseCode.toUpperCase());
+            if (!courseId) {
+                throw new Error(`Course with code '${priceInfo.courseCode}' not found.`);
+            }
+
+            const priceData = {
+                courseId: courseId,
+                price: priceInfo.price,
+                validFrom: format(priceInfo.validFrom, 'yyyy-MM-dd'),
+                createdAt: new Date().toISOString(),
+            };
+            const priceRef = doc(pricesRef);
+            batch.set(priceRef, priceData);
+            
+            successCount++;
+        } catch (e: any) {
+            errorCount++;
+            errors.push(`Row ${rowNum}: ${e.message}`);
+        }
+    }
+    
+    if (successCount > 0) {
+        await batch.commit();
+    }
+
+    revalidatePath('/admin/dashboard/prices');
+    
+    if (errorCount > 0) {
+        return { error: `Import finished with errors. ${successCount} prices imported, ${errorCount} failed.\n\nErrors:\n- ${errors.join('\n- ')}` };
+    }
+
+    return { message: `Successfully imported ${successCount} course price records.` };
 }
 
 export async function importPsiraPrices(data: any[]): Promise<{ message?: string; error?: string }> {
