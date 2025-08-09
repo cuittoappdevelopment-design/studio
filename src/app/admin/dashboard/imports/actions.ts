@@ -1,4 +1,5 @@
 
+
 'use server';
 
 import { z } from 'zod';
@@ -702,8 +703,13 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
             if (!payment) throw new Error(`Payment with code '${alloc.paymentNumber}' not found.`);
             if (payment.allocated) throw new Error(`Payment '${alloc.paymentNumber}' has already been allocated.`);
 
-            const user = usersMap.get(alloc.studentNumber);
-            if (!user) throw new Error(`Student with number '${alloc.studentNumber}' not found.`);
+            let processedStudentNumber = String(alloc.studentNumber);
+            if (!processedStudentNumber.toLowerCase().startsWith('stu')) {
+                processedStudentNumber = `stu${processedStudentNumber}`;
+            }
+
+            const user = usersMap.get(processedStudentNumber);
+            if (!user) throw new Error(`Student with number '${processedStudentNumber}' not found.`);
             if (user.id !== payment.studentId) throw new Error(`Student number does not match student on payment record.`);
             
             const course: any = coursesMap.get(alloc.courseCode.toUpperCase());
@@ -805,3 +811,4 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
     revalidatePath('/admin/dashboard/enrollment');
     return { message: `Successfully allocated and enrolled ${successCount} records.` };
 }
+
