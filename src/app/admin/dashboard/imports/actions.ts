@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
 import { collection, addDoc, getDocs, doc, writeBatch, query, where, runTransaction, getDoc, updateDoc, arrayUnion } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
-import type { UserData } from '../actions';
+import { type UserData } from '../actions';
 import { add, format, parseISO, addBusinessDays, isValid, areIntervalsOverlapping } from 'date-fns';
 import { getCurrentPsiraReportPrice } from '../psira-prices/actions';
 import { getStudentCreditBalance } from '../finance/actions';
@@ -710,12 +710,16 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
             if (!user) throw new Error(`Student with number '${processedStudentNumber}' not found.`);
             if (user.id !== payment.studentId) throw new Error(`Student number does not match student on payment record.`);
             
-            const course: any = coursesMap.get(alloc.courseCode.toUpperCase());
-            if (!course) throw new Error(`Course with code '${alloc.courseCode}' not found.`);
-
             const aClass: any = classesMap.get(alloc.classIdNumber);
             if (!aClass) throw new Error(`Class with ID number '${alloc.classIdNumber}' not found.`);
-            if (aClass.courseId !== course.id) throw new Error(`Class '${alloc.classIdNumber}' does not belong to course '${alloc.courseCode}'.`);
+
+            const course: any = coursesMap.get(aClass.courseCode.toUpperCase());
+            if (!course) throw new Error(`Course details not found for the course code '${aClass.courseCode}' associated with the class.`);
+            
+            // Verify that the course code from the spreadsheet matches the course code of the class found by ID.
+            if (aClass.courseCode.toUpperCase() !== alloc.courseCode.toUpperCase()) {
+                 throw new Error(`The provided course code '${alloc.courseCode}' does not match the course code '${aClass.courseCode}' of the found class '${alloc.classIdNumber}'.`);
+            }
 
             // --- Allocation Logic ---
             const paymentRef = doc(firestore, 'payments', payment.id);
