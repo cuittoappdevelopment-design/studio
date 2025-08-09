@@ -661,7 +661,7 @@ export async function importPsiraPrices(data: any[]): Promise<{ message?: string
 const ImportedAllocationSchema = z.object({
   paymentNumber: z.coerce.number().int().positive(),
   studentNumber: z.coerce.string().min(1),
-  courseCode: z.string().min(1),
+  courseCode: z.coerce.string().min(1),
   classIdNumber: z.coerce.number().int().positive(),
 });
 const ImportedAllocationsArraySchema = z.array(ImportedAllocationSchema);
@@ -680,16 +680,14 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
     const batch = writeBatch(firestore);
 
     // Pre-fetch all necessary data to avoid querying inside the loop
-    const [paymentsSnap, coursesSnap, classesSnap, usersSnap, currentPsiraPrice] = await Promise.all([
+    const [paymentsSnap, classesSnap, usersSnap, currentPsiraPrice] = await Promise.all([
         getDocs(collection(firestore, 'payments')),
-        getDocs(collection(firestore, 'courses')),
         getDocs(collection(firestore, 'classes')),
         getDocs(query(collection(firestore, 'users'), where('roles', 'array-contains', 'student'))),
         getCurrentPsiraReportPrice()
     ]);
 
     const paymentsMap = new Map(paymentsSnap.docs.map(d => [d.data().paymentNumber, { id: d.id, ...d.data() } as (UserData & {id: string})]));
-    const coursesMap = new Map(coursesSnap.docs.map(d => [d.data().courseCode?.toUpperCase(), { id: d.id, ...d.data() }]));
     const classesMap = new Map(classesSnap.docs.map(d => [d.data().classIdNumber, { id: d.id, ...d.data() }]));
     const usersMap = new Map(usersSnap.docs.map(d => [d.data().studentNumber, { id: d.id, ...d.data() } as (UserData & {id: string})]));
     const coursePsiraPrice = currentPsiraPrice?.price || 0;
@@ -713,12 +711,11 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
             const aClass: any = classesMap.get(alloc.classIdNumber);
             if (!aClass) throw new Error(`Class with ID number '${alloc.classIdNumber}' not found.`);
 
-            const course: any = coursesMap.get(aClass.courseCode.toUpperCase());
-            if (!course) throw new Error(`Course details for course code '${aClass.courseCode}' not found.`);
+            const course = await getCourseById(aClass.courseId);
+            if (!course) throw new Error(`Course details for class '${aClass.classIdNumber}' could not be found.`);
             
-            // Verify that the course code from the spreadsheet matches the course code of the class found by ID.
-            if (aClass.courseCode.toUpperCase() !== alloc.courseCode.toUpperCase()) {
-                 throw new Error(`The provided course code '${alloc.courseCode}' does not match the course code '${aClass.courseCode}' of the found class '${alloc.classIdNumber}'.`);
+            if (course.courseCode.toUpperCase() !== alloc.courseCode.toUpperCase()) {
+                 throw new Error(`The provided course code '${alloc.courseCode}' does not match the course code '${course.courseCode}' of the found class '${alloc.classIdNumber}'.`);
             }
 
             // --- Allocation Logic ---
@@ -818,3 +815,4 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
 
 
     
+
