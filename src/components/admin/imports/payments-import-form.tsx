@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
@@ -78,7 +77,12 @@ export default function PaymentsImportForm({ router }: { router: AppRouterInstan
                         const newRow: { [key: string]: any } = {};
                         for (const [expectedKey, actualHeader] of expectedToActualMap.entries()) {
                             if (row.hasOwnProperty(actualHeader)) {
-                                newRow[expectedKey] = row[actualHeader as keyof typeof row];
+                                let value = row[actualHeader as keyof typeof row];
+                                // Sanitize the amount field to remove currency formatting.
+                                if (expectedKey === 'amount' && typeof value === 'string') {
+                                    value = value.replace(/[,R\s]/g, '');
+                                }
+                                newRow[expectedKey] = value;
                             }
                         }
                         return newRow;
