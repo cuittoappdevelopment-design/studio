@@ -661,7 +661,7 @@ export async function importPsiraPrices(data: any[]): Promise<{ message?: string
 const ImportedAllocationSchema = z.object({
   paymentNumber: z.coerce.number().int().positive(),
   studentNumber: z.coerce.string().min(1),
-  courseCode: z.coerce.string().min(1),
+  courseCode: z.coerce.string().trim().min(1),
   classIdNumber: z.coerce.number().int().positive(),
 });
 const ImportedAllocationsArraySchema = z.array(ImportedAllocationSchema);
@@ -679,13 +679,9 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
     const errors: string[] = [];
     const batch = writeBatch(firestore);
 
-    // Pre-fetch all necessary data to avoid querying inside the loop
-    const [allCoursesSnap, currentPsiraPrice] = await Promise.all([
-        getDocs(collection(firestore, 'courses')),
+    const [currentPsiraPrice] = await Promise.all([
         getCurrentPsiraReportPrice()
     ]);
-    const allCourses = allCoursesSnap.docs.map(d => ({id: d.id, ...d.data()}));
-    
     const coursePsiraPrice = currentPsiraPrice?.price || 0;
 
     for (const [index, alloc] of allocationsToImport.entries()) {
@@ -707,10 +703,11 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
             const classData = classDoc.data();
             
             // Find Course details from the found class
-            const course = allCourses.find(c => c.id === classData.courseId);
-            if (!course) throw new Error(`Course details for class '${classData.classIdNumber}' could not be found.`);
+            const courseSnap = await getDoc(doc(firestore, 'courses', classData.courseId));
+            if (!courseSnap.exists()) throw new Error(`Course details for class '${classData.classIdNumber}' could not be found.`);
+            const course = courseSnap.data();
 
-            // Verify course code from spreadsheet matches the one on the class record
+            // Verify that the course code from the spreadsheet matches the course code of the class found by ID.
             if (course.courseCode.toUpperCase() !== alloc.courseCode.toUpperCase()) {
                  throw new Error(`The provided course code '${alloc.courseCode}' does not match the course code '${course.courseCode}' of the found class '${alloc.classIdNumber}'.`);
             }
@@ -732,9 +729,9 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
             const paymentRef = paymentDoc.ref;
             const allocationData = {
                 allocationId: `ALC${String(paymentData.paymentNumber).padStart(5, '0')}-${course.courseCode}`.toUpperCase(),
-                courseId: course.id,
+                courseId: courseSnap.id,
                 courseName: course.name,
-                coursePrice: (course as any).price || 0, // Assume price is on the course object
+                coursePrice: course.price || 0,
                 allocatedAmount: paymentData.amount,
             };
             batch.update(paymentRef, {
@@ -746,7 +743,7 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
             // --- Enrollment Logic ---
             const classRef = classDoc.ref;
             const enrolledStudent = {
-                studentId: userData.id,
+                studentId: userDoc.id,
                 studentName: userData.name,
                 studentNumber: userData.studentNumber,
                 identityNumber: userData.identityNumber,
@@ -768,7 +765,7 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
                         return newSequence;
                     });
                      const psiraPaymentNumberStr = String(psiraPaymentNumber).padStart(5, '0');
-                     const courseCodePart = course.courseCode || course.id.substring(0, 3);
+                     const courseCodePart = course.courseCode || courseSnap.id.substring(0, 3);
                      const psiraAllocationId = `ALC${psiraPaymentNumberStr}-PSIRA-${courseCodePart}`.toUpperCase();
 
                      const negativePaymentData = {
