@@ -6,11 +6,11 @@ import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
 import { collection, addDoc, getDocs, doc, writeBatch, query, where, runTransaction, getDoc, updateDoc, arrayUnion } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
-import { type UserData } from '@/app/admin/dashboard/actions';
+import type { UserData } from '../actions';
 import { add, format, parseISO, addBusinessDays, isValid, areIntervalsOverlapping } from 'date-fns';
-import { getCurrentPsiraReportPrice } from '@/app/admin/dashboard/psira-prices/actions';
-import { getStudentCreditBalance } from '@/app/admin/dashboard/finance/actions';
-import { getCourses, getCourseById } from '@/app/admin/dashboard/courses/actions';
+import { getCurrentPsiraReportPrice } from '../psira-prices/actions';
+import { getStudentCreditBalance } from '../finance/actions';
+import { getCourses, getCourseById } from '../courses/actions';
 
 
 const importedUserSchema = z.object({
@@ -660,7 +660,7 @@ export async function importPsiraPrices(data: any[]): Promise<{ message?: string
 
 const ImportedAllocationSchema = z.object({
   paymentNumber: z.coerce.number().int().positive(),
-  studentNumber: z.string().min(1),
+  studentNumber: z.coerce.string().min(1),
   courseCode: z.string().min(1),
   classIdNumber: z.coerce.number().int().positive(),
 });
