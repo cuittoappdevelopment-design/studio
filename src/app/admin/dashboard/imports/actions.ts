@@ -687,15 +687,15 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
         getCurrentPsiraReportPrice()
     ]);
 
-    const paymentsMap = new Map(paymentsSnap.docs.map(d => [d.data().paymentNumber, { id: d.id, ...d.data() } as (UserData & {id: string})]));
-    const classesMap = new Map(classesSnap.docs.map(d => [d.data().classIdNumber, { id: d.id, ...d.data() }]));
+    const paymentsMap = new Map(paymentsSnap.docs.map(d => [d.data().paymentNumber, { id: d.id, ...d.data() } as any]));
+    const classesMap = new Map(classesSnap.docs.map(d => [d.data().classIdNumber, { id: d.id, ...d.data() } as any]));
     const usersMap = new Map(usersSnap.docs.map(d => [d.data().studentNumber, { id: d.id, ...d.data() } as (UserData & {id: string})]));
     const coursePsiraPrice = currentPsiraPrice?.price || 0;
 
     for (const [index, alloc] of allocationsToImport.entries()) {
         const rowNum = index + 2;
         try {
-            const payment: any = paymentsMap.get(alloc.paymentNumber);
+            const payment = paymentsMap.get(alloc.paymentNumber);
             if (!payment) throw new Error(`Payment with code '${alloc.paymentNumber}' not found.`);
             if (payment.allocated) throw new Error(`Payment '${alloc.paymentNumber}' has already been allocated.`);
 
@@ -708,7 +708,7 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
             if (!user) throw new Error(`Student with number '${processedStudentNumber}' not found.`);
             if (user.id !== payment.studentId) throw new Error(`Student number does not match student on payment record.`);
             
-            const aClass: any = classesMap.get(alloc.classIdNumber);
+            const aClass = classesMap.get(alloc.classIdNumber);
             if (!aClass) throw new Error(`Class with ID number '${alloc.classIdNumber}' not found.`);
 
             const course = await getCourseById(aClass.courseId);
@@ -815,4 +815,5 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
 
 
     
+
 
