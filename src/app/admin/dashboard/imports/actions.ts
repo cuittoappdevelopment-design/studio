@@ -8,6 +8,8 @@ import { collection, addDoc, getDocs, doc, writeBatch, query, where, runTransact
 import { revalidatePath } from 'next/cache';
 import type { UserData } from '../../actions';
 import { add, format, parseISO, addBusinessDays, isValid, areIntervalsOverlapping } from 'date-fns';
+import { getCurrentPsiraReportPrice } from '../../psira-prices/actions';
+import { getStudentCreditBalance } from '../../finance/actions';
 
 
 const importedUserSchema = z.object({
@@ -112,11 +114,11 @@ export async function importUsers(data: any[], role: 'student' | 'employee'): Pr
 
     let finalMessage = `Successfully imported ${successCount} user records.`;
     if (skipped.length > 0) {
-        finalMessage += ` ${skipped.length} record(s) were skipped because the user already had the specified role: ${skipped.join(', ')}.`;
+        finalMessage += ` ${skipped.length} record(s) were skipped because the user already had the specified role: ${skipped.slice(0,5).join(', ')}.`;
     }
 
     if (errorCount > 0) {
-        const errorDetails = `Import finished with issues. ${successCount} records imported, ${skipped.length} skipped, and ${errorCount} failed.\n\nErrors:\n- ${errors.join('\n- ')}`;
+        const errorDetails = `Import finished with issues. ${successCount} records imported, ${skipped.length} skipped, and ${errorCount} failed.\n\nErrors:\n- ${errors.slice(0,5).join('\n- ')}`;
         return { error: errorDetails };
     }
     
@@ -676,24 +678,27 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
     let successCount = 0;
     let errorCount = 0;
     const errors: string[] = [];
+    const batch = writeBatch(firestore);
 
     // Pre-fetch all necessary data to avoid querying inside the loop
-    const [paymentsSnap, coursesSnap, classesSnap, usersSnap] = await Promise.all([
+    const [paymentsSnap, coursesSnap, classesSnap, usersSnap, currentPsiraPrice] = await Promise.all([
         getDocs(collection(firestore, 'payments')),
         getDocs(collection(firestore, 'courses')),
         getDocs(collection(firestore, 'classes')),
         getDocs(query(collection(firestore, 'users'), where('roles', 'array-contains', 'student'))),
+        getCurrentPsiraReportPrice()
     ]);
 
-    const paymentsMap = new Map(paymentsSnap.docs.map(d => [d.data().paymentNumber, { id: d.id, ...d.data() }]));
+    const paymentsMap = new Map(paymentsSnap.docs.map(d => [d.data().paymentNumber, { id: d.id, ...d.data() } as (UserData & {id: string})]));
     const coursesMap = new Map(coursesSnap.docs.map(d => [d.data().courseCode?.toUpperCase(), { id: d.id, ...d.data() }]));
     const classesMap = new Map(classesSnap.docs.map(d => [d.data().classCode, { id: d.id, ...d.data() }]));
-    const usersMap = new Map(usersSnap.docs.map(d => [d.data().studentNumber, { id: d.id, ...d.data() }]));
+    const usersMap = new Map(usersSnap.docs.map(d => [d.data().studentNumber, { id: d.id, ...d.data() } as (UserData & {id: string})]));
+    const coursePsiraPrice = currentPsiraPrice?.price || 0;
 
     for (const [index, alloc] of allocationsToImport.entries()) {
         const rowNum = index + 2;
         try {
-            const payment = paymentsMap.get(alloc.paymentNumber);
+            const payment: any = paymentsMap.get(alloc.paymentNumber);
             if (!payment) throw new Error(`Payment with code '${alloc.paymentNumber}' not found.`);
             if (payment.allocated) throw new Error(`Payment '${alloc.paymentNumber}' has already been allocated.`);
 
@@ -701,10 +706,10 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
             if (!user) throw new Error(`Student with number '${alloc.studentNumber}' not found.`);
             if (user.id !== payment.studentId) throw new Error(`Student number does not match student on payment record.`);
             
-            const course = coursesMap.get(alloc.courseCode.toUpperCase());
+            const course: any = coursesMap.get(alloc.courseCode.toUpperCase());
             if (!course) throw new Error(`Course with code '${alloc.courseCode}' not found.`);
 
-            const aClass = classesMap.get(alloc.classCode);
+            const aClass: any = classesMap.get(alloc.classCode);
             if (!aClass) throw new Error(`Class with code '${alloc.classCode}' not found.`);
             if (aClass.courseId !== course.id) throw new Error(`Class '${alloc.classCode}' does not belong to course '${alloc.courseCode}'.`);
 
@@ -714,10 +719,10 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
                 allocationId: `ALC${String(payment.paymentNumber).padStart(5, '0')}-${course.courseCode}`.toUpperCase(),
                 courseId: course.id,
                 courseName: course.name,
-                coursePrice: 0, // In bulk import, we assume full payment covers it.
+                coursePrice: course.price || 0, // In bulk import, we assume full payment covers it.
                 allocatedAmount: payment.amount,
             };
-            await updateDoc(paymentRef, {
+            batch.update(paymentRef, {
                 courses: [allocationData],
                 allocated: true,
                 allocatedAt: new Date().toISOString(),
@@ -732,15 +737,63 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
                 identityNumber: user.identityNumber,
                 enrolledAt: new Date().toISOString(),
             };
-            await updateDoc(classRef, {
+            batch.update(classRef, {
                 enrolledStudents: arrayUnion(enrolledStudent)
             });
+
+            // --- PSIRA Fee Logic ---
+            if (coursePsiraPrice > 0) {
+                 const creditBalance = await getStudentCreditBalance(user.id);
+                 if (creditBalance >= coursePsiraPrice) {
+                     const psiraPaymentNumber = await runTransaction(firestore, async (transaction) => {
+                        const counterRef = doc(firestore, 'counters', 'payments');
+                        const counterSnap = await transaction.get(counterRef);
+                        let newSequence = (counterSnap.exists() ? Number(counterSnap.data().currentNumber) || 0 : 0) + 1;
+                        transaction.set(counterRef, { currentNumber: newSequence }, { merge: true });
+                        return newSequence;
+                    });
+                     const psiraPaymentNumberStr = String(psiraPaymentNumber).padStart(5, '0');
+                     const courseCodePart = course.courseCode || course.id.substring(0, 3);
+                     const psiraAllocationId = `ALC${psiraPaymentNumberStr}-PSIRA-${courseCodePart}`.toUpperCase();
+
+                     const negativePaymentData = {
+                         studentId: user.id,
+                         studentName: user.name,
+                         studentNumber: user.studentNumber || 'N/A',
+                         amount: -coursePsiraPrice,
+                         paymentDate: new Date().toISOString(),
+                         paymentMethod: 'Other',
+                         notes: `Auto-debit for PSIRA fee on bulk enrollment in ${course.name}.`,
+                         bankReference: 'PSIRA_AUTO_ALLOC',
+                         companyReference: `ENROLL-BULK-${aClass.classIdNumber}`,
+                         createdAt: new Date().toISOString(),
+                         allocated: true,
+                         allocatedAt: new Date().toISOString(),
+                         paymentNumber: psiraPaymentNumber,
+                         courses: [{
+                             allocationId: psiraAllocationId,
+                             courseId: 'PSIRA_REPORT',
+                             courseName: `PSIRA Course Report Fee for ${course.name}`,
+                             coursePrice: coursePsiraPrice,
+                             allocatedAmount: coursePsiraPrice,
+                             isPsiraFee: true,
+                         }],
+                     };
+                     const newPaymentRef = doc(collection(firestore, 'payments'));
+                     batch.set(newPaymentRef, negativePaymentData);
+                 }
+            }
+
 
             successCount++;
         } catch (e: any) {
             errorCount++;
             errors.push(`Row ${rowNum}: ${e.message}`);
         }
+    }
+    
+    if (successCount > 0) {
+        await batch.commit();
     }
     
     if (errorCount > 0) {
