@@ -1,9 +1,10 @@
 
+
 'use client';
 
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { ArrowRight, BookCheck, Users, Wallet, Presentation, Tag, FileBadge, BookCopy } from 'lucide-react';
+import { ArrowRight, BookCheck, Users, Wallet, Presentation, Tag, FileBadge, BookCopy, UserPlus } from 'lucide-react';
 import Link from 'next/link';
 
 export default function ImportsPage() {
@@ -52,6 +53,23 @@ export default function ImportsPage() {
                                 <Button asChild variant="outline" size="sm">
                                     <Link href="/admin/dashboard/imports/payments">
                                         Import Payments <ArrowRight className="ml-2 h-4 w-4" />
+                                    </Link>
+                                </Button>
+                            </div>
+                        </div>
+
+                         <div className="flex items-center justify-between p-4 border rounded-lg gap-4">
+                            <div className="flex items-center gap-4 flex-grow">
+                                <UserPlus className="h-6 w-6 text-primary" />
+                                <div>
+                                    <p className="font-semibold">Import Payment Allocations & Enrollments</p>
+                                    <p className="text-sm text-muted-foreground">Allocate payments and enroll students in classes in one step.</p>
+                                </div>
+                            </div>
+                            <div className="flex items-center gap-2 flex-shrink-0">
+                                <Button asChild variant="outline" size="sm">
+                                    <Link href="/admin/dashboard/imports/payment-allocations">
+                                        Import Allocations <ArrowRight className="ml-2 h-4 w-4" />
                                     </Link>
                                 </Button>
                             </div>

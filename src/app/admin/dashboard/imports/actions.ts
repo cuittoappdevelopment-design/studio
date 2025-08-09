@@ -4,10 +4,10 @@
 
 import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
-import { collection, addDoc, getDocs, doc, writeBatch, query, where, runTransaction, getDoc } from 'firebase/firestore';
+import { collection, addDoc, getDocs, doc, writeBatch, query, where, runTransaction, getDoc, updateDoc, arrayUnion } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
 import type { UserData } from '../../actions';
-import { add, format, parseISO, addBusinessDays, isValid } from 'date-fns';
+import { add, format, parseISO, addBusinessDays, isValid, areIntervalsOverlapping } from 'date-fns';
 
 
 const importedUserSchema = z.object({
@@ -655,4 +655,100 @@ export async function importPsiraPrices(data: any[]): Promise<{ message?: string
     }
 
     return { message: `Successfully imported ${successCount} PSIRA report prices.` };
+}
+
+const ImportedAllocationSchema = z.object({
+  paymentNumber: z.coerce.number().int().positive(),
+  studentNumber: z.string().min(1),
+  courseCode: z.string().min(1),
+  classCode: z.string().min(1),
+});
+const ImportedAllocationsArraySchema = z.array(ImportedAllocationSchema);
+
+export async function importAndAllocatePayments(data: any[]): Promise<{ message?: string; error?: string }> {
+    const validation = ImportedAllocationsArraySchema.safeParse(data);
+    if (!validation.success) {
+        const errorMessages = validation.error.issues.map(issue => `Row ${Number(issue.path[0]) + 2}: Invalid data for field '${issue.path[1]}' (${issue.message}).`);
+        return { error: `The file has an invalid structure.\n\nDetails:\n- ${[...new Set(errorMessages)].join('\n- ')}` };
+    }
+
+    const allocationsToImport = validation.data;
+    let successCount = 0;
+    let errorCount = 0;
+    const errors: string[] = [];
+
+    // Pre-fetch all necessary data to avoid querying inside the loop
+    const [paymentsSnap, coursesSnap, classesSnap, usersSnap] = await Promise.all([
+        getDocs(collection(firestore, 'payments')),
+        getDocs(collection(firestore, 'courses')),
+        getDocs(collection(firestore, 'classes')),
+        getDocs(query(collection(firestore, 'users'), where('roles', 'array-contains', 'student'))),
+    ]);
+
+    const paymentsMap = new Map(paymentsSnap.docs.map(d => [d.data().paymentNumber, { id: d.id, ...d.data() }]));
+    const coursesMap = new Map(coursesSnap.docs.map(d => [d.data().courseCode?.toUpperCase(), { id: d.id, ...d.data() }]));
+    const classesMap = new Map(classesSnap.docs.map(d => [d.data().classCode, { id: d.id, ...d.data() }]));
+    const usersMap = new Map(usersSnap.docs.map(d => [d.data().studentNumber, { id: d.id, ...d.data() }]));
+
+    for (const [index, alloc] of allocationsToImport.entries()) {
+        const rowNum = index + 2;
+        try {
+            const payment = paymentsMap.get(alloc.paymentNumber);
+            if (!payment) throw new Error(`Payment with code '${alloc.paymentNumber}' not found.`);
+            if (payment.allocated) throw new Error(`Payment '${alloc.paymentNumber}' has already been allocated.`);
+
+            const user = usersMap.get(alloc.studentNumber);
+            if (!user) throw new Error(`Student with number '${alloc.studentNumber}' not found.`);
+            if (user.id !== payment.studentId) throw new Error(`Student number does not match student on payment record.`);
+            
+            const course = coursesMap.get(alloc.courseCode.toUpperCase());
+            if (!course) throw new Error(`Course with code '${alloc.courseCode}' not found.`);
+
+            const aClass = classesMap.get(alloc.classCode);
+            if (!aClass) throw new Error(`Class with code '${alloc.classCode}' not found.`);
+            if (aClass.courseId !== course.id) throw new Error(`Class '${alloc.classCode}' does not belong to course '${alloc.courseCode}'.`);
+
+            // --- Allocation Logic ---
+            const paymentRef = doc(firestore, 'payments', payment.id);
+            const allocationData = {
+                allocationId: `ALC${String(payment.paymentNumber).padStart(5, '0')}-${course.courseCode}`.toUpperCase(),
+                courseId: course.id,
+                courseName: course.name,
+                coursePrice: 0, // In bulk import, we assume full payment covers it.
+                allocatedAmount: payment.amount,
+            };
+            await updateDoc(paymentRef, {
+                courses: [allocationData],
+                allocated: true,
+                allocatedAt: new Date().toISOString(),
+            });
+
+            // --- Enrollment Logic ---
+            const classRef = doc(firestore, 'classes', aClass.id);
+            const enrolledStudent = {
+                studentId: user.id,
+                studentName: user.name,
+                studentNumber: user.studentNumber,
+                identityNumber: user.identityNumber,
+                enrolledAt: new Date().toISOString(),
+            };
+            await updateDoc(classRef, {
+                enrolledStudents: arrayUnion(enrolledStudent)
+            });
+
+            successCount++;
+        } catch (e: any) {
+            errorCount++;
+            errors.push(`Row ${rowNum}: ${e.message}`);
+        }
+    }
+    
+    if (errorCount > 0) {
+        return { error: `Import finished with errors. ${successCount} records imported, ${errorCount} failed.\n\nErrors:\n- ${errors.join('\n- ')}` };
+    }
+
+    revalidatePath('/admin/dashboard/finance');
+    revalidatePath('/admin/dashboard/classes');
+    revalidatePath('/admin/dashboard/enrollment');
+    return { message: `Successfully allocated and enrolled ${successCount} records.` };
 }
