@@ -1,15 +1,15 @@
 
-
 'use server';
 
 import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
 import { collection, addDoc, getDocs, doc, writeBatch, query, where, runTransaction, getDoc, updateDoc, arrayUnion } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
-import type { UserData } from '../../actions';
+import type { UserData } from '../actions';
 import { add, format, parseISO, addBusinessDays, isValid, areIntervalsOverlapping } from 'date-fns';
-import { getCurrentPsiraReportPrice } from '../../psira-prices/actions';
-import { getStudentCreditBalance } from '../../finance/actions';
+import { getCurrentPsiraReportPrice } from '../psira-prices/actions';
+import { getStudentCreditBalance } from '../finance/actions';
+import { getCourses, getCourseById } from '../courses/actions';
 
 
 const importedUserSchema = z.object({
