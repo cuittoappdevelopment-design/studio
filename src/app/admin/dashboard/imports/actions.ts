@@ -662,7 +662,7 @@ const ImportedAllocationSchema = z.object({
   paymentNumber: z.coerce.number().int().positive(),
   studentNumber: z.string().min(1),
   courseCode: z.string().min(1),
-  classCode: z.coerce.string().min(1),
+  classIdNumber: z.coerce.number().int().positive(),
 });
 const ImportedAllocationsArraySchema = z.array(ImportedAllocationSchema);
 
@@ -690,7 +690,7 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
 
     const paymentsMap = new Map(paymentsSnap.docs.map(d => [d.data().paymentNumber, { id: d.id, ...d.data() } as (UserData & {id: string})]));
     const coursesMap = new Map(coursesSnap.docs.map(d => [d.data().courseCode?.toUpperCase(), { id: d.id, ...d.data() }]));
-    const classesMap = new Map(classesSnap.docs.map(d => [d.data().classCode, { id: d.id, ...d.data() }]));
+    const classesMap = new Map(classesSnap.docs.map(d => [d.data().classIdNumber, { id: d.id, ...d.data() }]));
     const usersMap = new Map(usersSnap.docs.map(d => [d.data().studentNumber, { id: d.id, ...d.data() } as (UserData & {id: string})]));
     const coursePsiraPrice = currentPsiraPrice?.price || 0;
 
@@ -713,9 +713,9 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
             const course: any = coursesMap.get(alloc.courseCode.toUpperCase());
             if (!course) throw new Error(`Course with code '${alloc.courseCode}' not found.`);
 
-            const aClass: any = classesMap.get(alloc.classCode);
-            if (!aClass) throw new Error(`Class with code '${alloc.classCode}' not found.`);
-            if (aClass.courseId !== course.id) throw new Error(`Class '${alloc.classCode}' does not belong to course '${alloc.courseCode}'.`);
+            const aClass: any = classesMap.get(alloc.classIdNumber);
+            if (!aClass) throw new Error(`Class with ID number '${alloc.classIdNumber}' not found.`);
+            if (aClass.courseId !== course.id) throw new Error(`Class '${alloc.classIdNumber}' does not belong to course '${alloc.courseCode}'.`);
 
             // --- Allocation Logic ---
             const paymentRef = doc(firestore, 'payments', payment.id);

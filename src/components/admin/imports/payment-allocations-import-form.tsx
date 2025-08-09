@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState } from 'react';
@@ -15,7 +16,7 @@ import { useToast } from '@/hooks/use-toast';
 import type { AppRouterInstance } from 'next/dist/shared/lib/app-router-context.shared-runtime';
 import { Separator } from '@/components/ui/separator';
 
-const expectedHeaders = ["paymentNumber", "studentNumber", "courseCode", "classCode"];
+const expectedHeaders = ["paymentNumber", "studentNumber", "courseCode", "classIdNumber"];
 
 const normalizeHeader = (header: string) => header.replace(/[\s_]/g, '').toLowerCase();
 
