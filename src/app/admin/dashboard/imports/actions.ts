@@ -714,7 +714,7 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
             if (!aClass) throw new Error(`Class with ID number '${alloc.classIdNumber}' not found.`);
 
             const course: any = coursesMap.get(aClass.courseCode.toUpperCase());
-            if (!course) throw new Error(`Course details not found for the course code '${aClass.courseCode}' associated with the class.`);
+            if (!course) throw new Error(`Course details for course code '${aClass.courseCode}' not found.`);
             
             // Verify that the course code from the spreadsheet matches the course code of the class found by ID.
             if (aClass.courseCode.toUpperCase() !== alloc.courseCode.toUpperCase()) {
