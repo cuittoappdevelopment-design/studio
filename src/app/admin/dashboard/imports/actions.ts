@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
 import { collection, addDoc, getDocs, doc, writeBatch, query, where, runTransaction, getDoc, updateDoc, arrayUnion, limit } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
-import { type UserData } from '../../actions';
+import { type UserData } from '../actions';
 import { add, format, parseISO, addBusinessDays, isValid, areIntervalsOverlapping } from 'date-fns';
 import { getCurrentPsiraReportPrice } from '../psira-prices/actions';
 import { getStudentCreditBalance } from '../finance/actions';
@@ -319,7 +319,7 @@ export async function importPayments(data: any[]): Promise<PaymentsImportState> 
 const ImportedCourseSchema = z.object({
   name: z.string().min(1, "Course name is required."),
   description: z.string().optional(),
-  courseCode: z.string().min(1, "Course code is required."),
+  courseCode: z.string().min(1, "Course code is required.").transform(val => val.trim()),
   price: z.coerce.number().positive("Price must be a positive number."),
   validFrom: z.string().min(1, "Effective date (validFrom) is required."),
 });
@@ -660,8 +660,7 @@ export async function importPsiraPrices(data: any[]): Promise<{ message?: string
 
 const ImportedAllocationSchema = z.object({
   paymentNumber: z.coerce.number().int().positive(),
-  studentNumber: z.coerce.string().min(1),
-  courseCode: z.coerce.string().trim().min(1),
+  studentNumber: z.coerce.string().trim().min(1),
   classIdNumber: z.coerce.number().int().positive(),
 });
 const ImportedAllocationsArraySchema = z.array(ImportedAllocationSchema);
@@ -680,13 +679,14 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
     
     const allCoursesSnap = await getDocs(collection(firestore, 'courses'));
     const coursesMap = new Map(allCoursesSnap.docs.map(doc => [doc.id, doc.data()]));
+    const classesCollection = await getDocs(collection(firestore, 'classes'));
+    const classesMap = new Map(classesCollection.docs.map(doc => [doc.data().classIdNumber, { id: doc.id, ...doc.data() }]));
 
     for (const [index, alloc] of allocationsToImport.entries()) {
         const rowNum = index + 2;
         try {
-            const batch = writeBatch(firestore); // Use a batch for each row to ensure atomicity
+            const batch = writeBatch(firestore);
 
-            // Find Payment by `paymentNumber`
             const paymentQuery = query(collection(firestore, 'payments'), where('paymentNumber', '==', alloc.paymentNumber), limit(1));
             const paymentSnap = await getDocs(paymentQuery);
             if (paymentSnap.empty) throw new Error(`Payment with code '${alloc.paymentNumber}' not found.`);
@@ -694,23 +694,9 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
             const paymentData = paymentDoc.data();
             if (paymentData.allocated) throw new Error(`Payment '${alloc.paymentNumber}' has already been allocated.`);
 
-            // Find Class by `classIdNumber`
-            const classQuery = query(collection(firestore, 'classes'), where('classIdNumber', '==', alloc.classIdNumber), limit(1));
-            const classSnap = await getDocs(classQuery);
-            if (classSnap.empty) throw new Error(`Class with ID number '${alloc.classIdNumber}' not found.`);
-            const classDoc = classSnap.docs[0];
-            const classData = classDoc.data();
+            const aClass = classesMap.get(alloc.classIdNumber);
+            if (!aClass) throw new Error(`Class with ID number '${alloc.classIdNumber}' not found.`);
             
-            // Get the full course details using the courseId from the found class
-            const course = coursesMap.get(classData.courseId);
-            if (!course) throw new Error(`Course details for class '${classData.classIdNumber}' could not be found.`);
-
-            // Verify that the course code from the spreadsheet matches the course code of the class found by ID.
-            if (course.courseCode.toUpperCase() !== alloc.courseCode.toUpperCase()) {
-                 throw new Error(`The provided course code '${alloc.courseCode}' does not match the course code '${course.courseCode}' of the found class '${alloc.classIdNumber}'.`);
-            }
-            
-            // Find User by `studentNumber`
             let processedStudentNumber = String(alloc.studentNumber);
             if (!processedStudentNumber.toLowerCase().startsWith('stu')) {
                 processedStudentNumber = `stu${processedStudentNumber}`;
@@ -720,15 +706,21 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
             if (userSnap.empty) throw new Error(`Student with number '${processedStudentNumber}' not found.`);
             const userDoc = userSnap.docs[0];
             const userData = userDoc.data();
-            if (userData.id !== paymentData.studentId) {
-                throw new Error(`Student number mismatch. File has '${processedStudentNumber}' but payment record #${alloc.paymentNumber} belongs to student '${paymentData.studentNumber}'.`);
+
+            const paymentStudentNumberTrimmed = paymentData.studentNumber?.trim();
+            const userDataStudentNumberTrimmed = userData.studentNumber?.trim();
+
+            if (userDataStudentNumberTrimmed !== paymentStudentNumberTrimmed) {
+                 throw new Error(`student number mismatch. File has "${userDataStudentNumberTrimmed}" but payment record #${alloc.paymentNumber} belongs to student "${paymentStudentNumberTrimmed}"`);
             }
             
-            // --- Allocation Logic ---
+            const course = coursesMap.get(aClass.courseId);
+            if (!course) throw new Error(`Course details for class '${aClass.classIdNumber}' could not be found.`);
+
             const paymentRef = paymentDoc.ref;
             const allocationData = {
                 allocationId: `ALC${String(paymentData.paymentNumber).padStart(5, '0')}-${course.courseCode}`.toUpperCase(),
-                courseId: classData.courseId,
+                courseId: aClass.courseId,
                 courseName: course.name,
                 coursePrice: course.price || 0,
                 allocatedAmount: paymentData.amount,
@@ -739,8 +731,7 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
                 allocatedAt: new Date().toISOString(),
             });
 
-            // --- Enrollment Logic ---
-            const classRef = classDoc.ref;
+            const classRef = doc(firestore, 'classes', aClass.id);
             const enrolledStudent = {
                 studentId: userDoc.id,
                 studentName: userData.name,
@@ -752,7 +743,6 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
                 enrolledStudents: arrayUnion(enrolledStudent)
             });
 
-            // --- PSIRA Fee Logic ---
             const currentPsiraPrice = await getCurrentPsiraReportPrice();
             if (currentPsiraPrice && currentPsiraPrice.price > 0) {
                  const creditBalance = await getStudentCreditBalance(userDoc.id);
@@ -777,7 +767,7 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
                          paymentMethod: 'Other',
                          notes: `Auto-debit for PSIRA fee on bulk enrollment in ${course.name}.`,
                          bankReference: 'PSIRA_AUTO_ALLOC',
-                         companyReference: `ENROLL-BULK-${classData.classIdNumber}`,
+                         companyReference: `ENROLL-BULK-${aClass.classIdNumber}`,
                          createdAt: new Date().toISOString(),
                          allocated: true,
                          allocatedAt: new Date().toISOString(),
@@ -805,7 +795,7 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
     }
     
     if (errorCount > 0) {
-        return { error: `Import finished with errors. ${successCount} records imported, ${errorCount} failed.\n\nErrors:\n- ${errors.join('\n- ')}` };
+        return { error: `Import finished with errors. ${successCount} records imported, ${errorCount} failed.\n\nErrors:\n- ${errors.slice(0, 5).join('\n- ')}` };
     }
 
     revalidatePath('/admin/dashboard/finance');
@@ -813,3 +803,4 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
     revalidatePath('/admin/dashboard/enrollment');
     return { message: `Successfully allocated and enrolled ${successCount} records.` };
 }
+
