@@ -680,7 +680,7 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
     for (const [index, alloc] of allocationsToImport.entries()) {
         const rowNum = index + 2;
         try {
-             // READS (outside transaction)
+            // --- ALL READS MUST HAPPEN BEFORE THE TRANSACTION ---
             const paymentQuery = query(collection(firestore, 'payments'), where('paymentNumber', '==', alloc.paymentNumber), limit(1));
             const paymentSnap = await getDocs(paymentQuery);
             if (paymentSnap.empty) throw new Error(`Payment with code '${alloc.paymentNumber}' not found.`);
@@ -694,10 +694,7 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
             const classDoc = classSnap.docs[0];
             const aClass = { id: classDoc.id, ...classDoc.data() };
 
-            let processedStudentNumberTrimmed = String(alloc.studentNumber).trim();
-            if (!processedStudentNumberTrimmed.toLowerCase().startsWith('stu')) {
-                processedStudentNumberTrimmed = `stu${processedStudentNumberTrimmed}`;
-            }
+            let processedStudentNumberTrimmed = String(alloc.studentNumber).trim().toLowerCase().startsWith('stu') ? String(alloc.studentNumber).trim() : `stu${String(alloc.studentNumber).trim()}`;
             const userQuery = query(collection(firestore, 'users'), where('studentNumber', '==', processedStudentNumberTrimmed), limit(1));
             const userSnap = await getDocs(userQuery);
             if (userSnap.empty) throw new Error(`Student with number '${processedStudentNumberTrimmed}' not found.`);
@@ -705,7 +702,7 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
             const userData = userDoc.data();
 
             const paymentStudentNumberTrimmed = paymentData.studentNumber?.trim();
-            if (processedStudentNumberTrimmed !== paymentStudentNumberTrimmed) {
+            if (processedStudentNumberTrimmed.trim() !== paymentStudentNumberTrimmed.trim()) {
                 throw new Error(`Student number mismatch. File has "${processedStudentNumberTrimmed}" but payment record #${alloc.paymentNumber} belongs to student "${paymentStudentNumberTrimmed}".`);
             }
             
@@ -716,7 +713,12 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
             const currentPsiraPrice = await getCurrentPsiraReportPrice();
             const creditBalance = await getStudentCreditBalance(userDoc.id);
 
-            // TRANSACTION (writes only)
+            const counterRef = doc(firestore, 'counters', 'payments');
+            const counterSnap = await getDoc(counterRef);
+            const currentCounter = counterSnap.exists() ? Number(counterSnap.data().currentNumber) || 0 : 0;
+            // --- END OF READS ---
+
+
             await runTransaction(firestore, async (transaction) => {
                 const paymentRef = paymentDoc.ref;
                 const classRef = classDoc.ref;
@@ -746,9 +748,7 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
                 });
 
                 if (currentPsiraPrice && currentPsiraPrice.price > 0 && creditBalance >= currentPsiraPrice.price) {
-                    const counterRef = doc(firestore, 'counters', 'payments');
-                    const counterSnap = await transaction.get(counterRef);
-                    let newSequence = (counterSnap.exists() ? Number(counterSnap.data().currentNumber) || 0 : 0) + 1;
+                    const newSequence = currentCounter + 1;
                     transaction.set(counterRef, { currentNumber: newSequence }, { merge: true });
 
                     const psiraPaymentNumberStr = String(newSequence).padStart(5, '0');
@@ -798,7 +798,3 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
     revalidatePath('/admin/dashboard/enrollment');
     return { message: `Successfully allocated and enrolled ${successCount} records.` };
 }
-
-
-
-
