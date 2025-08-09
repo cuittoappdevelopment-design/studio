@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
 import { collection, addDoc, getDocs, doc, writeBatch, query, where, runTransaction, getDoc, updateDoc, arrayUnion } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
-import type { UserData } from '../actions';
+import type { UserData } from '@/app/admin/dashboard/actions';
 import { add, format, parseISO, addBusinessDays, isValid, areIntervalsOverlapping } from 'date-fns';
 import { getCurrentPsiraReportPrice } from '../psira-prices/actions';
 import { getStudentCreditBalance } from '../finance/actions';
@@ -68,7 +68,7 @@ export async function importUsers(data: any[], role: 'student' | 'employee'): Pr
                 const psiraSnapshot = await getDocs(psiraQuery);
                 if (!psiraSnapshot.empty) {
                     const userWithPsira = psiraSnapshot.docs[0];
-                    if (!existingUserDoc || userWithPsira.id !== existingUserDoc.id) {
+                    if (!existingUserDoc || userWithPsira.id !== userWithPsira.id) {
                         throw new Error(`PSIRA Number '${user.psiraNumber}' is already registered to another user (${userWithPsira.data().name}).`);
                     }
                 }
@@ -399,9 +399,7 @@ const ImportedClassSchema = z.object({
   classIdNumber: z.coerce.number().int().positive(),
   courseCode: z.string().min(1, 'courseCode is required.'),
   classroomNumber: z.string().min(1, 'classroomNumber is required.'),
-  startDate: z.coerce.date({
-    errorMap: (issue, ctx) => ({ message: "startDate must be a valid date format (e.g., YYYY-MM-DD)." }),
-  }),
+  startDate: z.coerce.date(),
   durationWeeks: z.coerce.number().min(0).default(0),
   durationDays: z.coerce.number().min(0).default(0),
   dayType: z.enum(['consecutive', 'working']),
@@ -466,10 +464,10 @@ export async function importClasses(data: any[]): Promise<{ message?: string; er
             const course = coursesMap.get(cls.courseCode.toUpperCase());
             if (!course) throw new Error(`Course with code '${cls.courseCode}' not found.`);
             
-            const instructor = instructorsMap.get(cls.instructorEmployeeNumber);
+            const instructor = instructorsMap.get(String(cls.instructorEmployeeNumber));
             if (!instructor) throw new Error(`Instructor with employee number '${cls.instructorEmployeeNumber}' not found or is not an instructor.`);
 
-            const manager = managersMap.get(cls.trainingManagerEmployeeNumber);
+            const manager = managersMap.get(String(cls.trainingManagerEmployeeNumber));
             if (!manager) throw new Error(`Training Manager with employee number '${cls.trainingManagerEmployeeNumber}' not found or is not a training manager.`);
             
             const parsedStartDate = cls.startDate;
@@ -811,4 +809,5 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
     revalidatePath('/admin/dashboard/enrollment');
     return { message: `Successfully allocated and enrolled ${successCount} records.` };
 }
+
 
