@@ -1,7 +1,8 @@
 
+
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import StudentManagement from '@/components/admin/student-management';
 import { getUsers, type UserData } from '@/app/admin/dashboard/actions';
 import StudentList from '@/components/admin/student-list';
@@ -17,7 +18,7 @@ export default function StudentManagementPage() {
   const [loading, setLoading] = useState(true);
   const [currentPsiraPrice, setCurrentPsiraPrice] = useState<PsiraReportPrice | null>(null);
 
-  const fetchStudents = async () => {
+  const fetchStudents = useCallback(async () => {
     setLoading(true);
     const [allUsers, psiraPrice] = await Promise.all([
         getUsers(),
@@ -26,17 +27,14 @@ export default function StudentManagementPage() {
     setStudents(allUsers.filter(user => user.roles.includes('student')));
     setCurrentPsiraPrice(psiraPrice);
     setLoading(false);
-  };
+  }, []);
   
   useEffect(() => {
     const userRole = localStorage.getItem('loggedInUserRole');
     setRole(userRole);
     fetchStudents();
-  }, []);
+  }, [fetchStudents]);
 
-  const handleStudentAdded = () => {
-    fetchStudents();
-  };
 
   if (loading && students.length === 0) {
       return (
@@ -66,7 +64,7 @@ export default function StudentManagementPage() {
         </div>
         
         <div className="flex flex-wrap items-start gap-2">
-            {canAdd && <StudentManagement onStudentAdded={handleStudentAdded} currentPsiraPrice={currentPsiraPrice} />}
+            {canAdd && <StudentManagement onStudentAdded={fetchStudents} currentPsiraPrice={currentPsiraPrice} />}
             <Button asChild variant="outline">
                 <Link href="/admin/dashboard/enrollment">
                     <UserPlus className="mr-2 h-4 w-4" />
@@ -81,7 +79,7 @@ export default function StudentManagementPage() {
             </Button>
         </div>
 
-        <StudentList students={students} role={role} />
+        <StudentList students={students} role={role} onDelete={fetchStudents} />
       </div>
     </div>
   );

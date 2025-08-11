@@ -329,6 +329,63 @@ export async function addStudentRoleToUser(userId: string): Promise<UserState> {
     }
 }
 
+export async function deleteSelectedStudents(studentIds: string[]): Promise<{ message?: string; error?: string }> {
+    if (!studentIds || studentIds.length === 0) {
+        return { error: "No students selected for deletion." };
+    }
+
+    let deletedCount = 0;
+    const errors: string[] = [];
+
+    for (const studentId of studentIds) {
+        try {
+            const batch = writeBatch(firestore);
+
+            // 1. Unenroll from all classes
+            const classesRef = collection(firestore, 'classes');
+            const classesQuery = query(classesRef, where('enrolledStudents', 'array-contains-any', [{ studentId }]));
+            const classesSnapshot = await getDocs(query(collection(firestore, "classes"))).then(snap => snap.docs.filter(d => d.data().enrolledStudents.some((s:any) => s.studentId === studentId)));
+            
+            for (const classDoc of classesSnapshot) {
+                const classData = classDoc.data();
+                const updatedEnrolledStudents = classData.enrolledStudents.filter((s: any) => s.studentId !== studentId);
+                batch.update(classDoc.ref, { enrolledStudents: updatedEnrolledStudents });
+            }
+
+            // 2. Delete payment history
+            const paymentsRef = collection(firestore, 'payments');
+            const paymentsQuery = query(paymentsRef, where('studentId', '==', studentId));
+            const paymentsSnapshot = await getDocs(paymentsQuery);
+            paymentsSnapshot.forEach(doc => batch.delete(doc.ref));
+
+            // 3. Delete result history
+            const resultsRef = collection(firestore, 'classResults');
+            const resultsQuery = query(resultsRef, where('studentId', '==', studentId));
+            const resultsSnapshot = await getDocs(resultsQuery);
+            resultsSnapshot.forEach(doc => batch.delete(doc.ref));
+
+            // 4. Delete the user document itself
+            const userRef = doc(firestore, 'users', studentId);
+            batch.delete(userRef);
+
+            await batch.commit();
+            deletedCount++;
+        } catch (e: any) {
+            console.error(`Failed to delete student ${studentId}:`, e);
+            errors.push(studentId);
+        }
+    }
+    
+    revalidatePath('/admin/dashboard/students');
+    revalidatePath('/admin/dashboard/users');
+
+    if (errors.length > 0) {
+        return { error: `Successfully deleted ${deletedCount} student(s). Failed to delete ${errors.length} student(s).` };
+    }
+
+    return { message: `Successfully deleted ${deletedCount} student(s) and all their associated data.` };
+}
+
 const importedUserSchema = z.object({
     firstName: z.string(),
     surname: z.string(),

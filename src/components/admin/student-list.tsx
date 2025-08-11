@@ -2,7 +2,7 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import type { UserData } from '@/app/admin/dashboard/actions';
 import {
   Table,
@@ -13,22 +13,28 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import Link from 'next/link';
-import { Pencil, Search, Eye, Camera, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Pencil, Search, Eye, Camera, ChevronLeft, ChevronRight, Trash2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, AlertDialog, AlertDialogTrigger, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { format, parseISO } from 'date-fns';
+import { Checkbox } from '../ui/checkbox';
+import { deleteSelectedStudents } from '@/app/admin/dashboard/actions';
+import { useToast } from '@/hooks/use-toast';
+import { cn } from '@/lib/utils';
 
 interface StudentListProps {
   students: UserData[];
   role: string | null;
+  onDelete: () => void;
 }
 
-export default function StudentList({ students, role }: StudentListProps) {
+export default function StudentList({ students, role, onDelete }: StudentListProps) {
+  const { toast } = useToast();
   const [searchTerm, setSearchTerm] = useState('');
   const [isIdViewVisible, setIsIdViewVisible] = useState(false);
   const [viewingImageUri, setViewingImageUri] = useState<string | null>(null);
@@ -36,6 +42,8 @@ export default function StudentList({ students, role }: StudentListProps) {
   
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState('10');
+  const [selectedStudents, setSelectedStudents] = useState<Set<string>>(new Set());
+  const [isDeleting, setIsDeleting] = useState(false);
 
 
   const filteredStudents = students.filter(student => {
@@ -49,6 +57,7 @@ export default function StudentList({ students, role }: StudentListProps) {
   });
   
   const canEdit = role === 'admin' || role === 'supervisor';
+  const canDelete = role === 'admin';
 
   const handleViewIdClick = (imageUri: string) => {
     setViewingImageUri(imageUri);
@@ -62,9 +71,49 @@ export default function StudentList({ students, role }: StudentListProps) {
 
   const handleItemsPerPageChange = (value: string) => {
       setItemsPerPage(value);
-      setCurrentPage(1); // Reset to first page when changing items per page
+      setCurrentPage(1);
   };
 
+  const handleSelectStudent = (studentId: string, isSelected: boolean) => {
+    setSelectedStudents(prev => {
+        const newSet = new Set(prev);
+        if (isSelected) {
+            newSet.add(studentId);
+        } else {
+            newSet.delete(studentId);
+        }
+        return newSet;
+    });
+  };
+
+  const handleSelectAll = (isChecked: boolean) => {
+      if (isChecked) {
+          setSelectedStudents(new Set(paginatedStudents.map(s => s.id)));
+      } else {
+          setSelectedStudents(new Set());
+      }
+  };
+  
+  const handleDeleteSelected = async () => {
+    if (!canDelete) return;
+    setIsDeleting(true);
+    const result = await deleteSelectedStudents(Array.from(selectedStudents));
+    if (result.error) {
+      toast({
+        variant: 'destructive',
+        title: 'Deletion Failed',
+        description: result.error,
+      });
+    } else {
+      toast({
+        title: 'Success',
+        description: result.message,
+      });
+      setSelectedStudents(new Set());
+      onDelete(); // Refresh student list from parent
+    }
+    setIsDeleting(false);
+  };
 
   return (
     <>
@@ -92,6 +141,13 @@ export default function StudentList({ students, role }: StudentListProps) {
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead className="w-12">
+                   <Checkbox
+                        checked={paginatedStudents.length > 0 && selectedStudents.size === paginatedStudents.length}
+                        onCheckedChange={(checked) => handleSelectAll(Boolean(checked))}
+                        aria-label="Select all students on this page"
+                    />
+                </TableHead>
                 <TableHead className="w-[200px]">Name</TableHead>
                 <TableHead>Email</TableHead>
                 <TableHead className="w-[180px]">Student Number</TableHead>
@@ -102,7 +158,14 @@ export default function StudentList({ students, role }: StudentListProps) {
             <TableBody>
               {paginatedStudents.length > 0 ? (
                 paginatedStudents.map((student) => (
-                  <TableRow key={student.id}>
+                  <TableRow key={student.id} data-state={selectedStudents.has(student.id) && "selected"}>
+                    <TableCell>
+                        <Checkbox
+                            checked={selectedStudents.has(student.id)}
+                            onCheckedChange={(checked) => handleSelectStudent(student.id, Boolean(checked))}
+                            aria-label={`Select student ${student.name}`}
+                        />
+                    </TableCell>
                     <TableCell className="font-medium">{student.name}</TableCell>
                     <TableCell>{student.email}</TableCell>
                     <TableCell>{student.studentNumber ?? 'N/A'}</TableCell>
@@ -135,7 +198,7 @@ export default function StudentList({ students, role }: StudentListProps) {
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={5} className="h-24 text-center">
+                  <TableCell colSpan={6} className="h-24 text-center">
                     {searchTerm ? 'No students match your search.' : 'No students found.'}
                   </TableCell>
                 </TableRow>
@@ -143,22 +206,49 @@ export default function StudentList({ students, role }: StudentListProps) {
             </TableBody>
           </Table>
         </CardContent>
-         <CardFooter className="flex items-center justify-between p-4 border-t">
+         <CardFooter className="flex flex-col sm:flex-row items-center justify-between p-4 border-t gap-4">
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <span>Rows per page:</span>
-                <Select value={itemsPerPage} onValueChange={handleItemsPerPageChange}>
-                    <SelectTrigger className="w-20 h-8">
-                        <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="10">10</SelectItem>
-                        <SelectItem value="25">25</SelectItem>
-                        <SelectItem value="50">50</SelectItem>
-                        <SelectItem value="all">All</SelectItem>
-                    </SelectContent>
-                </Select>
+                {canDelete && (
+                    <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                            <Button variant="destructive" size="sm" disabled={selectedStudents.size === 0 || isDeleting}>
+                                <Trash2 className="mr-2 h-4 w-4" />
+                                Delete Selected ({selectedStudents.size})
+                            </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                            <AlertDialogHeader>
+                                <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                                <AlertDialogDescription>
+                                    This action cannot be undone. This will permanently delete the {selectedStudents.size} selected student(s) and all of their associated data, including enrollments, results, and payments.
+                                </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                <AlertDialogAction onClick={handleDeleteSelected} className={cn(buttonVariants({ variant: "destructive" }))}>
+                                    {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                    Yes, delete them
+                                </AlertDialogAction>
+                            </AlertDialogFooter>
+                        </AlertDialogContent>
+                    </AlertDialog>
+                )}
             </div>
             <div className="flex items-center gap-4">
+                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <span>Rows per page:</span>
+                    <Select value={itemsPerPage} onValueChange={handleItemsPerPageChange}>
+                        <SelectTrigger className="w-20 h-8">
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="10">10</SelectItem>
+                            <SelectItem value="25">25</SelectItem>
+                            <SelectItem value="50">50</SelectItem>
+                            <SelectItem value="all">All</SelectItem>
+                        </SelectContent>
+                    </Select>
+                </div>
                 <div className="text-sm text-muted-foreground">
                     Page {currentPage} of {totalPages}
                 </div>
