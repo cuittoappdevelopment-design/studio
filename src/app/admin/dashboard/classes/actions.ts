@@ -447,72 +447,85 @@ export async function enrollStudent(classId: string, prevState: ClassActionState
 }
 
 export async function unenrollStudent(classId: string, studentId: string): Promise<ClassActionState> {
+    const classRef = doc(firestore, 'classes', classId);
+    const paymentsRef = collection(firestore, 'payments');
+
     try {
-        await runTransaction(firestore, async (transaction) => {
-            const classRef = doc(firestore, 'classes', classId);
-            const classSnap = await transaction.get(classRef);
-            if (!classSnap.exists()) {
-                throw new Error('Class not found.');
-            }
+        const classSnap = await getDoc(classRef);
+        if (!classSnap.exists()) {
+            throw new Error('Class not found.');
+        }
 
-            const classData = classSnap.data() as ClassData;
-            const studentToRemove = classData.enrolledStudents?.find(s => s.studentId === studentId);
-            if (!studentToRemove) {
-                throw new Error('Student is not enrolled in this class.');
-            }
+        const classData = classSnap.data() as ClassData;
+        const studentToRemove = classData.enrolledStudents?.find(s => s.studentId === studentId);
+        if (!studentToRemove) {
+            throw new Error('Student is not enrolled in this class.');
+        }
 
-            // --- 1. Remove student from class ---
-            transaction.update(classRef, { enrolledStudents: arrayRemove(studentToRemove) });
-            
-            // --- 2. Remove associated payment allocations ---
-            // Note: This part needs to read payment docs. To adhere to Firestore transaction rules,
-            // we must fetch these documents *before* the transaction starts.
-            // This transaction is now simplified to only write data.
-            // The logic to find and update payments must be handled outside.
-        });
-        
-        // Fetch payment docs outside the transaction
-        const paymentsRef = collection(firestore, 'payments');
-        const studentPaymentsQuery = query(paymentsRef, where('studentId', '==', studentId), where('allocated', '==', true));
-        const studentPaymentsSnap = await getDocs(studentPaymentsQuery);
-        
-        const classDoc = await getDoc(doc(firestore, 'classes', classId));
-        if(!classDoc.exists()) throw new Error("Could not find class to unallocate from.");
-        const classData = classDoc.data() as ClassData;
         const courseIdToUnallocate = classData.courseId;
 
-        const unallocationBatch = writeBatch(firestore);
+        const studentPaymentsQuery = query(
+            paymentsRef,
+            where('studentId', '==', studentId),
+            where('allocated', '==', true)
+        );
+        const studentPaymentsSnap = await getDocs(studentPaymentsQuery);
+
+        const batch = writeBatch(firestore);
+
+        let totalRefundAmount = 0;
 
         for (const paymentDoc of studentPaymentsSnap.docs) {
             const paymentData = paymentDoc.data();
             const currentAllocations: any[] = paymentData.courses || [];
-            
-            // Filter out allocations for the specific course AND related PSIRA fees
-            const newAllocations = currentAllocations.filter((alloc: any) => {
-                const isCourseAllocation = alloc.courseId === courseIdToUnallocate;
-                const isPsiraAllocationForCourse = alloc.isPsiraFee && alloc.courseName?.includes(classData.courseName);
-                
-                return !isCourseAllocation && !isPsiraAllocationForCourse;
-            });
-            
-            if (newAllocations.length < currentAllocations.length) {
-                const paymentUpdateData: any = {
-                    courses: newAllocations,
-                };
-                if (newAllocations.length === 0) {
-                    paymentUpdateData.allocated = false;
-                    paymentUpdateData.allocatedAt = null;
+            let paymentUpdated = false;
+
+            const updatedAllocations = currentAllocations.map((alloc: any) => {
+                const isCourseMatch = alloc.courseId === courseIdToUnallocate && alloc.status !== 'cancelled';
+                const isPsiraMatch = alloc.isPsiraFee && alloc.courseName?.includes(classData.courseName) && alloc.status !== 'cancelled';
+
+                if (isCourseMatch || isPsiraMatch) {
+                    paymentUpdated = true;
+                    totalRefundAmount += alloc.allocatedAmount;
+                    return { ...alloc, status: 'cancelled', cancelledAt: new Date().toISOString() };
                 }
-                unallocationBatch.update(paymentDoc.ref, paymentUpdateData);
+                return alloc;
+            });
+
+            if (paymentUpdated) {
+                batch.update(paymentDoc.ref, { courses: updatedAllocations });
             }
         }
-        
-        await unallocationBatch.commit();
+
+        // Remove student from the class's enrolled list
+        batch.update(classRef, { enrolledStudents: arrayRemove(studentToRemove) });
+
+        // Create a new positive payment record to credit the student's account
+        if (totalRefundAmount > 0) {
+            const creditPaymentData = {
+                studentId,
+                studentName: studentToRemove.studentName,
+                studentNumber: studentToRemove.studentNumber,
+                amount: totalRefundAmount,
+                paymentDate: new Date().toISOString(),
+                paymentMethod: 'Other',
+                notes: `Credit from cancelled enrollment in ${classData.courseName}.`,
+                bankReference: 'UNENROLL_CREDIT',
+                companyReference: `UNENROLL-${classData.classIdNumber}`,
+                createdAt: new Date().toISOString(),
+                allocated: false, // This credit is now unallocated
+                courses: [],
+            };
+            const newPaymentRef = doc(paymentsRef);
+            batch.set(newPaymentRef, creditPaymentData);
+        }
+
+        await batch.commit();
 
         revalidatePath(`/admin/dashboard/classes/${classId}`);
         revalidatePath(`/admin/dashboard/finance`);
         revalidatePath(`/admin/dashboard/students/${studentId}/view`);
-        return { message: 'Student unenrolled and payment allocations removed successfully.' };
+        return { message: 'Student unenrolled successfully. Payment allocations have been cancelled and credited back to the student.' };
     } catch (e) {
         console.error('Error unenrolling student:', e);
         if (e instanceof Error) {
@@ -521,6 +534,7 @@ export async function unenrollStudent(classId: string, studentId: string): Promi
         return { error: 'An unexpected error occurred during the unenrollment process.' };
     }
 }
+
 
 export async function getClassesForStudent(studentId: string): Promise<ClassData[]> {
     if (!studentId) return [];

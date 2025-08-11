@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -26,6 +27,7 @@ interface AllocationHistoryListProps {
 
 type AllocationRecord = AllocatedCourse & {
     payment: Payment;
+    status?: 'cancelled';
 }
 
 export default function AllocationHistoryList({ 
@@ -88,34 +90,37 @@ export default function AllocationHistoryList({
                                 {paginatedAllocations.map((allocation, index) => {
                                     const courseBalance = (allocation.coursePrice ?? 0) - allocation.allocatedAmount;
                                     const balance = Math.round(courseBalance * 100) / 100;
+                                    const isCancelled = allocation.status === 'cancelled';
 
                                     return (
-                                        <TableRow key={allocation.allocationId || `${allocation.payment.id}-${allocation.courseId}-${index}`}>
-                                            <TableCell className="font-medium">
+                                        <TableRow key={allocation.allocationId || `${allocation.payment.id}-${allocation.courseId}-${index}`} className={cn(isCancelled && 'bg-destructive/10')}>
+                                            <TableCell className={cn("font-medium", isCancelled && 'line-through text-muted-foreground')}>
                                                 {allocation.courseName}
                                                 {allocation.isPsiraFee && <Badge variant="secondary" className="ml-2">PSIRA Fee</Badge>}
+                                                {isCancelled && <Badge variant="destructive" className="ml-2">Cancelled</Badge>}
                                             </TableCell>
-                                            <TableCell>
+                                            <TableCell className={cn(isCancelled && 'line-through text-muted-foreground')}>
                                                 <div className="font-medium">{allocation.payment.studentName}</div>
                                                 <div className="text-xs text-muted-foreground">{allocation.payment.studentNumber}</div>
                                             </TableCell>
-                                            <TableCell className="text-right font-mono">
+                                            <TableCell className={cn("text-right font-mono", isCancelled && 'line-through text-muted-foreground')}>
                                                 {(allocation.coursePrice ?? 0).toFixed(2)}
                                             </TableCell>
-                                            <TableCell className="text-right font-mono">
+                                            <TableCell className={cn("text-right font-mono", isCancelled && 'line-through text-muted-foreground')}>
                                                 {allocation.allocatedAmount.toFixed(2)}
                                             </TableCell>
-                                            <TableCell>
+                                            <TableCell className={cn(isCancelled && 'line-through text-muted-foreground')}>
                                                 {allocation.payment.allocatedAt ? format(parseISO(allocation.payment.allocatedAt), 'dd MMM yyyy') : 'N/A'}
                                             </TableCell>
-                                            <TableCell className="font-mono text-xs">
+                                            <TableCell className={cn("font-mono text-xs", isCancelled && 'line-through text-muted-foreground')}>
                                                 <div title="Allocation Code">ALC: {allocation.allocationId ?? 'N/A'}</div>
                                                 <div title="Payment Code">PMT: {allocation.payment.paymentNumber ?? 'N/A'}</div>
                                             </TableCell>
                                             <TableCell className="text-right">
                                                 <span className={cn('font-mono', 
-                                                    balance > 0 && 'text-destructive',
-                                                    balance === 0 && 'text-green-600 font-semibold'
+                                                    balance > 0 && !isCancelled && 'text-destructive',
+                                                    balance === 0 && !isCancelled && 'text-green-600 font-semibold',
+                                                    isCancelled && 'line-through text-muted-foreground'
                                                 )}>
                                                     {balance.toFixed(2)}
                                                 </span>
