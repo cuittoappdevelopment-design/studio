@@ -223,19 +223,24 @@ export default function AllocationForm({
                         <h4 className="font-medium">Courses to Allocate</h4>
                         {breakdown.length > 0 ? (
                             <div className="border rounded-md p-2 space-y-2">
-                                {selectedCourses.map(course => (
-                                    <div key={course.id} className="flex items-center justify-between p-1">
+                                {breakdown.map((item, index) => (
+                                    <div key={`${item.id}-${index}`} className="flex items-center justify-between p-1">
                                         <div>
-                                            <p className="font-medium">{course.name}</p>
+                                            <p className="font-medium">{item.name}</p>
                                             <p className="text-xs text-muted-foreground">
-                                                Price: {(course.price || 0).toFixed(2)}
-                                                {currentPsiraPrice && ` + PSIRA: ${currentPsiraPrice.toFixed(2)}`}
+                                                Price: {(item.price || 0).toFixed(2)}
                                             </p>
                                         </div>
                                         <div className="flex items-center gap-2">
-                                            <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleRemoveCourse(course.id)}>
-                                                <Trash2 className="h-4 w-4 text-destructive" />
-                                            </Button>
+                                            {item.allocatedNow < item.outstandingBalanceBefore && item.allocatedNow > 0 && (
+                                                <Badge variant="destructive">Partially Allocated</Badge>
+                                            )}
+                                            <span className="font-mono">R {item.allocatedNow.toFixed(2)}</span>
+                                            {!item.isPsiraFee && (
+                                                 <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleRemoveCourse(item.id)}>
+                                                    <Trash2 className="h-4 w-4 text-destructive" />
+                                                </Button>
+                                            )}
                                         </div>
                                     </div>
                                 ))}
@@ -266,7 +271,7 @@ export default function AllocationForm({
                         </div>
                          <Separator />
                         <div className="flex justify-between font-bold text-lg">
-                            <span>Payment Balance:</span>
+                            <span>Unallocated Amount (Payment Balance):</span>
                             <span className="font-mono">{paymentBalance.toFixed(2)}</span>
                         </div>
                     </div>
