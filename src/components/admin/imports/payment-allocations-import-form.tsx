@@ -16,7 +16,7 @@ import { useToast } from '@/hooks/use-toast';
 import type { AppRouterInstance } from 'next/dist/shared/lib/app-router-context.shared-runtime';
 import { Separator } from '@/components/ui/separator';
 
-const expectedHeaders = ["paymentNumber", "studentNumber", "classIdNumber", "courseCode", "allocatedAt", "courseAmount", "psiraAmount"];
+const expectedHeaders = ["paymentNumber", "studentNumber", "classIdNumber", "courseCode", "allocatedAt", "courseAmount", "psiraAmount", "courseCancelled"];
 
 
 const normalizeHeader = (header: string) => header.replace(/[\s_]/g, '').toLowerCase();
@@ -129,7 +129,7 @@ export default function PaymentAllocationsImportForm({ router }: { router: AppRo
 
                 <div className="space-y-2">
                     <Label className="text-base font-semibold">Step 1: Download Template</Label>
-                    <p className="text-sm text-muted-foreground">Download the Excel template. All codes and numbers must match existing records in the system. Optional columns can be left blank.</p>
+                    <p className="text-sm text-muted-foreground">Download the Excel template. All codes and numbers must match existing records in the system. Optional columns can be left blank. To unenroll a student, enter "cancelled" in the `courseCancelled` column.</p>
                     <Button type="button" variant="secondary" onClick={generateAndDownloadTemplate}>
                         <FileSpreadsheet className="mr-2 h-4 w-4" />
                         Download Template
@@ -140,7 +140,7 @@ export default function PaymentAllocationsImportForm({ router }: { router: AppRo
 
                 <div className="space-y-2">
                     <Label className="text-base font-semibold">Step 2: Upload Completed File</Label>
-                    <p className="text-sm text-muted-foreground">Upload the completed file. The system will process each row to allocate a payment and enroll the student.</p>
+                    <p className="text-sm text-muted-foreground">Upload the completed file. The system will process each row to allocate a payment and enroll the student, or process a cancellation.</p>
                     <Input id="allocations-file-input" type="file" accept=".xlsx, .xls" onChange={handleFileChange} disabled={isParsing} />
                 </div>
 

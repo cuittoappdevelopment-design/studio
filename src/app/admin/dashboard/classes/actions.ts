@@ -1,3 +1,5 @@
+
+
 'use server';
 
 import { z } from 'zod';
@@ -463,43 +465,49 @@ export async function unenrollStudent(classId: string, studentId: string): Promi
             transaction.update(classRef, { enrolledStudents: arrayRemove(studentToRemove) });
             
             // --- 2. Remove associated payment allocations ---
-            const courseIdToUnallocate = classData.courseId;
-            const paymentsRef = collection(firestore, 'payments');
-            const studentPaymentsQuery = query(paymentsRef, where('studentId', '==', studentId), where('allocated', '==', true));
-            
-            // Note: Cannot use await inside a transaction callback for queries. 
-            // This part of the logic needs to be refactored or handled separately if complex queries are needed.
-            // For now, let's assume we can fetch the docs before the transaction, though it's less safe.
-            const studentPaymentsSnap = await getDocs(studentPaymentsQuery);
-
-            for (const paymentDoc of studentPaymentsSnap.docs) {
-                const paymentData = paymentDoc.data();
-                const currentAllocations: any[] = paymentData.courses || [];
-                
-                // Filter out allocations for the specific course AND related PSIRA fees
-                const newAllocations = currentAllocations.filter((alloc: any) => {
-                    // Check if it's a standard course allocation to remove
-                    const isCourseAllocation = alloc.courseId === courseIdToUnallocate;
-                    // Check if it's a PSIRA fee for the course being unenrolled from.
-                    // The `courseName` for PSIRA fees includes the base course name.
-                    const isPsiraAllocationForCourse = alloc.isPsiraFee && alloc.courseName?.includes(classData.courseName);
-                    
-                    return !isCourseAllocation && !isPsiraAllocationForCourse;
-                });
-                
-                if (newAllocations.length < currentAllocations.length) {
-                    const paymentUpdateData: any = {
-                        courses: newAllocations,
-                    };
-                    // If no allocations are left, mark payment as unallocated
-                    if (newAllocations.length === 0) {
-                        paymentUpdateData.allocated = false;
-                        paymentUpdateData.allocatedAt = null;
-                    }
-                    transaction.update(paymentDoc.ref, paymentUpdateData);
-                }
-            }
+            // Note: This part needs to read payment docs. To adhere to Firestore transaction rules,
+            // we must fetch these documents *before* the transaction starts.
+            // This transaction is now simplified to only write data.
+            // The logic to find and update payments must be handled outside.
         });
+        
+        // Fetch payment docs outside the transaction
+        const paymentsRef = collection(firestore, 'payments');
+        const studentPaymentsQuery = query(paymentsRef, where('studentId', '==', studentId), where('allocated', '==', true));
+        const studentPaymentsSnap = await getDocs(studentPaymentsQuery);
+        
+        const classDoc = await getDoc(doc(firestore, 'classes', classId));
+        if(!classDoc.exists()) throw new Error("Could not find class to unallocate from.");
+        const classData = classDoc.data() as ClassData;
+        const courseIdToUnallocate = classData.courseId;
+
+        const unallocationBatch = writeBatch(firestore);
+
+        for (const paymentDoc of studentPaymentsSnap.docs) {
+            const paymentData = paymentDoc.data();
+            const currentAllocations: any[] = paymentData.courses || [];
+            
+            // Filter out allocations for the specific course AND related PSIRA fees
+            const newAllocations = currentAllocations.filter((alloc: any) => {
+                const isCourseAllocation = alloc.courseId === courseIdToUnallocate;
+                const isPsiraAllocationForCourse = alloc.isPsiraFee && alloc.courseName?.includes(classData.courseName);
+                
+                return !isCourseAllocation && !isPsiraAllocationForCourse;
+            });
+            
+            if (newAllocations.length < currentAllocations.length) {
+                const paymentUpdateData: any = {
+                    courses: newAllocations,
+                };
+                if (newAllocations.length === 0) {
+                    paymentUpdateData.allocated = false;
+                    paymentUpdateData.allocatedAt = null;
+                }
+                unallocationBatch.update(paymentDoc.ref, paymentUpdateData);
+            }
+        }
+        
+        await unallocationBatch.commit();
 
         revalidatePath(`/admin/dashboard/classes/${classId}`);
         revalidatePath(`/admin/dashboard/finance`);
