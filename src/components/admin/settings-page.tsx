@@ -7,7 +7,7 @@ import { useState, useEffect, useActionState, useRef } from 'react';
 import { useFormStatus } from 'react-dom';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { AlertTriangle, Loader2 } from 'lucide-react';
+import { AlertTriangle, Loader2, Unlock } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -54,6 +54,49 @@ function AccessDeniedCard() {
 
 const initialActionState: ActionState = { message: undefined, error: undefined };
 
+function UnlockStudentDeletionCard() {
+    const { toast } = useToast();
+    const [isUnlocked, setIsUnlocked] = useState(false);
+
+    useEffect(() => {
+        const checkLock = () => {
+            const unlocked = localStorage.getItem('isStudentDeletionUnlocked') === 'true';
+            setIsUnlocked(unlocked);
+        };
+        checkLock();
+        // Listen for storage changes from other tabs
+        window.addEventListener('storage', checkLock);
+        return () => window.removeEventListener('storage', checkLock);
+    }, []);
+
+    const handleUnlock = () => {
+        localStorage.setItem('isStudentDeletionUnlocked', 'true');
+        setIsUnlocked(true);
+        toast({
+            title: 'Student Deletion Unlocked',
+            description: 'The "Delete Selected" button on the Students page is now active for this session.',
+            duration: 5000,
+        });
+    };
+
+    return (
+        <div className="flex items-center justify-between p-4 border rounded-lg bg-muted/50">
+            <div>
+                <h4 className="font-semibold">Bulk Student Deletion</h4>
+                <p className="text-sm text-muted-foreground">
+                    {isUnlocked
+                        ? 'Deletion is currently unlocked. Navigate to the Students page to proceed.'
+                        : 'Requires unlocking before use to prevent accidental data loss.'}
+                </p>
+            </div>
+            <Button variant="secondary" onClick={handleUnlock} disabled={isUnlocked}>
+                <Unlock className="mr-2 h-4 w-4" />
+                {isUnlocked ? 'Unlocked' : 'Unlock'}
+            </Button>
+        </div>
+    );
+}
+
 function ActionCard({ title, description, buttonText, action, onActionSuccess }: {
   title: string;
   description: string;
@@ -70,8 +113,6 @@ function ActionCard({ title, description, buttonText, action, onActionSuccess }:
   useEffect(() => {
     const email = localStorage.getItem('loggedInUserEmail');
     if (email) {
-      // In a real app, you might fetch the user ID from a session.
-      // For now, using email as a stand-in for ID and name.
       setActor({ id: email, name: email, email });
     }
   }, []);
@@ -233,6 +274,7 @@ export default function AdminSettingsPage({ isAdmin }: { isAdmin: boolean }) {
                 </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
+                 <UnlockStudentDeletionCard />
                  <MigratePaymentsCard />
                  <ActionCard
                     title="Clear All General Users"

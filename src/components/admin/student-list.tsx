@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import type { UserData } from '@/app/admin/dashboard/actions';
 import {
   Table,
@@ -14,7 +14,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button, buttonVariants } from '@/components/ui/button';
 import Link from 'next/link';
-import { Pencil, Search, Eye, Camera, ChevronLeft, ChevronRight, Trash2, Loader2 } from 'lucide-react';
+import { Pencil, Search, Eye, Camera, ChevronLeft, ChevronRight, Trash2, Loader2, Lock } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
@@ -36,6 +36,7 @@ import { Checkbox } from '../ui/checkbox';
 import { deleteSelectedStudents } from '@/app/admin/dashboard/actions';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
+import { useRouter } from 'next/navigation';
 
 interface StudentListProps {
   students: UserData[];
@@ -45,6 +46,7 @@ interface StudentListProps {
 
 export default function StudentList({ students, role, onDelete }: StudentListProps) {
   const { toast } = useToast();
+  const router = useRouter();
   const [searchTerm, setSearchTerm] = useState('');
   const [isIdViewVisible, setIsIdViewVisible] = useState(false);
   const [viewingImageUri, setViewingImageUri] = useState<string | null>(null);
@@ -54,7 +56,16 @@ export default function StudentList({ students, role, onDelete }: StudentListPro
   const [itemsPerPage, setItemsPerPage] = useState('10');
   const [selectedStudents, setSelectedStudents] = useState<Set<string>>(new Set());
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isDeletionUnlocked, setIsDeletionUnlocked] = useState(false);
 
+  useEffect(() => {
+    const checkLock = () => {
+        setIsDeletionUnlocked(localStorage.getItem('isStudentDeletionUnlocked') === 'true');
+    };
+    checkLock();
+    window.addEventListener('storage', checkLock);
+    return () => window.removeEventListener('storage', checkLock);
+  }, []);
 
   const filteredStudents = students.filter(student => {
     if (!searchTerm.trim()) {
@@ -105,7 +116,7 @@ export default function StudentList({ students, role, onDelete }: StudentListPro
   };
   
   const handleDeleteSelected = async () => {
-    if (!canDelete) return;
+    if (!canDelete || !isDeletionUnlocked) return;
     setIsDeleting(true);
     const result = await deleteSelectedStudents(Array.from(selectedStudents));
     if (result.error) {
@@ -122,6 +133,9 @@ export default function StudentList({ students, role, onDelete }: StudentListPro
       setSelectedStudents(new Set());
       onDelete(); // Refresh student list from parent
     }
+    // Re-lock the feature after use
+    localStorage.removeItem('isStudentDeletionUnlocked');
+    setIsDeletionUnlocked(false);
     setIsDeleting(false);
   };
 
@@ -219,29 +233,36 @@ export default function StudentList({ students, role, onDelete }: StudentListPro
          <CardFooter className="flex flex-col sm:flex-row items-center justify-between p-4 border-t gap-4">
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
                 {canDelete && (
-                    <AlertDialog>
-                        <AlertDialogTrigger asChild>
-                            <Button variant="destructive" size="sm" disabled={selectedStudents.size === 0 || isDeleting}>
-                                <Trash2 className="mr-2 h-4 w-4" />
-                                Delete Selected ({selectedStudents.size})
-                            </Button>
-                        </AlertDialogTrigger>
-                        <AlertDialogContent>
-                            <AlertDialogHeader>
-                                <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-                                <AlertDialogDescription>
-                                    This action cannot be undone. This will permanently delete the {selectedStudents.size} selected student(s) and all of their associated data, including enrollments, results, and payments.
-                                </AlertDialogDescription>
-                            </AlertDialogHeader>
-                            <AlertDialogFooter>
-                                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                <AlertDialogAction onClick={handleDeleteSelected} className={cn(buttonVariants({ variant: "destructive" }))}>
-                                    {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                                    Yes, delete them
-                                </AlertDialogAction>
-                            </AlertDialogFooter>
-                        </AlertDialogContent>
-                    </AlertDialog>
+                    !isDeletionUnlocked ? (
+                         <Button variant="destructive" size="sm" disabled>
+                            <Lock className="mr-2 h-4 w-4" />
+                            Delete Locked
+                        </Button>
+                    ) : (
+                        <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                                <Button variant="destructive" size="sm" disabled={selectedStudents.size === 0 || isDeleting}>
+                                    <Trash2 className="mr-2 h-4 w-4" />
+                                    Delete Selected ({selectedStudents.size})
+                                </Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                                <AlertDialogHeader>
+                                    <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                                    <AlertDialogDescription>
+                                        This action cannot be undone. This will permanently delete the {selectedStudents.size} selected student(s) and all of their associated data, including enrollments, results, and payments.
+                                    </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                    <AlertDialogAction onClick={handleDeleteSelected} className={cn(buttonVariants({ variant: "destructive" }))}>
+                                        {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                        Yes, delete them
+                                    </AlertDialogAction>
+                                </AlertDialogFooter>
+                            </AlertDialogContent>
+                        </AlertDialog>
+                    )
                 )}
             </div>
             <div className="flex items-center gap-4">
