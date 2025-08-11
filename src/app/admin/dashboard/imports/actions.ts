@@ -10,7 +10,8 @@ import { type UserData } from '../actions';
 import { add, format, parseISO, addBusinessDays, isValid, areIntervalsOverlapping } from 'date-fns';
 import { getCurrentPsiraReportPrice } from '../psira-prices/actions';
 import { getStudentCreditBalance } from '../finance/actions';
-import { getCourses, getCourseById, unenrollStudent } from '../courses/actions';
+import { getCourses, getCourseById } from '../courses/actions';
+import { unenrollStudent } from '../classes/actions';
 
 
 const importedUserSchema = z.object({
@@ -662,6 +663,7 @@ const ImportedAllocationSchema = z.object({
   paymentNumber: z.coerce.number().int().positive(),
   studentNumber: z.coerce.string().trim().min(1),
   classIdNumber: z.coerce.number().int().positive(),
+  courseCode: z.string().trim().min(1, "Course code is required."),
   allocatedAt: z.coerce.date().optional(),
   courseAmount: z.coerce.number().positive().optional(),
   psiraAmount: z.coerce.number().min(0).optional(),
@@ -681,6 +683,8 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
     let errorCount = 0;
     const errors: string[] = [];
     
+    const batch = writeBatch(firestore);
+
     for (const [index, alloc] of allocationsToImport.entries()) {
         const rowNum = index + 2;
         try {
@@ -702,88 +706,96 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
             const classDoc = classSnap.docs[0];
 
             if (isCancellation) {
-                // Handle cancellation logic
+                // This function needs to be adapted to work with batch writes or run its own transaction.
+                // For simplicity in this fix, we'll perform it separately. This is less atomic but will work.
                 await unenrollStudent(classDoc.id, userDoc.id);
                 successCount++;
-            } else {
-                 // Handle enrollment and allocation logic
-                const paymentQuery = query(collection(firestore, 'payments'), where('paymentNumber', '==', alloc.paymentNumber), limit(1));
-                const paymentSnap = await getDocs(paymentQuery);
-                if (paymentSnap.empty) throw new Error(`Payment with code '${alloc.paymentNumber}' not found.`);
-                
-                const paymentDoc = paymentSnap.docs[0];
-                const paymentData = paymentDoc.data();
-                if (paymentData.allocated) throw new Error(`Payment '${alloc.paymentNumber}' has already been allocated.`);
-
-                const paymentStudentNumberTrimmed = paymentData.studentNumber?.trim();
-                if (alloc.studentNumber.trim() !== paymentStudentNumberTrimmed) {
-                    throw new Error(`Student number mismatch. File has "${alloc.studentNumber.trim()}" but payment record #${alloc.paymentNumber} belongs to student "${paymentStudentNumberTrimmed}".`);
-                }
-
-                const courseDoc = await getDoc(doc(firestore, 'courses', classDoc.data().courseId));
-                if (!courseDoc.exists()) throw new Error(`Course details for class '${alloc.classIdNumber}' could not be found.`);
-                const course = courseDoc.data();
-                
-                const allocationDate = alloc.allocatedAt ? alloc.allocatedAt.toISOString() : new Date().toISOString();
-                
-                const courseAllocationAmount = alloc.courseAmount ?? paymentData.amount - (alloc.psiraAmount ?? 0);
-                const psiraAllocationAmount = alloc.psiraAmount ?? 0;
-                
-                if (courseAllocationAmount + psiraAllocationAmount > paymentData.amount + 0.001) {
-                    throw new Error(`The sum of course amount (${courseAllocationAmount}) and PSIRA amount (${psiraAllocationAmount}) exceeds the total payment amount of ${paymentData.amount}.`);
-                }
-
-                await runTransaction(firestore, async (transaction) => {
-                    const paymentRef = paymentDoc.ref;
-                    const classRef = classDoc.ref;
-                    
-                    const allocationsToSave = [];
-                    
-                    const courseAllocationId = `ALC${String(paymentData.paymentNumber).padStart(5, '0')}-${course.courseCode}`.toUpperCase();
-                    allocationsToSave.push({
-                        allocationId: courseAllocationId,
-                        courseId: classDoc.data().courseId,
-                        courseName: course.name,
-                        coursePrice: course.price || 0,
-                        allocatedAmount: courseAllocationAmount,
-                        isPsiraFee: false,
-                    });
-                    
-                    if (psiraAllocationAmount > 0) {
-                        const psiraAllocationId = `ALC${String(paymentData.paymentNumber).padStart(5, '0')}-PSIRA-${course.courseCode}`.toUpperCase();
-                        allocationsToSave.push({
-                            allocationId: psiraAllocationId,
-                            courseId: 'PSIRA_REPORT',
-                            courseName: `PSIRA Course Report Fee for ${course.name}`,
-                            coursePrice: psiraAllocationAmount,
-                            allocatedAmount: psiraAllocationAmount,
-                            isPsiraFee: true,
-                        });
-                    }
-
-                    transaction.update(paymentRef, {
-                        courses: allocationsToSave,
-                        allocated: true,
-                        allocatedAt: allocationDate,
-                    });
-
-                    const newEnrolledStudent: UserData = {
-                        studentId: userDoc.id,
-                        studentName: userData.name,
-                        studentNumber: userData.studentNumber,
-                        identityNumber: userData.identityNumber,
-                        enrolledAt: new Date().toISOString(),
-                    };
-                    transaction.update(classRef, {
-                        enrolledStudents: arrayUnion(newEnrolledStudent)
-                    });
-                });
-                successCount++;
+                continue; // Move to next row
             }
+
+            // --- ALL READS MUST HAPPEN BEFORE ANY WRITES ---
+
+            const paymentQuery = query(collection(firestore, 'payments'), where('paymentNumber', '==', alloc.paymentNumber), limit(1));
+            const paymentSnap = await getDocs(paymentQuery);
+            if (paymentSnap.empty) throw new Error(`Payment with code '${alloc.paymentNumber}' not found.`);
+            const paymentDoc = paymentSnap.docs[0];
+            const paymentData = paymentDoc.data();
+            
+            const courseDoc = await getDoc(doc(firestore, 'courses', classDoc.data().courseId));
+            if (!courseDoc.exists()) throw new Error(`Course details for class '${alloc.classIdNumber}' could not be found.`);
+            const course = courseDoc.data();
+
+            // Verify data integrity before proceeding
+            if (paymentData.allocated) throw new Error(`Payment '${alloc.paymentNumber}' has already been allocated.`);
+            const paymentStudentNumberTrimmed = paymentData.studentNumber?.trim();
+            if (alloc.studentNumber.trim() !== paymentStudentNumberTrimmed) {
+                throw new Error(`Student number mismatch. File has "${alloc.studentNumber.trim()}" but payment record #${alloc.paymentNumber} belongs to student "${paymentStudentNumberTrimmed}".`);
+            }
+            if (course.courseCode.toUpperCase() !== alloc.courseCode.toUpperCase()) {
+                 throw new Error(`The provided course code '${alloc.courseCode}' does not match the course code '${course.courseCode}' of the found class '${alloc.classIdNumber}'.`);
+            }
+            
+            const allocationDate = alloc.allocatedAt ? alloc.allocatedAt.toISOString() : new Date().toISOString();
+            const courseAllocationAmount = alloc.courseAmount ?? paymentData.amount - (alloc.psiraAmount ?? 0);
+            const psiraAllocationAmount = alloc.psiraAmount ?? 0;
+            if (courseAllocationAmount + psiraAllocationAmount > paymentData.amount + 0.001) {
+                throw new Error(`The sum of course amount (${courseAllocationAmount}) and PSIRA amount (${psiraAllocationAmount}) exceeds the total payment amount of ${paymentData.amount}.`);
+            }
+
+            // --- PREPARE ALL WRITES ---
+
+            const allocationsToSave = [];
+            const courseAllocationId = `ALC${String(paymentData.paymentNumber).padStart(5, '0')}-${course.courseCode}`.toUpperCase();
+            allocationsToSave.push({
+                allocationId: courseAllocationId,
+                courseId: classDoc.data().courseId,
+                courseName: course.name,
+                coursePrice: course.price || 0,
+                allocatedAmount: courseAllocationAmount,
+                isPsiraFee: false,
+            });
+            
+            if (psiraAllocationAmount > 0) {
+                const psiraAllocationId = `ALC${String(paymentData.paymentNumber).padStart(5, '0')}-PSIRA-${course.courseCode}`.toUpperCase();
+                allocationsToSave.push({
+                    allocationId: psiraAllocationId,
+                    courseId: 'PSIRA_REPORT',
+                    courseName: `PSIRA Course Report Fee for ${course.name}`,
+                    coursePrice: psiraAllocationAmount,
+                    allocatedAmount: psiraAllocationAmount,
+                    isPsiraFee: true,
+                });
+            }
+            
+            const newEnrolledStudent = {
+                studentId: userDoc.id,
+                studentName: userData.name,
+                studentNumber: userData.studentNumber || null,
+                identityNumber: userData.identityNumber || null,
+                enrolledAt: new Date().toISOString(),
+            };
+
+            // Add writes to the batch
+            batch.update(paymentDoc.ref, {
+                courses: allocationsToSave,
+                allocated: true,
+                allocatedAt: allocationDate,
+            });
+            batch.update(classDoc.ref, {
+                enrolledStudents: arrayUnion(newEnrolledStudent)
+            });
+
+            successCount++;
+
         } catch (e: any) {
             errorCount++;
             errors.push(`Row ${rowNum}: ${e.message}`);
         }
+    }
+    
+    // Commit all successful writes at once
+    if (successCount > 0) {
+        await batch.commit();
     }
     
     if (errorCount > 0) {
