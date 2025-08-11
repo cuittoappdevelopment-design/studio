@@ -16,7 +16,8 @@ import { useToast } from '@/hooks/use-toast';
 import type { AppRouterInstance } from 'next/dist/shared/lib/app-router-context.shared-runtime';
 import { Separator } from '@/components/ui/separator';
 
-const expectedHeaders = ["paymentNumber", "studentNumber", "courseCode", "classIdNumber"];
+const expectedHeaders = ["paymentNumber", "studentNumber", "classIdNumber", "courseCode", "allocatedAt", "courseAmount", "psiraAmount"];
+
 
 const normalizeHeader = (header: string) => header.replace(/[\s_]/g, '').toLowerCase();
 
@@ -48,7 +49,7 @@ export default function PaymentAllocationsImportForm({ router }: { router: AppRo
         reader.onload = (event) => {
             try {
                 const data = new Uint8Array(event.target?.result as ArrayBuffer);
-                const workbook = XLSX.read(data, { type: 'array' });
+                const workbook = XLSX.read(data, { type: 'array', cellDates: true });
                 const sheetName = workbook.SheetNames[0];
                 const worksheet = workbook.Sheets[sheetName];
                 
@@ -67,7 +68,7 @@ export default function PaymentAllocationsImportForm({ router }: { router: AppRo
                 });
                 
                 const json = XLSX.utils.sheet_to_json(worksheet, {
-                     raw: true, // Keep values as they are in the sheet
+                     raw: false,
                 });
                 
                 if (json.length === 0) {
@@ -112,7 +113,8 @@ export default function PaymentAllocationsImportForm({ router }: { router: AppRo
     };
 
     const normalizedActualHeaders = new Set(actualHeaders.map(h => normalizeHeader(String(h))));
-    const missingHeaders = expectedHeaders.filter(h => !normalizedActualHeaders.has(normalizeHeader(h)));
+    const requiredHeaders = ["paymentNumber", "studentNumber", "classIdNumber", "courseCode"];
+    const missingHeaders = requiredHeaders.filter(h => !normalizedActualHeaders.has(normalizeHeader(h)));
 
     return (
         <Card>
@@ -127,7 +129,7 @@ export default function PaymentAllocationsImportForm({ router }: { router: AppRo
 
                 <div className="space-y-2">
                     <Label className="text-base font-semibold">Step 1: Download Template</Label>
-                    <p className="text-sm text-muted-foreground">Download the Excel template. All codes and numbers must match existing records in the system.</p>
+                    <p className="text-sm text-muted-foreground">Download the Excel template. All codes and numbers must match existing records in the system. Optional columns can be left blank.</p>
                     <Button type="button" variant="secondary" onClick={generateAndDownloadTemplate}>
                         <FileSpreadsheet className="mr-2 h-4 w-4" />
                         Download Template
@@ -165,7 +167,7 @@ export default function PaymentAllocationsImportForm({ router }: { router: AppRo
                                 <TableBody>
                                     {parsedData.slice(0, 5).map((row, i) => (
                                         <TableRow key={i}>
-                                            {expectedHeaders.map(h => <TableCell key={h}>{String(row[h] ?? '')}</TableCell>)}
+                                            {expectedHeaders.map(h => <TableCell key={h}>{row[h] instanceof Date ? row[h].toLocaleDateString() : String(row[h] ?? '')}</TableCell>)}
                                         </TableRow>
                                     ))}
                                 </TableBody>
