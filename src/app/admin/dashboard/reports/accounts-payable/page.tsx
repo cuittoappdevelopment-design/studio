@@ -6,7 +6,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { getAccountsPayable, type Payable } from '@/app/admin/dashboard/finance/actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { format, parseISO } from 'date-fns';
 import { FileBadge } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -42,8 +42,6 @@ export default function AccountsPayableReportPage() {
             setLoading(false);
         });
     }, []);
-
-    const totalAmount = allPayables.reduce((sum, sub) => sum + sub.amount, 0);
 
     if (loading) {
         return (
@@ -112,12 +110,6 @@ export default function AccountsPayableReportPage() {
                                     </TableRow>
                                 )}
                             </TableBody>
-                            <TableFooter>
-                                <TableRow>
-                                    <TableCell colSpan={4} className="font-bold text-right">Total Payable</TableCell>
-                                    <TableCell className="text-right font-bold font-mono text-base">{totalAmount.toFixed(2)}</TableCell>
-                                </TableRow>
-                            </TableFooter>
                         </Table>
                     </CardContent>
                 </Card>
