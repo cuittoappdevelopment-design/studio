@@ -8,7 +8,7 @@ import { collection, addDoc, getDoc, doc, getDocs, updateDoc, arrayUnion, arrayR
 import { revalidatePath } from 'next/cache';
 import { add, format, parseISO, addBusinessDays, isAfter, isBefore, areIntervalsOverlapping } from 'date-fns';
 import type { UserData } from '../actions';
-import { getStudentCreditBalance, createPayableRecord } from '../finance/actions';
+import { createPayableRecord, deletePayablesForClass } from '../finance/actions';
 import { getCurrentPsiraReportPrice } from '../psira-prices/actions';
 
 
@@ -258,7 +258,7 @@ export async function updateClass(classId: string, prevState: ClassActionState, 
             endDate = add(parsedStartDate, { days: Math.max(0, totalDays - 1) });
         } else {
             const totalBusinessDays = durationWeeks * 5 + durationDays;
-            endDate = addBusinessDays(parsedStartDate, { days: Math.max(0, totalBusinessDays - 1));
+            endDate = addBusinessDays(parsedStartDate, Math.max(0, totalBusinessDays - 1));
         }
         
         const updateData = {
@@ -420,17 +420,10 @@ export async function unenrollStudent(classId: string, studentId: string): Promi
         const courseIdToUnallocate = classData.courseId;
 
         // 1. Delete associated payable records
-        const payablesQuery = query(
-            collection(firestore, 'accountsPayable'),
-            where('studentId', '==', studentId),
-            where('classId', '==', classId)
-        );
-        const payablesSnapshot = await getDocs(payablesQuery);
-        payablesSnapshot.forEach(doc => batch.delete(doc.ref));
+        await deletePayablesForClass(batch, classId, studentId);
 
         // 2. Delete associated class results
         const resultDocRef = doc(firestore, 'classResults', `${classId}_${studentId}`);
-        // We delete this directly, no need to check if it exists.
         batch.delete(resultDocRef);
 
         // 3. Handle payment un-allocation and credit back

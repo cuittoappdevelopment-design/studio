@@ -858,3 +858,14 @@ export async function getAccountsPayable(): Promise<Payable[]> {
         return [];
     }
 }
+
+export async function deletePayablesForClass(batch: ReturnType<typeof writeBatch>, classId: string, studentId: string): Promise<void> {
+    const payablesRef = collection(firestore, 'accountsPayable');
+    const q = query(
+        payablesRef,
+        where('classId', '==', classId),
+        where('studentId', '==', studentId)
+    );
+    const payablesSnapshot = await getDocs(q);
+    payablesSnapshot.forEach(doc => batch.delete(doc.ref));
+}
