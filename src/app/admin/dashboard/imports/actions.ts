@@ -704,6 +704,7 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
             
             if (classSnap.empty) throw new Error(`Class with ID number '${alloc.classIdNumber}' not found.`);
             const classDoc = classSnap.docs[0];
+            const classData = classDoc.data();
 
             if (isCancellation) {
                 // This function needs to be adapted to work with batch writes or run its own transaction.
@@ -721,7 +722,7 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
             const paymentDoc = paymentSnap.docs[0];
             const paymentData = paymentDoc.data();
             
-            const courseDoc = await getDoc(doc(firestore, 'courses', classDoc.data().courseId));
+            const courseDoc = await getDoc(doc(firestore, 'courses', classData.courseId));
             if (!courseDoc.exists()) throw new Error(`Course details for class '${alloc.classIdNumber}' could not be found.`);
             const course = courseDoc.data();
 
@@ -748,7 +749,7 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
             const courseAllocationId = `ALC${String(paymentData.paymentNumber).padStart(5, '0')}-${course.courseCode}`.toUpperCase();
             allocationsToSave.push({
                 allocationId: courseAllocationId,
-                courseId: classDoc.data().courseId,
+                courseId: classData.courseId,
                 courseName: course.name,
                 coursePrice: course.price || 0,
                 allocatedAmount: courseAllocationAmount,
@@ -774,6 +775,39 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
                 identityNumber: userData.identityNumber || null,
                 enrolledAt: new Date().toISOString(),
             };
+            
+            const payablesRef = collection(firestore, 'accountsPayable');
+            // Add payable for course fee
+            const coursePayableRef = doc(payablesRef);
+            batch.set(coursePayableRef, {
+                studentId: userDoc.id,
+                studentName: userData.name,
+                studentNumber: userData.studentNumber,
+                classId: classDoc.id,
+                courseId: classData.courseId,
+                courseName: classData.courseName,
+                classCode: classData.classCode,
+                type: 'Course Fee',
+                amount: courseAllocationAmount,
+                dateGenerated: allocationDate,
+            });
+            
+            // Add payable for PSIRA fee
+            if (psiraAllocationAmount > 0) {
+                 const psiraPayableRef = doc(payablesRef);
+                 batch.set(psiraPayableRef, {
+                    studentId: userDoc.id,
+                    studentName: userData.name,
+                    studentNumber: userData.studentNumber,
+                    classId: classDoc.id,
+                    courseId: classData.courseId,
+                    courseName: classData.courseName,
+                    classCode: classData.classCode,
+                    type: 'PSIRA Fee',
+                    amount: psiraAllocationAmount,
+                    dateGenerated: allocationDate,
+                 });
+            }
 
             // Add writes to the batch
             batch.update(paymentDoc.ref, {
@@ -805,5 +839,7 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
     revalidatePath('/admin/dashboard/finance');
     revalidatePath('/admin/dashboard/classes');
     revalidatePath('/admin/dashboard/enrollment');
+    revalidatePath('/admin/dashboard/reports/accounts-payable');
     return { message: `Successfully processed ${successCount} records.` };
 }
+
