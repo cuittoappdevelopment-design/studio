@@ -746,6 +746,12 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
                     continue; 
                 }
 
+                // Check for existing enrollment to prevent duplicates
+                if (classData.enrolledStudents.some((s: any) => s.studentId === student.id)) {
+                    // Skip if already enrolled
+                    continue;
+                }
+
                 const courseAllocationAmount = alloc.courseAmount ?? paymentDocData.amount - (alloc.psiraAmount ?? 0);
                 const psiraAllocationAmount = alloc.psiraAmount ?? 0;
 
