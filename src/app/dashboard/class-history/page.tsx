@@ -134,16 +134,7 @@ export default function ClassHistoryPage() {
         return sum + (courseInfo?.price || 0);
     }, 0) || 0;
     
-    const psiraFeesPayable = dashboardData?.classHistory.map(cls => {
-        return {
-            classId: cls.id,
-            courseName: cls.courseName,
-            enrolledAt: cls.enrolledStudents.find(s => s.studentId === user?.id)?.enrolledAt,
-            psiraPrice: currentPsiraPrice?.price || 0
-        };
-    }).filter(fee => fee.psiraPrice > 0) || [];
-
-    const totalPsiraFeesPayable = psiraFeesPayable.reduce((sum, fee) => sum + fee.psiraPrice, 0);
+    const totalPsiraFeesPayable = (dashboardData?.classHistory.length || 0) * (currentPsiraPrice?.price || 0);
 
     const totalCost = totalCourseFees + totalPsiraFeesPayable;
     const balance = totalCost - totalPayments + totalRefundsAndDeductions;
@@ -282,40 +273,6 @@ export default function ClassHistoryPage() {
                                             ) : (
                                                 <TableRow>
                                                     <TableCell colSpan={4} className="h-24 text-center">No allocation history found.</TableCell>
-                                                </TableRow>
-                                            )}
-                                        </TableBody>
-                                    </Table>
-                                </CardContent>
-                            </Card>
-
-                            <Card>
-                                <CardHeader>
-                                    <CardTitle className="flex items-center gap-2"><FileBadge className="h-6 w-6" /> PSIRA Fees Payable History</CardTitle>
-                                </CardHeader>
-                                <CardContent className="p-0">
-                                    <Table>
-                                        <TableHeader>
-                                            <TableRow>
-                                                <TableHead>For Course</TableHead>
-                                                <TableHead>Enrollment Date</TableHead>
-                                                <TableHead className="text-right">Fee Amount</TableHead>
-                                            </TableRow>
-                                        </TableHeader>
-                                        <TableBody>
-                                             {psiraFeesPayable.length > 0 ? (
-                                                psiraFeesPayable.map((fee) => 
-                                                    <TableRow key={fee.classId}>
-                                                        <TableCell>{fee.courseName}</TableCell>
-                                                        <TableCell>{fee.enrolledAt ? format(parseISO(fee.enrolledAt), 'dd MMM yyyy') : 'N/A'}</TableCell>
-                                                        <TableCell className="text-right font-mono">
-                                                            {fee.psiraPrice.toFixed(2)}
-                                                        </TableCell>
-                                                    </TableRow>
-                                                )
-                                            ) : (
-                                                <TableRow>
-                                                    <TableCell colSpan={3} className="h-24 text-center">No PSIRA fees are payable.</TableCell>
                                                 </TableRow>
                                             )}
                                         </TableBody>
