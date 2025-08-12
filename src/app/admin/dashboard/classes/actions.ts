@@ -8,7 +8,7 @@ import { collection, addDoc, getDoc, doc, getDocs, updateDoc, arrayUnion, arrayR
 import { revalidatePath } from 'next/cache';
 import { add, format, parseISO, addBusinessDays, isAfter, isBefore, areIntervalsOverlapping } from 'date-fns';
 import type { UserData } from '../actions';
-import { getStudentCreditBalance } from '../finance/actions';
+import { getStudentCreditBalance, createPayableRecord } from '../finance/actions';
 import { getCurrentPsiraReportPrice } from '../psira-prices/actions';
 
 
@@ -322,7 +322,7 @@ export async function enrollStudent(classId: string, prevState: ClassActionState
         const classRef = doc(firestore, 'classes', classId);
         const classSnap = await getDoc(classRef);
         if (!classSnap.exists()) return { error: 'Class not found.' };
-        const classData = classSnap.data() as ClassData;
+        const classData = {id: classSnap.id, ...classSnap.data()} as ClassData;
 
         if ((classData.enrolledStudents?.length || 0) >= classData.classCapacity) {
             return { error: 'Class is already at full capacity.' };
@@ -381,62 +381,16 @@ export async function enrollStudent(classId: string, prevState: ClassActionState
         };
         batch.update(classRef, { enrolledStudents: arrayUnion(newEnrolledStudent) });
         
-        // Handle PSIRA Fee
-        const currentPsiraPrice = await getCurrentPsiraReportPrice();
-        const coursePsiraPrice = currentPsiraPrice?.price || 0;
-        let psiraFeeMessage = '';
-
-        if (coursePsiraPrice > 0) {
-            const creditBalance = await getStudentCreditBalance(studentId);
-            if (creditBalance >= coursePsiraPrice) {
-                 const paymentNumber = await runTransaction(firestore, async (transaction) => {
-                    const counterRef = doc(firestore, 'counters', 'payments');
-                    const counterSnap = await transaction.get(counterRef);
-                    let newSequence = (counterSnap.exists() ? Number(counterSnap.data().currentNumber) || 0 : 0) + 1;
-                    transaction.set(counterRef, { currentNumber: newSequence }, { merge: true });
-                    return newSequence;
-                });
-                const paymentNumberStr = String(paymentNumber).padStart(5, '0');
-                const courseCodePart = classData.courseCode || classData.id.substring(0, 3);
-                const psiraAllocationId = `ALC${paymentNumberStr}-PSIRA-${courseCodePart}`.toUpperCase();
-                
-                const negativePaymentData = {
-                    studentId,
-                    studentName: studentData.name,
-                    studentNumber: studentData.studentNumber || 'N/A',
-                    amount: -coursePsiraPrice,
-                    paymentDate: new Date().toISOString(),
-                    paymentMethod: 'Other',
-                    notes: `Auto-debit for PSIRA fee on enrollment in ${classData.courseName}.`,
-                    bankReference: 'PSIRA_AUTO_ALLOC',
-                    companyReference: `ENROLL-${classData.classIdNumber}`,
-                    createdAt: new Date().toISOString(),
-                    allocated: true,
-                    allocatedAt: new Date().toISOString(),
-                    paymentNumber,
-                    courses: [
-                        {
-                            allocationId: psiraAllocationId,
-                            courseId: 'PSIRA_REPORT',
-                            courseName: `PSIRA Course Report Fee for ${classData.courseName}`,
-                            coursePrice: coursePsiraPrice,
-                            allocatedAmount: coursePsiraPrice,
-                            isPsiraFee: true,
-                        }
-                    ],
-                };
-                const newPaymentRef = doc(collection(firestore, 'payments'));
-                batch.set(newPaymentRef, negativePaymentData);
-                psiraFeeMessage = ' PSIRA fee auto-allocated from credit.';
-            }
-        }
+        // Create Accounts Payable records
+        await createPayableRecord(batch, studentData, classData);
         
         await batch.commit();
 
         revalidatePath(`/admin/dashboard/classes/${classId}`);
         revalidatePath(`/admin/dashboard/students/${studentId}/view`);
         revalidatePath('/admin/dashboard/finance');
-        return { message: `${studentData.name} enrolled successfully.${psiraFeeMessage}` };
+        revalidatePath('/admin/dashboard/reports/accounts-payable');
+        return { message: `${studentData.name} enrolled successfully. Payable records created.` };
     } catch (e) {
         console.error('Error enrolling student:', e);
         if (e instanceof Error) {
@@ -581,10 +535,9 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
         const gradeSequence = ['E', 'D', 'C', 'B', 'A', 'AR'];
 
         // 1. Fetch student's existing classes and the details of the newly selected classes
-        const [enrolledClasses, newClassesSnapshots, currentPsiraPrice] = await Promise.all([
+        const [enrolledClasses, newClassesSnapshots] = await Promise.all([
             getClassesForStudent(studentId),
             Promise.all(classIds.map(id => getDoc(doc(firestore, 'classes', id)))),
-            getCurrentPsiraReportPrice()
         ]);
         
         const newClassesData = newClassesSnapshots
@@ -638,16 +591,10 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
             }
         }
         
-        // --- Transactional Enrollment and PSIRA Fee Handling ---
+        // --- Transactional Enrollment and Payable Record Creation ---
         const batch = writeBatch(firestore);
         const successMessages: string[] = [];
-        let psiraFeeMessages: string[] = [];
         
-        const creditBalance = await getStudentCreditBalance(studentId);
-        let remainingCredit = creditBalance;
-        const coursePsiraPrice = currentPsiraPrice?.price || 0;
-
-
         for (const classToEnroll of newClassesData) {
             const classRef = doc(firestore, 'classes', classToEnroll.id);
             const newEnrolledStudent: EnrolledStudent = {
@@ -660,49 +607,8 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
             batch.update(classRef, { enrolledStudents: arrayUnion(newEnrolledStudent) });
             successMessages.push(classToEnroll.courseName);
 
-            // Auto-allocate PSIRA fee if student has credit
-            if (coursePsiraPrice > 0 && remainingCredit >= coursePsiraPrice) {
-                const paymentNumber = await runTransaction(firestore, async (transaction) => {
-                    const counterRef = doc(firestore, 'counters', 'payments');
-                    const counterSnap = await transaction.get(counterRef);
-                    let newSequence = (counterSnap.exists() ? Number(counterSnap.data().currentNumber) || 0 : 0) + 1;
-                    transaction.set(counterRef, { currentNumber: newSequence }, { merge: true });
-                    return newSequence;
-                });
-                const paymentNumberStr = String(paymentNumber).padStart(5, '0');
-                const courseCodePart = classToEnroll.courseCode || classToEnroll.id.substring(0, 3);
-                const psiraAllocationId = `ALC${paymentNumberStr}-PSIRA-${courseCodePart}`.toUpperCase();
-                
-                const negativePaymentData = {
-                    studentId,
-                    studentName: studentData.name,
-                    studentNumber: studentData.studentNumber || 'N/A',
-                    amount: -coursePsiraPrice,
-                    paymentDate: new Date().toISOString(),
-                    paymentMethod: 'Other',
-                    notes: `Auto-debit for PSIRA fee on enrollment in ${classToEnroll.courseName}.`,
-                    bankReference: 'PSIRA_AUTO_ALLOC',
-                    companyReference: `ENROLL-${classToEnroll.classIdNumber}`,
-                    createdAt: new Date().toISOString(),
-                    allocated: true,
-                    allocatedAt: new Date().toISOString(),
-                    paymentNumber,
-                    courses: [
-                        {
-                            allocationId: psiraAllocationId,
-                            courseId: 'PSIRA_REPORT',
-                            courseName: `PSIRA Course Report Fee for ${classToEnroll.courseName}`,
-                            coursePrice: coursePsiraPrice,
-                            allocatedAmount: coursePsiraPrice,
-                            isPsiraFee: true,
-                        }
-                    ],
-                };
-                const newPaymentRef = doc(collection(firestore, 'payments'));
-                batch.set(newPaymentRef, negativePaymentData);
-                psiraFeeMessages.push(`PSIRA fee for ${classToEnroll.courseName} auto-allocated from credit.`);
-                remainingCredit -= coursePsiraPrice;
-            }
+            // Create payable records for this enrollment
+            await createPayableRecord(batch, studentData, classToEnroll);
         }
 
         await batch.commit();
@@ -711,8 +617,9 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
         revalidatePath('/admin/dashboard/classes');
         revalidatePath(`/admin/dashboard/students/${studentId}/view`);
         revalidatePath('/admin/dashboard/finance');
+        revalidatePath('/admin/dashboard/reports/accounts-payable');
         
-        const finalMessage = `Successfully enrolled student in: ${successMessages.join(', ')}. ${psiraFeeMessages.join(' ')}`;
+        const finalMessage = `Successfully enrolled student in: ${successMessages.join(', ')}. Payable records created.`;
         return { message: finalMessage };
 
     } catch (e) {

@@ -4,7 +4,7 @@
 
 import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
-import { collection, addDoc, getDocs, doc, getDoc, query, orderBy, updateDoc, where, runTransaction, deleteDoc } from 'firebase/firestore';
+import { collection, addDoc, getDocs, doc, getDoc, query, orderBy, updateDoc, where, runTransaction, deleteDoc, writeBatch } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
 import type { UserData } from '../actions';
 import { getCoursesWithCurrentPrices, type CourseWithPrice } from '../prices/actions';
@@ -12,7 +12,7 @@ import { getCourseById, getCourses } from '../courses/actions';
 import { format, parseISO } from 'date-fns';
 import { getCurrentPsiraReportPrice } from '../psira-prices/actions';
 import { getDeductionById } from '@/app/admin/dashboard/settings/deductions/actions';
-import { getClasses } from '../classes/actions';
+import { getClasses, type ClassData } from '../classes/actions';
 
 // --- Types ---
 export type AllocatedCourse = {
@@ -62,16 +62,19 @@ export type Refund = {
   createdAt: string;
 };
 
-export type PsiraFeePayable = {
-    id: string; // Unique ID for the payable event, e.g., `${classId}-${studentId}`
+export type Payable = {
+    id: string;
     studentId: string;
     studentName: string;
     studentNumber?: string;
+    classId: string;
+    courseId: string;
     courseName: string;
     classCode: string;
-    enrolledAt: string;
-    feeAmount: number;
-};
+    type: 'Course Fee' | 'PSIRA Fee';
+    amount: number;
+    dateGenerated: string;
+}
 
 
 // --- Schemas ---
@@ -797,39 +800,61 @@ export async function getPsiraFeePayments(): Promise<Payment[]> {
     }
 }
 
-export async function getPsiraFeesPayableHistory(): Promise<PsiraFeePayable[]> {
+export async function createPayableRecord(batch: ReturnType<typeof writeBatch>, student: UserData, classData: ClassData): Promise<void> {
+    const payablesRef = collection(firestore, 'accountsPayable');
+    const coursesWithPrices = await getCoursesWithCurrentPrices();
+    const currentPsiraPrice = await getCurrentPsiraReportPrice();
+    const dateGenerated = new Date().toISOString();
+
+    const courseInfo = coursesWithPrices.find(c => c.id === classData.courseId);
+
+    // Create payable for course fee
+    if (courseInfo?.price && courseInfo.price > 0) {
+        const coursePayableRef = doc(payablesRef);
+        batch.set(coursePayableRef, {
+            studentId: student.id,
+            studentName: student.name,
+            studentNumber: student.studentNumber,
+            classId: classData.id,
+            courseId: classData.courseId,
+            courseName: classData.courseName,
+            classCode: classData.classCode,
+            type: 'Course Fee',
+            amount: courseInfo.price,
+            dateGenerated,
+        });
+    }
+
+    // Create payable for PSIRA fee
+    if (currentPsiraPrice?.price && currentPsiraPrice.price > 0) {
+        const psiraPayableRef = doc(payablesRef);
+        batch.set(psiraPayableRef, {
+            studentId: student.id,
+            studentName: student.name,
+            studentNumber: student.studentNumber,
+            classId: classData.id,
+            courseId: classData.courseId,
+            courseName: classData.courseName,
+            classCode: classData.classCode,
+            type: 'PSIRA Fee',
+            amount: currentPsiraPrice.price,
+            dateGenerated,
+        });
+    }
+}
+
+export async function getAccountsPayable(): Promise<Payable[]> {
     try {
-        const [allClasses, currentPsiraPrice] = await Promise.all([
-            getClasses(),
-            getCurrentPsiraReportPrice(),
-        ]);
-        
-        if (!currentPsiraPrice || currentPsiraPrice.price <= 0) {
-            return []; // No PSIRA fee is active, so nothing is payable.
-        }
-        
-        const payableHistory: PsiraFeePayable[] = [];
+        const payablesRef = collection(firestore, 'accountsPayable');
+        const q = query(payablesRef, orderBy('dateGenerated', 'desc'));
+        const snapshot = await getDocs(q);
 
-        for (const cls of allClasses) {
-            for (const student of cls.enrolledStudents) {
-                payableHistory.push({
-                    id: `${cls.id}-${student.studentId}`,
-                    studentId: student.studentId,
-                    studentName: student.studentName,
-                    studentNumber: student.studentNumber,
-                    courseName: cls.courseName,
-                    classCode: cls.classCode,
-                    enrolledAt: student.enrolledAt,
-                    feeAmount: currentPsiraPrice.price,
-                });
-            }
-        }
-        
-        payableHistory.sort((a, b) => new Date(b.enrolledAt).getTime() - new Date(a.enrolledAt).getTime());
-
-        return payableHistory;
+        return snapshot.docs.map(doc => ({
+            id: doc.id,
+            ...doc.data()
+        })) as Payable[];
     } catch (e) {
-        console.error('Error fetching PSIRA fees payable history:', e);
+        console.error('Error fetching accounts payable:', e);
         return [];
     }
 }
