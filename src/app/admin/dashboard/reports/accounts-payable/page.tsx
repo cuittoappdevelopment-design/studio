@@ -58,9 +58,9 @@ export default function AccountsPayableReportPage() {
         <div className="p-4 md:p-8">
             <div className="max-w-6xl mx-auto space-y-8">
                 <div className="mb-4">
-                    <Button variant="outline" onClick={() => router.back()}>
+                    <Button variant="outline" onClick={() => router.push('/admin/dashboard/finance')}>
                         <ArrowLeft className="mr-2 h-4 w-4" />
-                        Back
+                        Back to Finance
                     </Button>
                 </div>
                 <Card>

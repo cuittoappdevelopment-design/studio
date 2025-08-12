@@ -159,6 +159,12 @@ function HistoryFilter() {
                         <ArrowRight className="ml-2 h-4 w-4" />
                     </Link>
                 </Button>
+                <Button asChild variant="outline">
+                    <Link href="/admin/dashboard/reports/accounts-payable">
+                        <FileBadge className="mr-2 h-4 w-4" />
+                        Accounts Payable
+                    </Link>
+                </Button>
                  <Button asChild variant="outline">
                     <Link href={`/admin/dashboard/finance/psira-fees-payable-history?${buildQueryString()}`}>
                         <FileBadge className="mr-2 h-4 w-4" />
