@@ -364,7 +364,13 @@ export async function deleteSelectedStudents(studentIds: string[]): Promise<{ me
             const resultsSnapshot = await getDocs(resultsQuery);
             resultsSnapshot.forEach(doc => batch.delete(doc.ref));
 
-            // 4. Delete the user document itself
+            // 4. Delete Accounts Payable history
+            const payablesRef = collection(firestore, 'accountsPayable');
+            const payablesQuery = query(payablesRef, where('studentId', '==', studentId));
+            const payablesSnapshot = await getDocs(payablesQuery);
+            payablesSnapshot.forEach(doc => batch.delete(doc.ref));
+
+            // 5. Delete the user document itself
             const userRef = doc(firestore, 'users', studentId);
             batch.delete(userRef);
 
@@ -747,3 +753,5 @@ export async function getDashboardStats(): Promise<DashboardStats> {
         };
     }
 }
+
+    
