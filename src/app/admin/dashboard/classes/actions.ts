@@ -333,13 +333,14 @@ export async function enrollStudent(classId: string, prevState: ClassActionState
         }
         
         // --- Advanced Validation ---
-        const [studentRef, studentEnrolledClasses] = await Promise.all([
-            getDoc(doc(firestore, 'users', studentId)),
+        const studentRef = doc(firestore, 'users', studentId);
+        const [studentSnap, studentEnrolledClasses] = await Promise.all([
+            getDoc(studentRef),
             getClassesForStudent(studentId)
         ]);
 
-        if (!studentRef.exists()) return { error: 'Student not found.' };
-        const studentData = studentRef.data() as UserData;
+        if (!studentSnap.exists()) return { error: 'Student not found.' };
+        const studentData = { id: studentSnap.id, ...studentSnap.data() } as UserData;
         
         // Validate schedule conflicts
         for (const enrolledClass of studentEnrolledClasses) {
@@ -530,7 +531,7 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
         if (!studentSnap.exists()) {
           return { error: 'Selected student not found.' };
         }
-        const studentData = studentSnap.data() as UserData;
+        const studentData = { id: studentSnap.id, ...studentSnap.data() } as UserData;
         
         const gradeSequence = ['E', 'D', 'C', 'B', 'A', 'AR'];
 
