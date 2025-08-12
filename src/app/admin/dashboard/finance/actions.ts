@@ -68,9 +68,9 @@ export type Payable = {
     studentName: string;
     studentNumber?: string;
     classId: string;
+    classCode: string;
     courseId: string;
     courseName: string;
-    classCode: string;
     type: 'Course Fee' | 'PSIRA Fee';
     amount: number;
     dateGenerated: string;
