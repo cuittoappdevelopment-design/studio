@@ -774,7 +774,14 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
                 }
 
                 // Enroll student and create payables
-                const newEnrolledStudent = { studentId: student.id, studentName: student.name, studentNumber: student.studentNumber, identityNumber: student.identityNumber, enrolledAt: allocationDate };
+                const newEnrolledStudent = {
+                    studentId: student.id,
+                    studentName: student.name,
+                    studentNumber: student.studentNumber || null,
+                    identityNumber: student.identityNumber || null,
+                    enrolledAt: allocationDate,
+                };
+
                 const classRef = doc(firestore, 'classes', classData.id);
                 batch.update(classRef, { enrolledStudents: arrayUnion(newEnrolledStudent) });
 
