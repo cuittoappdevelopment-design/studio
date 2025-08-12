@@ -258,7 +258,7 @@ export async function updateClass(classId: string, prevState: ClassActionState, 
             endDate = add(parsedStartDate, { days: Math.max(0, totalDays - 1) });
         } else {
             const totalBusinessDays = durationWeeks * 5 + durationDays;
-            endDate = addBusinessDays(parsedStartDate, Math.max(0, totalBusinessDays - 1));
+            endDate = addBusinessDays(parsedStartDate, totalBusinessDays - 1);
         }
         
         const updateData = {
@@ -638,3 +638,4 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
 }
 
     
+
