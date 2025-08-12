@@ -258,7 +258,7 @@ export async function updateClass(classId: string, prevState: ClassActionState, 
             endDate = add(parsedStartDate, { days: Math.max(0, totalDays - 1) });
         } else {
             const totalBusinessDays = durationWeeks * 5 + durationDays;
-            endDate = addBusinessDays(parsedStartDate, Math.max(0, totalBusinessDays - 1));
+            endDate = addBusinessDays(parsedStartDate, { days: Math.max(0, totalBusinessDays - 1));
         }
         
         const updateData = {
@@ -406,19 +406,34 @@ export async function unenrollStudent(classId: string, studentId: string): Promi
     const paymentsRef = collection(firestore, 'payments');
 
     try {
+        const batch = writeBatch(firestore);
+
         const classSnap = await getDoc(classRef);
         if (!classSnap.exists()) {
             throw new Error('Class not found.');
         }
-
         const classData = classSnap.data() as ClassData;
         const studentToRemove = classData.enrolledStudents?.find(s => s.studentId === studentId);
         if (!studentToRemove) {
             throw new Error('Student is not enrolled in this class.');
         }
-
         const courseIdToUnallocate = classData.courseId;
 
+        // 1. Delete associated payable records
+        const payablesQuery = query(
+            collection(firestore, 'accountsPayable'),
+            where('studentId', '==', studentId),
+            where('classId', '==', classId)
+        );
+        const payablesSnapshot = await getDocs(payablesQuery);
+        payablesSnapshot.forEach(doc => batch.delete(doc.ref));
+
+        // 2. Delete associated class results
+        const resultDocRef = doc(firestore, 'classResults', `${classId}_${studentId}`);
+        // We delete this directly, no need to check if it exists.
+        batch.delete(resultDocRef);
+
+        // 3. Handle payment un-allocation and credit back
         const studentPaymentsQuery = query(
             paymentsRef,
             where('studentId', '==', studentId),
@@ -426,10 +441,7 @@ export async function unenrollStudent(classId: string, studentId: string): Promi
         );
         const studentPaymentsSnap = await getDocs(studentPaymentsQuery);
 
-        const batch = writeBatch(firestore);
-
         let totalRefundAmount = 0;
-
         for (const paymentDoc of studentPaymentsSnap.docs) {
             const paymentData = paymentDoc.data();
             const currentAllocations: any[] = paymentData.courses || [];
@@ -451,10 +463,6 @@ export async function unenrollStudent(classId: string, studentId: string): Promi
                 batch.update(paymentDoc.ref, { courses: updatedAllocations });
             }
         }
-
-        // Remove student from the class's enrolled list
-        batch.update(classRef, { enrolledStudents: arrayRemove(studentToRemove) });
-
         // Create a new positive payment record to credit the student's account
         if (totalRefundAmount > 0) {
             const creditPaymentData = {
@@ -468,19 +476,23 @@ export async function unenrollStudent(classId: string, studentId: string): Promi
                 bankReference: 'UNENROLL_CREDIT',
                 companyReference: `UNENROLL-${classData.classIdNumber}`,
                 createdAt: new Date().toISOString(),
-                allocated: false, // This credit is now unallocated
+                allocated: false,
                 courses: [],
             };
             const newPaymentRef = doc(paymentsRef);
             batch.set(newPaymentRef, creditPaymentData);
         }
 
+        // 4. Finally, remove student from the class's enrolled list
+        batch.update(classRef, { enrolledStudents: arrayRemove(studentToRemove) });
+
         await batch.commit();
 
         revalidatePath(`/admin/dashboard/classes/${classId}`);
-        revalidatePath(`/admin/dashboard/finance`);
         revalidatePath(`/admin/dashboard/students/${studentId}/view`);
-        return { message: 'Student unenrolled successfully. Payment allocations have been cancelled and credited back to the student.' };
+        revalidatePath('/admin/dashboard/finance');
+        revalidatePath('/admin/dashboard/reports/accounts-payable');
+        return { message: 'Student unenrolled successfully. Payment allocations have been cancelled and credited back to the student. All associated records have been removed.' };
     } catch (e) {
         console.error('Error unenrolling student:', e);
         if (e instanceof Error) {
@@ -631,3 +643,5 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
         return { error: 'An unexpected error occurred.' };
     }
 }
+
+    
