@@ -22,6 +22,8 @@ export type AllocatedCourse = {
     coursePrice: number;
     allocatedAmount: number;
     isPsiraFee?: boolean;
+    status?: 'cancelled';
+    cancelledAt?: string;
 };
 
 export type Payment = {
@@ -33,7 +35,7 @@ export type Payment = {
   courses?: AllocatedCourse[];
   amount: number;
   paymentDate: string;
-  paymentMethod: 'Cash' | 'Card' | 'Bank Transfer' | 'Other';
+  paymentMethod: 'Cash' | 'Card' | 'Bank Transfer' | 'Other' | 'Deposito';
   notes?: string;
   bankReference?: string;
   companyReference?: string;
@@ -76,13 +78,24 @@ export type Payable = {
     dateGenerated: string;
 }
 
+export type PsiraFeePayable = {
+    id: string;
+    studentId: string;
+    studentName: string;
+    studentNumber?: string;
+    courseName: string;
+    classCode: string;
+    enrolledAt?: string;
+    feeAmount: number;
+};
+
 
 // --- Schemas ---
 const RecordPaymentSchema = z.object({
   studentId: z.string().min(1, 'Please select a student.'),
   amount: z.coerce.number().positive('Amount must be a positive number.'),
   paymentDate: z.string().min(1, 'Payment date is required.'),
-  paymentMethod: z.enum(['Cash', 'Card', 'Bank Transfer', 'Other'], {
+  paymentMethod: z.enum(['Cash', 'Card', 'Bank Transfer', 'Other', 'Deposito'], {
     required_error: 'Please select a payment method.',
   }),
   notes: z.string().optional(),
@@ -94,7 +107,7 @@ const RecordPaymentSchema = z.object({
 const UpdatePaymentSchema = z.object({
   amount: z.coerce.number().positive('Amount must be a positive number.'),
   paymentDate: z.string().min(1, 'Payment date is required.'),
-  paymentMethod: z.enum(['Cash', 'Card', 'Bank Transfer', 'Other']),
+  paymentMethod: z.enum(['Cash', 'Card', 'Bank Transfer', 'Other', 'Deposito']),
   notes: z.string().optional(),
   bankReference: z.string().min(1, 'Bank reference is required.'),
   companyReference: z.string().min(1, 'Company reference is required.'),
@@ -868,4 +881,58 @@ export async function deletePayablesForClass(batch: ReturnType<typeof writeBatch
     );
     const payablesSnapshot = await getDocs(q);
     payablesSnapshot.forEach(doc => batch.delete(doc.ref));
+}
+
+export async function deleteAllocation(paymentId: string, allocationId: string): Promise<PaymentActionState> {
+    const paymentRef = doc(firestore, 'payments', paymentId);
+    try {
+        const paymentSnap = await getDoc(paymentRef);
+        if (!paymentSnap.exists()) {
+            return { error: 'Payment not found.' };
+        }
+        
+        const paymentData = paymentSnap.data() as Payment;
+        const updatedCourses = (paymentData.courses || []).filter(c => c.allocationId !== allocationId);
+
+        // If this leaves the payment with no allocations, mark it as unallocated
+        const isNowUnallocated = updatedCourses.length === 0;
+        
+        await updateDoc(paymentRef, {
+            courses: updatedCourses,
+            allocated: !isNowUnallocated,
+            ...(isNowUnallocated && { allocatedAt: null }), // Remove allocatedAt if no allocations remain
+        });
+
+        revalidatePath('/admin/dashboard/finance');
+        revalidatePath(`/admin/dashboard/finance/allocate/${paymentId}`);
+        revalidatePath(`/admin/dashboard/finance/allocate/${paymentId}/view`);
+
+        return { message: 'Allocation successfully deleted.' };
+    } catch (e) {
+        console.error('Error deleting allocation:', e);
+        return { error: 'An unexpected error occurred while deleting the allocation.' };
+    }
+}
+
+export async function getPsiraFeesPayableHistory(): Promise<PsiraFeePayable[]> {
+    try {
+        const payablesRef = collection(firestore, 'accountsPayable');
+        const q = query(payablesRef, where('type', '==', 'PSIRA Fee'), orderBy('dateGenerated', 'desc'));
+        const snapshot = await getDocs(q);
+        
+        return snapshot.docs.map(doc => ({
+            id: doc.id,
+            studentId: doc.data().studentId,
+            studentName: doc.data().studentName,
+            studentNumber: doc.data().studentNumber,
+            courseName: doc.data().courseName,
+            classCode: doc.data().classCode,
+            enrolledAt: doc.data().dateGenerated,
+            feeAmount: doc.data().amount,
+        })) as PsiraFeePayable[];
+
+    } catch (e) {
+        console.error('Error fetching PSIRA fees payable history:', e);
+        return [];
+    }
 }
