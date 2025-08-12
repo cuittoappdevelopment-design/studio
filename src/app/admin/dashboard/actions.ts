@@ -343,7 +343,6 @@ export async function deleteSelectedStudents(studentIds: string[]): Promise<{ me
 
             // 1. Unenroll from all classes
             const classesRef = collection(firestore, 'classes');
-            const classesQuery = query(classesRef, where('enrolledStudents', 'array-contains-any', [{ studentId }]));
             const classesSnapshot = await getDocs(query(collection(firestore, "classes"))).then(snap => snap.docs.filter(d => d.data().enrolledStudents.some((s:any) => s.studentId === studentId)));
             
             for (const classDoc of classesSnapshot) {
@@ -384,6 +383,7 @@ export async function deleteSelectedStudents(studentIds: string[]): Promise<{ me
     
     revalidatePath('/admin/dashboard/students');
     revalidatePath('/admin/dashboard/users');
+    revalidatePath('/admin/dashboard/reports/accounts-payable');
 
     if (errors.length > 0) {
         return { error: `Successfully deleted ${deletedCount} student(s). Failed to delete ${errors.length} student(s).` };
@@ -391,6 +391,7 @@ export async function deleteSelectedStudents(studentIds: string[]): Promise<{ me
 
     return { message: `Successfully deleted ${deletedCount} student(s) and all their associated data.` };
 }
+
 
 const importedUserSchema = z.object({
     firstName: z.string(),
