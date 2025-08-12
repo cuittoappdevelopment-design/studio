@@ -727,7 +727,6 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
             const course = courseDoc.data();
 
             // Verify data integrity before proceeding
-            if (paymentData.allocated) throw new Error(`Payment '${alloc.paymentNumber}' has already been allocated.`);
             const paymentStudentNumberTrimmed = paymentData.studentNumber?.trim();
             if (alloc.studentNumber.trim() !== paymentStudentNumberTrimmed) {
                 throw new Error(`Student number mismatch. File has "${alloc.studentNumber.trim()}" but payment record #${alloc.paymentNumber} belongs to student "${paymentStudentNumberTrimmed}".`);
@@ -744,28 +743,35 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
             }
 
             // --- PREPARE ALL WRITES ---
+            const existingAllocations = paymentData.courses || [];
+            const newAllocationsToSave = [...existingAllocations];
 
-            const allocationsToSave = [];
             const courseAllocationId = `ALC${String(paymentData.paymentNumber).padStart(5, '0')}-${course.courseCode}`.toUpperCase();
-            allocationsToSave.push({
-                allocationId: courseAllocationId,
-                courseId: classData.courseId,
-                courseName: course.name,
-                coursePrice: course.price || 0,
-                allocatedAmount: courseAllocationAmount,
-                isPsiraFee: false,
-            });
+            
+            // Check if this specific course allocation already exists to prevent duplicates
+            if (!newAllocationsToSave.some(a => a.allocationId === courseAllocationId)) {
+                newAllocationsToSave.push({
+                    allocationId: courseAllocationId,
+                    courseId: classData.courseId,
+                    courseName: course.name,
+                    coursePrice: course.price || 0,
+                    allocatedAmount: courseAllocationAmount,
+                    isPsiraFee: false,
+                });
+            }
             
             if (psiraAllocationAmount > 0) {
                 const psiraAllocationId = `ALC${String(paymentData.paymentNumber).padStart(5, '0')}-PSIRA-${course.courseCode}`.toUpperCase();
-                allocationsToSave.push({
-                    allocationId: psiraAllocationId,
-                    courseId: 'PSIRA_REPORT',
-                    courseName: `PSIRA Course Report Fee for ${course.name}`,
-                    coursePrice: psiraAllocationAmount,
-                    allocatedAmount: psiraAllocationAmount,
-                    isPsiraFee: true,
-                });
+                 if (!newAllocationsToSave.some(a => a.allocationId === psiraAllocationId)) {
+                    newAllocationsToSave.push({
+                        allocationId: psiraAllocationId,
+                        courseId: 'PSIRA_REPORT',
+                        courseName: `PSIRA Course Report Fee for ${course.name}`,
+                        coursePrice: psiraAllocationAmount,
+                        allocatedAmount: psiraAllocationAmount,
+                        isPsiraFee: true,
+                    });
+                }
             }
             
             const newEnrolledStudent = {
@@ -811,7 +817,7 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
 
             // Add writes to the batch
             batch.update(paymentDoc.ref, {
-                courses: allocationsToSave,
+                courses: newAllocationsToSave,
                 allocated: true,
                 allocatedAt: allocationDate,
             });
