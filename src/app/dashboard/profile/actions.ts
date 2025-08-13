@@ -2,7 +2,7 @@
 'use server';
 
 import { firestore } from '@/lib/firebase';
-import { collection, query, where, getDocs, limit } from 'firebase/firestore';
+import { collection, query, where, getDocs, limit, doc, getDoc } from 'firebase/firestore';
 import type { UserData } from '@/app/admin/dashboard/actions';
 import { getPaymentsForStudent, getAccountsPayable } from '@/app/admin/dashboard/finance/actions';
 import { getClassesForStudent } from '@/app/admin/dashboard/classes/actions';
