@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useRef, useActionState, useEffect } from 'react';
@@ -44,14 +45,15 @@ export default function ResultsImportForm({ selectedClass, selectedCourse }: { s
     
     const generateAndDownloadTemplate = () => {
         const studentHeaders = ['Student ID', 'Student Name', 'Student Number'];
-        const moduleHeaders: string[] = [];
+        const finalMarkHeaders: string[] = [];
+        const practicalMarkHeaders: string[] = [];
 
         (selectedCourse.modules || []).forEach(module => {
-            moduleHeaders.push(`${module.name} (T)`);
-            moduleHeaders.push(`${module.name} (P)`);
+            finalMarkHeaders.push(`${module.name} (T)`);
+            practicalMarkHeaders.push(`${module.name} (P)`);
         });
 
-        const allHeaders = [...studentHeaders, ...moduleHeaders];
+        const allHeaders = [...studentHeaders, ...finalMarkHeaders, ...practicalMarkHeaders];
 
         const data = selectedClass.enrolledStudents.map(student => {
             const row: any = {

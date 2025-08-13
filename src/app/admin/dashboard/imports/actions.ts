@@ -165,13 +165,15 @@ export async function importResults(classId: string, courseModules: { id: string
                 const finalMark = row[finalMarkKey];
                 const practicalMark = row[practicalMarkKey];
                 
-                if (finalMark !== undefined || practicalMark !== undefined) {
+                if (finalMark !== undefined && finalMark !== null) {
                     hasDataToSave = true;
-                    modulesForFirestore[module.id] = {
-                        moduleName: module.name,
-                        finalMark: finalMark ?? null,
-                        practicalMark: practicalMark ?? null,
-                    };
+                    if (!modulesForFirestore[module.id]) modulesForFirestore[module.id] = { moduleName: module.name };
+                    modulesForFirestore[module.id].finalMark = finalMark;
+                }
+                if (practicalMark !== undefined && practicalMark !== null) {
+                    hasDataToSave = true;
+                    if (!modulesForFirestore[module.id]) modulesForFirestore[module.id] = { moduleName: module.name };
+                    modulesForFirestore[module.id].practicalMark = practicalMark;
                 }
             }
             
@@ -201,6 +203,7 @@ export async function importResults(classId: string, courseModules: { id: string
         return { error: 'An unexpected error occurred.' };
     }
 }
+
 
 const ImportedPaymentSchema = z.object({
   studentNumber: z.string().min(1, 'studentNumber is required.'),
