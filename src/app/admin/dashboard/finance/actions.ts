@@ -914,15 +914,29 @@ export async function deleteAllocation(paymentId: string, allocationId: string):
     }
 }
 
-export async function getPayablesForStudent(studentNumber?: string): Promise<Payable[]> {
-    if (!studentNumber) return [];
+export async function getPayablesForStudent(studentId?: string): Promise<Payable[]> {
+    if (!studentId) return [];
+    
     try {
+        const studentRef = doc(firestore, 'users', studentId);
+        const studentSnap = await getDoc(studentRef);
+        if (!studentSnap.exists()) {
+            console.error(`Student with ID ${studentId} not found.`);
+            return [];
+        }
+
+        const studentNumber = studentSnap.data().studentNumber;
+        if (!studentNumber) {
+            console.error(`Student with ID ${studentId} does not have a student number.`);
+            return [];
+        }
+
         const payablesRef = collection(firestore, 'accountsPayable');
         const q = query(payablesRef, where('studentNumber', '==', studentNumber), orderBy('dateGenerated', 'desc'));
         const snapshot = await getDocs(q);
         return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Payable[];
     } catch (e) {
-        console.error(`Error fetching payables for student ${studentNumber}:`, e);
+        console.error(`Error fetching payables for student ${studentId}:`, e);
         return [];
     }
 }
