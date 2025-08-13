@@ -167,6 +167,16 @@ export default function ClassManagementView({
                     <Award className="mr-4 h-6 w-6" />
                     Student Certificates
                 </Link>
+                <Link
+                    href={`/admin/dashboard/classes/${classData.id}/psira-cover-page`}
+                    className={cn(
+                        buttonVariants({ variant: 'outline' }),
+                        'h-20 text-lg'
+                    )}
+                >
+                    <FileBadge className="mr-4 h-6 w-6" />
+                    PSIRA Cover Page
+                </Link>
             </CardContent>
         </Card>
     );
