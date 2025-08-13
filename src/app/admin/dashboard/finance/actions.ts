@@ -913,24 +913,3 @@ export async function deleteAllocation(paymentId: string, allocationId: string):
         return { error: 'An unexpected error occurred while deleting the allocation.' };
     }
 }
-
-export async function getPayablesForStudent(studentNumber?: string): Promise<Payable[]> {
-    if (!studentNumber) {
-        return [];
-    }
-    
-    try {
-        const payablesRef = collection(firestore, 'accountsPayable');
-        const q = query(payablesRef, where('studentNumber', '==', studentNumber), orderBy('dateGenerated', 'desc'));
-        const snapshot = await getDocs(q);
-        
-        if (snapshot.empty) {
-            return [];
-        }
-
-        return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Payable[];
-    } catch (e) {
-        console.error(`Error fetching payables for student ${studentNumber}:`, e);
-        return [];
-    }
-}

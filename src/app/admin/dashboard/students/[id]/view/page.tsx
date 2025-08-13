@@ -10,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
 import { getAdminUser, type UserData } from '@/app/admin/dashboard/actions';
-import { getPaymentsForStudent, getPayablesForStudent, type Payment, type Payable } from '@/app/admin/dashboard/finance/actions';
+import { getPaymentsForStudent, getAccountsPayable, type Payment, type Payable } from '@/app/admin/dashboard/finance/actions';
 import { getClassesForStudent, type ClassData } from '@/app/admin/dashboard/classes/actions';
 import { getAllClassResults, type AllClassResults } from '@/app/admin/dashboard/classes/[id]/results/actions';
 import { getCoursesWithCurrentPrices, type CourseWithPrice } from '@/app/admin/dashboard/prices/actions';
@@ -53,20 +53,24 @@ export default function ViewStudentPage() {
         if (id) { 
             const student = await getStudentById(id);
             if (student) {
-                const [paymentHistory, classHistory, allResults, coursesWithPrices, payableHistory] = await Promise.all([
+                // Fetch all payables and then filter, mimicking the working report page logic.
+                const [paymentHistory, classHistory, allResults, coursesWithPrices, allPayables] = await Promise.all([
                     getPaymentsForStudent(student.id),
                     getClassesForStudent(student.id),
                     getAllClassResults(),
                     getCoursesWithCurrentPrices(),
-                    getPayablesForStudent(student.studentNumber),
+                    getAccountsPayable(), 
                 ]);
+
+                const studentPayableHistory = allPayables.filter(p => p.studentNumber === student.studentNumber);
+
                 setPageData({
                     student,
                     paymentHistory,
                     classHistory,
                     allResults,
                     coursesWithPrices,
-                    payableHistory,
+                    payableHistory: studentPayableHistory,
                 });
             }
         }
