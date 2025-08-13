@@ -50,7 +50,7 @@ export default function ViewStudentPage() {
         const hasAdminRole = adminUser?.roles.includes('admin') ?? false;
         setIsAdmin(hasAdminRole);
 
-        if (id) { // Fetch data regardless of admin role for now, as component handles display
+        if (id) { 
             const student = await getStudentById(id);
             if (student) {
                 const [paymentHistory, classHistory, allResults, coursesWithPrices, payableHistory] = await Promise.all([
