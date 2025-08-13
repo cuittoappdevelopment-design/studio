@@ -58,7 +58,7 @@ export default function ViewStudentPage() {
                     getClassesForStudent(student.id),
                     getAllClassResults(),
                     getCoursesWithCurrentPrices(),
-                    getPayablesForStudent(student.id),
+                    getPayablesForStudent(student.studentNumber),
                 ]);
                 setPageData({
                     student,
