@@ -1,9 +1,10 @@
+
 'use server';
 
 import { firestore } from '@/lib/firebase';
 import { collection, query, where, getDocs, limit } from 'firebase/firestore';
 import type { UserData } from '@/app/admin/dashboard/actions';
-import { getPaymentsForStudent } from '@/app/admin/dashboard/finance/actions';
+import { getPaymentsForStudent, getAccountsPayable } from '@/app/admin/dashboard/finance/actions';
 import { getClassesForStudent } from '@/app/admin/dashboard/classes/actions';
 import { getAllClassResults } from '@/app/admin/dashboard/classes/[id]/results/actions';
 import { getCoursesWithCurrentPrices } from '@/app/admin/dashboard/prices/actions';
@@ -63,8 +64,23 @@ export async function getStudentDashboardData(studentId: string) {
             allResults: {},
             coursesWithPrices: [],
             currentPsiraPrice: null,
+            payableHistory: [],
         };
     }
+    
+    const studentDoc = await getDoc(doc(firestore, 'users', studentId));
+    if (!studentDoc.exists()) {
+         return {
+            paymentHistory: [],
+            classHistory: [],
+            allResults: {},
+            coursesWithPrices: [],
+            currentPsiraPrice: null,
+            payableHistory: [],
+        };
+    }
+    const studentData = studentDoc.data();
+
 
     // Await all promises in parallel for better performance
     const [
@@ -72,14 +88,18 @@ export async function getStudentDashboardData(studentId: string) {
         classHistory,
         allResults,
         coursesWithPrices,
-        currentPsiraPrice
+        currentPsiraPrice,
+        allPayables
     ] = await Promise.all([
         getPaymentsForStudent(studentId),
         getClassesForStudent(studentId),
         getAllClassResults(),
         getCoursesWithCurrentPrices(),
         getCurrentPsiraReportPrice(),
+        getAccountsPayable()
     ]);
+    
+    const payableHistory = allPayables.filter(p => p.studentNumber === studentData.studentNumber);
 
     return {
         paymentHistory,
@@ -87,5 +107,6 @@ export async function getStudentDashboardData(studentId: string) {
         allResults,
         coursesWithPrices,
         currentPsiraPrice,
+        payableHistory,
     };
 }

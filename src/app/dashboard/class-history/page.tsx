@@ -6,20 +6,18 @@ import { useState, useEffect } from 'react';
 import { getUserProfileByEmail, getStudentDashboardData } from '../profile/actions';
 import { getCurrentPsiraReportPrice, type PsiraReportPrice } from '@/app/admin/dashboard/psira-prices/actions';
 import type { UserData } from '@/app/admin/dashboard/actions';
-import type { Payment, AllocatedCourse } from '@/app/admin/dashboard/finance/actions';
+import type { Payment, Payable } from '@/app/admin/dashboard/finance/actions';
 import type { ClassData } from '@/app/admin/dashboard/classes/actions';
 import type { AllClassResults } from '@/app/admin/dashboard/classes/[id]/results/actions';
 import type { CourseWithPrice } from '@/app/admin/dashboard/prices/actions';
-import Link from 'next/link';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { AlertCircle, History, Wallet, FileText, FileBadge } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { format, parseISO, isBefore, isAfter, endOfDay } from 'date-fns';
+import { format, parseISO } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
-import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 
 
@@ -56,11 +54,8 @@ type DashboardData = {
     classHistory: ClassData[];
     allResults: AllClassResults;
     coursesWithPrices: CourseWithPrice[];
+    payableHistory: Payable[];
 };
-
-type AllocationRecord = AllocatedCourse & {
-    payment: Payment;
-}
 
 export default function ClassHistoryPage() {
     const [user, setUser] = useState<UserData | null>(null);
@@ -107,19 +102,6 @@ export default function ClassHistoryPage() {
     }, []);
 
     const isStudent = user?.roles.includes('student');
-    
-    const allAllocations: AllocationRecord[] = dashboardData?.paymentHistory
-        .flatMap(payment => 
-            (payment.courses || []).map(course => ({
-                ...course,
-                payment,
-            }))
-        )
-        .sort((a, b) => {
-            const dateA = a.payment.allocatedAt ? new Date(a.payment.allocatedAt) : new Date(0);
-            const dateB = b.payment.allocatedAt ? new Date(b.payment.allocatedAt) : new Date(0);
-            return dateB.getTime() - dateA.getTime();
-        }) || [];
 
     const coursesWithPricesMap = new Map(dashboardData?.coursesWithPrices.map(c => [c.id, c]));
 
@@ -129,13 +111,9 @@ export default function ClassHistoryPage() {
     const totalPayments = positivePayments.reduce((sum, payment) => sum + payment.amount, 0);
     const totalRefundsAndDeductions = negativeTransactions.reduce((sum, payment) => sum + Math.abs(payment.amount), 0);
     
-    const totalCourseFees = dashboardData?.classHistory.reduce((sum, cls) => {
-        const courseInfo = coursesWithPricesMap.get(cls.courseId);
-        return sum + (courseInfo?.price || 0);
-    }, 0) || 0;
+    const totalCourseFees = dashboardData?.payableHistory.filter(p => p.type === 'Course Fee').reduce((sum, p) => sum + p.amount, 0) || 0;
+    const totalPsiraFeesPayable = dashboardData?.payableHistory.filter(p => p.type === 'PSIRA Fee').reduce((sum, p) => sum + p.amount, 0) || 0;
     
-    const totalPsiraFeesPayable = (dashboardData?.classHistory.length || 0) * (currentPsiraPrice?.price || 0);
-
     const totalCost = totalCourseFees + totalPsiraFeesPayable;
     const balance = totalCost - totalPayments + totalRefundsAndDeductions;
 
@@ -146,7 +124,7 @@ export default function ClassHistoryPage() {
                 <div className="mb-8">
                     <h1 className="text-3xl font-bold font-headline">Financial History</h1>
                     <p className="text-muted-foreground mt-1">
-                        View your financial summary, payments, and allocations.
+                        View your financial summary, payments, and payable history.
                     </p>
                 </div>
                 {loading && <div className="space-y-8"><HistorySkeleton /><HistorySkeleton /></div>}
@@ -246,33 +224,38 @@ export default function ClassHistoryPage() {
                             
                             <Card>
                                 <CardHeader>
-                                    <CardTitle className="flex items-center gap-2"><History className="h-6 w-6" /> Allocation History</CardTitle>
+                                    <CardTitle className="flex items-center gap-2"><FileBadge className="h-6 w-6" /> Accounts Payable History</CardTitle>
                                 </CardHeader>
                                 <CardContent className="p-0">
                                     <Table>
                                         <TableHeader>
                                             <TableRow>
-                                                <TableHead>Allocated To</TableHead>
-                                                <TableHead className="text-right">Allocated Amount</TableHead>
-                                                <TableHead>Allocation Date</TableHead>
-                                                <TableHead>Payment Code</TableHead>
+                                                <TableHead>Course</TableHead>
+                                                <TableHead>Liability Type</TableHead>
+                                                <TableHead>Date Generated</TableHead>
+                                                <TableHead className="text-right">Amount</TableHead>
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
-                                             {allAllocations.length > 0 ? (
-                                                allAllocations.map((allocation, index) => 
-                                                    <TableRow key={allocation.allocationId || `${allocation.payment.id}-${allocation.courseId}-${index}`}>
-                                                        <TableCell>{allocation.courseName}</TableCell>
-                                                        <TableCell className="text-right font-mono">{allocation.allocatedAmount.toFixed(2)}</TableCell>
+                                            {dashboardData.payableHistory.length > 0 ? (
+                                                dashboardData.payableHistory.map((payable) => (
+                                                    <TableRow key={payable.id}>
                                                         <TableCell>
-                                                            {allocation.payment.allocatedAt ? format(parseISO(allocation.payment.allocatedAt), 'dd MMM yyyy') : 'N/A'}
+                                                             <div className="font-medium">{payable.courseName}</div>
+                                                            <div className="text-xs text-muted-foreground">{payable.classCode}</div>
                                                         </TableCell>
-                                                        <TableCell className="font-mono">{allocation.payment.paymentNumber}</TableCell>
+                                                        <TableCell>
+                                                            <Badge variant={payable.type === 'PSIRA Fee' ? 'secondary' : 'outline'}>{payable.type}</Badge>
+                                                        </TableCell>
+                                                        <TableCell>{format(parseISO(payable.dateGenerated), 'dd MMM yyyy, HH:mm')}</TableCell>
+                                                        <TableCell className="text-right font-mono font-semibold">{payable.amount.toFixed(2)}</TableCell>
                                                     </TableRow>
-                                                )
+                                                ))
                                             ) : (
                                                 <TableRow>
-                                                    <TableCell colSpan={4} className="h-24 text-center">No allocation history found.</TableCell>
+                                                    <TableCell colSpan={4} className="h-24 text-center">
+                                                        No accounts payable history found.
+                                                    </TableCell>
                                                 </TableRow>
                                             )}
                                         </TableBody>
