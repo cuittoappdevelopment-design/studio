@@ -116,7 +116,12 @@ export default function ResultsImportForm({ selectedClass, selectedCourse }: { s
 
     return (
         <Card>
-            <form action={() => formAction(JSON.stringify(parsedData))}>
+            <form action={formAction}>
+                 <input
+                    type="hidden"
+                    name="resultsJson"
+                    value={JSON.stringify(parsedData)}
+                />
                 <CardHeader>
                     <CardTitle>Import for: {selectedClass.courseName}</CardTitle>
                     <CardDescription>
@@ -125,6 +130,7 @@ export default function ResultsImportForm({ selectedClass, selectedCourse }: { s
                 </CardHeader>
                 <CardContent className="space-y-4">
                     {fileError && <Alert variant="destructive"><AlertCircle className="h-4 w-4" /><AlertTitle>File Error</AlertTitle><AlertDescription>{fileError}</AlertDescription></Alert>}
+                    {state.error && <Alert variant="destructive"><AlertCircle className="h-4 w-4" /><AlertTitle>Import Error</AlertTitle><AlertDescription>{state.error}</AlertDescription></Alert>}
 
                     <Button type="button" variant="secondary" onClick={generateAndDownloadTemplate}>
                         <FileSpreadsheet className="mr-2 h-4 w-4" />
@@ -154,7 +160,7 @@ export default function ResultsImportForm({ selectedClass, selectedCourse }: { s
                                     <TableBody>
                                         {parsedData.slice(0, 5).map((row, i) => (
                                             <TableRow key={i}>
-                                                {headers.slice(0, 5).map(h => <TableCell key={h}>{row[h]}</TableCell>)}
+                                                {headers.slice(0, 5).map(h => <TableCell key={h}>{String(row[h] ?? '')}</TableCell>)}
                                                 {headers.length > 5 && <TableCell>...</TableCell>}
                                             </TableRow>
                                         ))}

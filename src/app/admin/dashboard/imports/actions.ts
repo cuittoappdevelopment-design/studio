@@ -127,7 +127,7 @@ export async function importUsers(data: any[], role: 'student' | 'employee'): Pr
     return { message: finalMessage };
 }
 
-const ResultRowSchema = z.record(z.string(), z.coerce.number().min(60).max(100).optional().nullable());
+const ResultRowSchema = z.record(z.string(), z.any().optional().nullable());
 const importResultsSchema = z.array(ResultRowSchema);
 
 export type ResultsImportState = {
@@ -136,8 +136,15 @@ export type ResultsImportState = {
   errors?: z.ZodIssue[];
 };
 
-export async function importResults(classId: string, courseModules: { id: string, name: string}[], dataJson: string): Promise<ResultsImportState> {
-    const data = JSON.parse(dataJson);
+export async function importResults(classId: string, courseModules: { id: string, name: string}[], prevState: ResultsImportState, formData: FormData): Promise<ResultsImportState> {
+    const resultsJson = formData.get('resultsJson') as string;
+    let data;
+    try {
+        data = JSON.parse(resultsJson);
+    } catch(e) {
+        return { error: 'Invalid data format submitted from form.'};
+    }
+
     const validation = importResultsSchema.safeParse(data);
     if (!validation.success) {
         console.error("Result import validation error:", validation.error.flatten());
@@ -163,15 +170,18 @@ export async function importResults(classId: string, courseModules: { id: string
                 const finalMarkKey = `${module.name} (T)`;
                 const practicalMarkKey = `${module.name} (P)`;
 
-                const finalMark = row[finalMarkKey];
-                const practicalMark = row[practicalMarkKey];
+                const finalMarkValue = row[finalMarkKey];
+                const practicalMarkValue = row[practicalMarkKey];
                 
-                if (finalMark !== undefined && finalMark !== null) {
+                const finalMark = finalMarkValue !== null && finalMarkValue !== undefined ? Number(finalMarkValue) : undefined;
+                const practicalMark = practicalMarkValue !== null && practicalMarkValue !== undefined ? Number(practicalMarkValue) : undefined;
+
+                if (finalMark !== undefined && !isNaN(finalMark)) {
                     hasDataToSave = true;
                     if (!modulesForFirestore[module.id]) modulesForFirestore[module.id] = { moduleName: module.name };
                     modulesForFirestore[module.id].finalMark = finalMark;
                 }
-                if (practicalMark !== undefined && practicalMark !== null) {
+                if (practicalMark !== undefined && !isNaN(practicalMark)) {
                     hasDataToSave = true;
                     if (!modulesForFirestore[module.id]) modulesForFirestore[module.id] = { moduleName: module.name };
                     modulesForFirestore[module.id].practicalMark = practicalMark;
