@@ -333,7 +333,6 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
                                         <TableHead>Instructor</TableHead>
                                         <TableHead>Dates</TableHead>
                                         <TableHead>Status</TableHead>
-                                        <TableHead className="text-right">Price</TableHead>
                                         <TableHead>Results</TableHead>
                                         <TableHead>Result Sheet</TableHead>
                                     </TableRow>
@@ -363,9 +362,6 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
                                                     <TableCell>
                                                         <Badge variant="outline" className={status.className}>{status.icon}{status.text}</Badge>
                                                     </TableCell>
-                                                    <TableCell className="text-right font-mono">
-                                                        {price !== undefined ? price.toFixed(2) : 'N/A'}
-                                                    </TableCell>
                                                      <TableCell>
                                                         {hasResults ? (
                                                             <Badge className="bg-green-100 text-green-800 hover:bg-green-100/80">
@@ -391,7 +387,7 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
                                         })
                                     ) : (
                                         <TableRow>
-                                            <TableCell colSpan={8} className="h-24 text-center">
+                                            <TableCell colSpan={7} className="h-24 text-center">
                                                 No class history found for this student.
                                             </TableCell>
                                         </TableRow>
