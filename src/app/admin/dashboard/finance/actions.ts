@@ -1,5 +1,4 @@
 
-
 'use server';
 
 import { z } from 'zod';
@@ -914,25 +913,14 @@ export async function deleteAllocation(paymentId: string, allocationId: string):
     }
 }
 
-export async function getPsiraFeesPayableHistory(): Promise<PsiraFeePayable[]> {
+export async function getPayablesForStudent(studentId: string): Promise<Payable[]> {
     try {
         const payablesRef = collection(firestore, 'accountsPayable');
-        const q = query(payablesRef, where('type', '==', 'PSIRA Fee'), orderBy('dateGenerated', 'desc'));
+        const q = query(payablesRef, where('studentId', '==', studentId), orderBy('dateGenerated', 'desc'));
         const snapshot = await getDocs(q);
-        
-        return snapshot.docs.map(doc => ({
-            id: doc.id,
-            studentId: doc.data().studentId,
-            studentName: doc.data().studentName,
-            studentNumber: doc.data().studentNumber,
-            courseName: doc.data().courseName,
-            classCode: doc.data().classCode,
-            enrolledAt: doc.data().dateGenerated,
-            feeAmount: doc.data().amount,
-        })) as PsiraFeePayable[];
-
+        return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Payable[];
     } catch (e) {
-        console.error('Error fetching PSIRA fees payable history:', e);
+        console.error(`Error fetching payables for student ${studentId}:`, e);
         return [];
     }
 }

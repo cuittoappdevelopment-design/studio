@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -8,7 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import type { UserData } from '@/app/admin/dashboard/actions';
 import { User, Building, Shield, Clock, CheckCircle, Wallet, School, History, Tag, Eye, FileBadge } from 'lucide-react';
 import { Separator } from '../ui/separator';
-import type { Payment, AllocatedCourse } from '@/app/admin/dashboard/finance/actions';
+import type { Payment, AllocatedCourse, Payable } from '@/app/admin/dashboard/finance/actions';
 import type { ClassData } from '@/app/admin/dashboard/classes/actions';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { format, parseISO, isBefore, isAfter, endOfDay } from 'date-fns';
@@ -28,6 +27,7 @@ type ViewStudentDetailsProps = {
     classHistory: ClassData[];
     allResults: AllClassResults;
     coursesWithPrices: CourseWithPrice[];
+    payableHistory: Payable[];
     viewMode: 'admin' | 'student';
 }
 
@@ -82,7 +82,7 @@ function getClassStatus(startDate: string, endDate: string): { text: 'Upcoming' 
 }
 
 
-export default function ViewStudentDetails({ student, paymentHistory, classHistory, allResults, coursesWithPrices, viewMode }: ViewStudentDetailsProps) {
+export default function ViewStudentDetails({ student, paymentHistory, classHistory, allResults, coursesWithPrices, payableHistory, viewMode }: ViewStudentDetailsProps) {
     
     const [isSheetViewVisible, setIsSheetViewVisible] = useState(false);
     const [viewingSheetUri, setViewingSheetUri] = useState<string | null>(null);
@@ -284,6 +284,47 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
 
                     <Card>
                         <CardHeader>
+                            <CardTitle className="flex items-center gap-2"><FileBadge className="h-6 w-6" /> Accounts Payable History</CardTitle>
+                        </CardHeader>
+                        <CardContent className="p-0">
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>Course</TableHead>
+                                        <TableHead>Liability Type</TableHead>
+                                        <TableHead>Date Generated</TableHead>
+                                        <TableHead className="text-right">Amount</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {payableHistory.length > 0 ? (
+                                        payableHistory.map((payable) => (
+                                            <TableRow key={payable.id}>
+                                                <TableCell>
+                                                    <div className="font-medium">{payable.courseName}</div>
+                                                    <div className="text-xs text-muted-foreground">{payable.classCode}</div>
+                                                </TableCell>
+                                                <TableCell>
+                                                    <Badge variant={payable.type === 'PSIRA Fee' ? 'secondary' : 'outline'}>{payable.type}</Badge>
+                                                </TableCell>
+                                                <TableCell>{format(parseISO(payable.dateGenerated), 'dd MMM yyyy, HH:mm')}</TableCell>
+                                                <TableCell className="text-right font-mono font-semibold">{payable.amount.toFixed(2)}</TableCell>
+                                            </TableRow>
+                                        ))
+                                    ) : (
+                                        <TableRow>
+                                            <TableCell colSpan={4} className="h-24 text-center">
+                                                No accounts payable history found for this student.
+                                            </TableCell>
+                                        </TableRow>
+                                    )}
+                                </TableBody>
+                            </Table>
+                        </CardContent>
+                    </Card>
+
+                    <Card>
+                        <CardHeader>
                             <CardTitle className="flex items-center gap-2"><School className="h-6 w-6" /> Class Enrollment History</CardTitle>
                         </CardHeader>
                         <CardContent className="p-0">
@@ -355,42 +396,6 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
                                         <TableRow>
                                             <TableCell colSpan={8} className="h-24 text-center">
                                                 No class history found for this student.
-                                            </TableCell>
-                                        </TableRow>
-                                    )}
-                                </TableBody>
-                            </Table>
-                        </CardContent>
-                    </Card>
-
-                     <Card>
-                        <CardHeader>
-                            <CardTitle className="flex items-center gap-2"><FileBadge className="h-6 w-6" /> PSIRA Fees Payable History</CardTitle>
-                        </CardHeader>
-                        <CardContent className="p-0">
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Course</TableHead>
-                                        <TableHead>Class Start Date</TableHead>
-                                        <TableHead className="text-right">Fee Amount</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {psiraFeesPayable.length > 0 ? (
-                                        psiraFeesPayable.map((fee) => (
-                                            <TableRow key={fee.classId}>
-                                                <TableCell className="font-medium">{fee.courseName}</TableCell>
-                                                <TableCell>{format(parseISO(fee.startDate), 'dd MMM yyyy')}</TableCell>
-                                                <TableCell className="text-right font-mono">
-                                                    {fee.psiraPrice.toFixed(2)}
-                                                </TableCell>
-                                            </TableRow>
-                                        ))
-                                    ) : (
-                                        <TableRow>
-                                            <TableCell colSpan={3} className="h-24 text-center">
-                                                No PSIRA fees are payable based on current enrollments.
                                             </TableCell>
                                         </TableRow>
                                     )}

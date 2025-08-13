@@ -9,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
 import { getAdminUser, type UserData } from '@/app/admin/dashboard/actions';
-import { getPaymentsForStudent, type Payment } from '@/app/admin/dashboard/finance/actions';
+import { getPaymentsForStudent, getPayablesForStudent, type Payment, type Payable } from '@/app/admin/dashboard/finance/actions';
 import { getClassesForStudent, type ClassData } from '@/app/admin/dashboard/classes/actions';
 import { getAllClassResults, type AllClassResults } from '@/app/admin/dashboard/classes/[id]/results/actions';
 import { getCoursesWithCurrentPrices, type CourseWithPrice } from '@/app/admin/dashboard/prices/actions';
@@ -30,6 +30,7 @@ type PageData = {
     classHistory: ClassData[];
     allResults: AllClassResults;
     coursesWithPrices: CourseWithPrice[];
+    payableHistory: Payable[];
 }
 
 export default function ViewStudentPage() {
@@ -51,18 +52,20 @@ export default function ViewStudentPage() {
         if (id) { // Fetch data regardless of admin role for now, as component handles display
             const student = await getStudentById(id);
             if (student) {
-                const [paymentHistory, classHistory, allResults, coursesWithPrices] = await Promise.all([
+                const [paymentHistory, classHistory, allResults, coursesWithPrices, payableHistory] = await Promise.all([
                     getPaymentsForStudent(student.id),
                     getClassesForStudent(student.id),
                     getAllClassResults(),
-                    getCoursesWithCurrentPrices()
+                    getCoursesWithCurrentPrices(),
+                    getPayablesForStudent(student.id),
                 ]);
                 setPageData({
                     student,
                     paymentHistory,
                     classHistory,
                     allResults,
-                    coursesWithPrices
+                    coursesWithPrices,
+                    payableHistory,
                 });
             }
         }
@@ -104,7 +107,7 @@ export default function ViewStudentPage() {
     );
   }
 
-  const { student, paymentHistory, classHistory, allResults, coursesWithPrices } = pageData;
+  const { student, paymentHistory, classHistory, allResults, coursesWithPrices, payableHistory } = pageData;
 
   return (
     <div className="p-4 md:p-8">
@@ -121,6 +124,7 @@ export default function ViewStudentPage() {
             classHistory={classHistory} 
             allResults={allResults}
             coursesWithPrices={coursesWithPrices}
+            payableHistory={payableHistory}
             viewMode="admin"
         />
       </div>
