@@ -136,7 +136,8 @@ export type ResultsImportState = {
   errors?: z.ZodIssue[];
 };
 
-export async function importResults(classId: string, courseModules: { id: string, name: string}[], data: any[]): Promise<ResultsImportState> {
+export async function importResults(classId: string, courseModules: { id: string, name: string}[], dataJson: string): Promise<ResultsImportState> {
+    const data = JSON.parse(dataJson);
     const validation = importResultsSchema.safeParse(data);
     if (!validation.success) {
         console.error("Result import validation error:", validation.error.flatten());

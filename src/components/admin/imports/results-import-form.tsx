@@ -50,6 +50,8 @@ export default function ResultsImportForm({ selectedClass, selectedCourse }: { s
 
         (selectedCourse.modules || []).forEach(module => {
             finalMarkHeaders.push(`${module.name} (T)`);
+        });
+        (selectedCourse.modules || []).forEach(module => {
             practicalMarkHeaders.push(`${module.name} (P)`);
         });
 
@@ -114,7 +116,7 @@ export default function ResultsImportForm({ selectedClass, selectedCourse }: { s
 
     return (
         <Card>
-            <form action={() => formAction(parsedData as any)}>
+            <form action={() => formAction(JSON.stringify(parsedData))}>
                 <CardHeader>
                     <CardTitle>Import for: {selectedClass.courseName}</CardTitle>
                     <CardDescription>
