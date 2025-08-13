@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -114,10 +115,8 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
     const totalPayments = positivePayments.reduce((sum, payment) => sum + payment.amount, 0);
     const totalRefundsAndDeductions = negativeTransactions.reduce((sum, payment) => sum + Math.abs(payment.amount), 0);
     
-    const totalCourseFees = classHistory.reduce((sum, cls) => {
-        const courseInfo = coursesWithPricesMap.get(cls.courseId);
-        return sum + (courseInfo?.price || 0);
-    }, 0);
+    const totalCourseFees = payableHistory.filter(p => p.type === 'Course Fee').reduce((sum, p) => sum + p.amount, 0);
+    const totalPsiraFeesPayable = payableHistory.filter(p => p.type === 'PSIRA Fee').reduce((sum, p) => sum + p.amount, 0);
 
     const allAllocations: AllocationRecord[] = paymentHistory
         .flatMap(payment => 
@@ -135,8 +134,6 @@ export default function ViewStudentDetails({ student, paymentHistory, classHisto
             psiraPrice: currentPsiraPrice?.price || 0
         };
     }).filter(fee => fee.psiraPrice > 0);
-
-    const totalPsiraFeesPayable = psiraFeesPayable.reduce((sum, fee) => sum + fee.psiraPrice, 0);
 
     const totalCost = totalCourseFees + totalPsiraFeesPayable;
     const balance = totalCost - totalPayments + totalRefundsAndDeductions;
