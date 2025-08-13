@@ -133,8 +133,8 @@ export default function PsiraCoverPageComponent({ classData, companyDetails, num
                 <table className="w-full mt-2">
                     <tbody>
                         <tr>
-                            <td className="w-1/4 py-1">DATE : {format(parseISO(classData.startDate), 'dd Jul yyyy')}</td>
-                            <td className="w-1/4 py-1">Till {format(parseISO(classData.endDate), 'dd Jul yyyy')}</td>
+                            <td className="w-1/4 py-1">DATE : {format(parseISO(classData.startDate), 'dd MMM yyyy')}</td>
+                            <td className="w-1/4 py-1">Till {format(parseISO(classData.endDate), 'dd MMM yyyy')}</td>
                             <td className="w-1/4 py-1">Number of Students</td>
                             <td className="w-1/4 py-1">{classData.enrolledStudents.length}</td>
                         </tr>
