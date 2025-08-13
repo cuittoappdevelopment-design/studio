@@ -45,6 +45,22 @@ export default function ReportsPage() {
             </div>
              <div className="flex items-center justify-between p-4 border rounded-lg gap-4">
                 <div className="flex items-center gap-4 flex-grow">
+                    <FileBadge className="h-6 w-6 text-primary" />
+                    <div>
+                        <p className="font-semibold">Accounts Payable Report</p>
+                        <p className="text-sm text-muted-foreground">View all outstanding and paid liabilities for student enrollments.</p>
+                    </div>
+                </div>
+                <div className="flex items-center gap-2 flex-shrink-0">
+                    <Button asChild variant="outline" size="sm">
+                        <Link href="/admin/dashboard/reports/accounts-payable">
+                            View Report <ArrowRight className="ml-2 h-4 w-4" />
+                        </Link>
+                    </Button>
+                </div>
+            </div>
+             <div className="flex items-center justify-between p-4 border rounded-lg gap-4">
+                <div className="flex items-center gap-4 flex-grow">
                     <ScanLine className="h-6 w-6 text-primary" />
                     <div>
                         <p className="font-semibold">Sample Report Documents</p>
