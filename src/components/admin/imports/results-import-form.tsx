@@ -44,34 +44,28 @@ export default function ResultsImportForm({ selectedClass, selectedCourse }: { s
     }, [state, toast, router, selectedClass.id]);
     
     const generateAndDownloadTemplate = () => {
-        const studentHeaders = ['Student ID', 'Student Name', 'Student Number'];
-        const finalMarkHeaders: string[] = [];
-        const practicalMarkHeaders: string[] = [];
+        const headers = ['Student Number', 'classIdNumber', 'classAssignmentId', ...(selectedCourse.modules || []).map(m => m.name)];
 
-        (selectedCourse.modules || []).forEach(module => {
-            finalMarkHeaders.push(`${module.name} (T)`);
-        });
-        (selectedCourse.modules || []).forEach(module => {
-            practicalMarkHeaders.push(`${module.name} (P)`);
-        });
+        const data: (string | number)[][] = [];
+        selectedClass.enrolledStudents.forEach(student => {
+            // Row for final marks
+            const finalMarkRow: (string | number)[] = [student.studentNumber || '', selectedClass.classIdNumber, 1];
+            (selectedCourse.modules || []).forEach(() => finalMarkRow.push(''));
+            data.push(finalMarkRow);
 
-        const allHeaders = [...studentHeaders, ...finalMarkHeaders, ...practicalMarkHeaders];
-
-        const data = selectedClass.enrolledStudents.map(student => {
-            const row: any = {
-                'Student ID': student.studentId,
-                'Student Name': student.studentName,
-                'Student Number': student.studentNumber,
-            };
-            return row;
+            // Row for practical marks
+            const practicalMarkRow: (string | number)[] = [student.studentNumber || '', selectedClass.classIdNumber, 2];
+            (selectedCourse.modules || []).forEach(() => practicalMarkRow.push(''));
+            data.push(practicalMarkRow);
         });
 
-        const worksheet = XLSX.utils.json_to_sheet(data, { header: allHeaders });
+        const worksheet = XLSX.utils.aoa_to_sheet([headers, ...data]);
         const workbook = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(workbook, worksheet, "Results");
 
         XLSX.writeFile(workbook, `Results-Template-${selectedClass.courseName}.xlsx`);
     };
+
 
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
@@ -89,7 +83,6 @@ export default function ResultsImportForm({ selectedClass, selectedCourse }: { s
                 const sheetName = workbook.SheetNames[0];
                 const worksheet = workbook.Sheets[sheetName];
                 const json = XLSX.utils.sheet_to_json(worksheet, {
-                    // This ensures that even empty cells are included as null/undefined
                     defval: null
                 });
                 

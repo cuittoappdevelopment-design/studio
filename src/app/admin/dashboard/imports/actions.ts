@@ -157,34 +157,58 @@ export async function importResults(classId: string, courseModules: { id: string
         const batch = writeBatch(firestore);
         let hasDataToSave = false;
 
-        for (const row of resultsData) {
-            const studentId = row['Student ID'] as string | undefined;
-            if (!studentId) continue;
+        // Group data by Student Number first
+        const studentResultsMap = new Map<string, any[]>();
+        resultsData.forEach(row => {
+            const studentNumber = row['Student Number'];
+            if (!studentNumber) return;
+            if (!studentResultsMap.has(studentNumber)) {
+                studentResultsMap.set(studentNumber, []);
+            }
+            studentResultsMap.get(studentNumber)!.push(row);
+        });
+
+        // Fetch all students for the given class once
+        const classDoc = await getDoc(doc(firestore, 'classes', classId));
+        if (!classDoc.exists()) {
+            return { error: 'Class not found.' };
+        }
+        const enrolledStudents: EnrolledStudent[] = classDoc.data().enrolledStudents || [];
+        const studentNumberToIdMap = new Map(enrolledStudents.map(s => [s.studentNumber, s.studentId]));
+
+        for (const [studentNumber, rows] of studentResultsMap.entries()) {
+            const studentId = studentNumberToIdMap.get(studentNumber);
+            if (!studentId) {
+                console.warn(`Skipping student number ${studentNumber} as they are not enrolled in class ${classId}`);
+                continue;
+            }
 
             const resultsDocRef = doc(firestore, 'classResults', `${classId}_${studentId}`);
             
             const modulesForFirestore: Record<string, any> = {};
 
+            // Find rows for final (1) and practical (2) marks
+            const finalMarkRow = rows.find(r => r.classAssignmentId === 1);
+            const practicalMarkRow = rows.find(r => r.classAssignmentId === 2);
+
             for (const module of courseModules) {
-                 // The header in Excel might be 'Module Name (T)' or 'Module Name (P)'
-                const finalMarkKey = `${module.name} (T)`;
-                const practicalMarkKey = `${module.name} (P)`;
-
-                const finalMarkValue = row[finalMarkKey];
-                const practicalMarkValue = row[practicalMarkKey];
+                const finalMark = finalMarkRow ? finalMarkRow[module.name] : undefined;
+                const practicalMark = practicalMarkRow ? practicalMarkRow[module.name] : undefined;
                 
-                const finalMark = finalMarkValue !== null && finalMarkValue !== undefined ? Number(finalMarkValue) : undefined;
-                const practicalMark = practicalMarkValue !== null && practicalMarkValue !== undefined ? Number(practicalMarkValue) : undefined;
+                const finalMarkNumber = finalMark !== null && finalMark !== undefined ? Number(finalMark) : undefined;
+                const practicalMarkNumber = practicalMark !== null && practicalMark !== undefined ? Number(practicalMark) : undefined;
 
-                if (finalMark !== undefined && !isNaN(finalMark)) {
+                if ((finalMarkNumber !== undefined && !isNaN(finalMarkNumber)) || (practicalMarkNumber !== undefined && !isNaN(practicalMarkNumber))) {
                     hasDataToSave = true;
-                    if (!modulesForFirestore[module.id]) modulesForFirestore[module.id] = { moduleName: module.name };
-                    modulesForFirestore[module.id].finalMark = finalMark;
-                }
-                if (practicalMark !== undefined && !isNaN(practicalMark)) {
-                    hasDataToSave = true;
-                    if (!modulesForFirestore[module.id]) modulesForFirestore[module.id] = { moduleName: module.name };
-                    modulesForFirestore[module.id].practicalMark = practicalMark;
+                    if (!modulesForFirestore[module.id]) {
+                        modulesForFirestore[module.id] = { moduleName: module.name };
+                    }
+                    if (finalMarkNumber !== undefined && !isNaN(finalMarkNumber)) {
+                        modulesForFirestore[module.id].finalMark = finalMarkNumber;
+                    }
+                    if (practicalMarkNumber !== undefined && !isNaN(practicalMarkNumber)) {
+                        modulesForFirestore[module.id].practicalMark = practicalMarkNumber;
+                    }
                 }
             }
             
