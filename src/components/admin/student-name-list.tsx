@@ -118,7 +118,8 @@ export default function StudentNameList({ classData, companyDetails, instructor,
                     <div className="w-1/4"></div>
                 </div>
                 
-                <div className="flex justify-between items-center -mt-2">
+                {/* Title and Dates */}
+                <div className="mt-2 flex justify-between items-center">
                     <h2 className="text-xl font-bold text-left basis-1/3">NAME LIST</h2>
                     <div className="text-center basis-1/3">
                         <span><span className="font-bold">from</span> {format(parseISO(classData.startDate), 'dd-MMM-yyyy')}</span>
@@ -170,22 +171,25 @@ export default function StudentNameList({ classData, companyDetails, instructor,
                 </table>
                 
                 {/* Footer */}
-                <table className="w-full mt-12">
+                <table className="w-full mt-20">
                     <tbody>
                         <tr>
                             <td className="w-1/3 text-center">
-                                <p className="border-t border-dotted border-black mx-auto w-2/3 h-6"></p>
-                                <p className="font-bold">Instructor</p>
-                                <p>{instructorFullName || ''}</p>
+                                <p className="h-6"></p>
+                                <p className="border-t border-dotted border-black mx-auto w-2/3"></p>
+                                <p className="font-bold pt-1">{instructorFullName || ''}</p>
+                                <p className="">Instructor</p>
                             </td>
                             <td className="w-1/3 text-center">
-                                <p className="border-t border-dotted border-black mx-auto w-2/3 h-6"></p>
-                                <p className="font-bold">Date</p>
+                                <p className="h-6"></p>
+                                <p className="border-t border-dotted border-black mx-auto w-2/3"></p>
+                                <p className="font-bold pt-1">Date</p>
                             </td>
                             <td className="w-1/3 text-center">
-                                <p className="border-t border-dotted border-black mx-auto w-2/3 h-6"></p>
-                                <p className="font-bold">Training Manager</p>
-                                <p>{trainingManager?.name || ''}</p>
+                                <p className="h-6"></p>
+                                <p className="border-t border-dotted border-black mx-auto w-2/3"></p>
+                                <p className="font-bold pt-1">{trainingManager?.name || ''}</p>
+                                <p className="">Training Manager</p>
                             </td>
                         </tr>
                     </tbody>
