@@ -91,7 +91,7 @@ export default function StudentRollSheet({ classData, companyDetails, instructor
                     <Printer className="mr-2 h-4 w-4" />Print
                 </Button>
             </div>
-            <div ref={pageRef} className="w-[297mm] h-[210mm] bg-white p-6 shadow-lg text-black font-sans text-xs">
+            <div ref={pageRef} className="w-[297mm] h-[210mm] bg-white px-6 py-2 shadow-lg text-black font-sans text-xs">
                  <div className="flex justify-between items-start mb-4">
                     <div className="w-1/4">
                         {companyDetails?.logoUrl ? (
