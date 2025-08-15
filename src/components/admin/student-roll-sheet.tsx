@@ -109,17 +109,17 @@ export default function StudentRollSheet({ classData, companyDetails, instructor
                             <p><span className="font-bold">Grade:</span> {classData.courseCode}</p>
                             <p><span className="font-bold">Course Reference:</span> {courseReference}</p>
                         </div>
+                        <div className="text-center flex justify-center gap-8 mt-2">
+                            <span><span className="font-bold">from</span> {format(parseISO(classData.startDate), 'dd-MMM-yyyy')}</span>
+                            <span><span className="font-bold">Till</span> {format(parseISO(classData.endDate), 'dd-MMM-yyyy')}</span>
+                        </div>
                     </div>
                     <div className="w-1/4"></div>
                 </div>
                 
                 {/* Title and Dates */}
                 <div className="w-full mt-4">
-                     <h2 className="text-xl font-bold">ROLL SHEET</h2>
-                     <div className="text-center flex justify-center gap-8 mt-1">
-                        <span><span className="font-bold">from</span> {format(parseISO(classData.startDate), 'dd-MMM-yyyy')}</span>
-                        <span><span className="font-bold">Till</span> {format(parseISO(classData.endDate), 'dd-MMM-yyyy')}</span>
-                    </div>
+                     <h2 className="text-xl font-bold mt-2">ROLL SHEET</h2>
                 </div>
 
                 {/* Student Table */}
