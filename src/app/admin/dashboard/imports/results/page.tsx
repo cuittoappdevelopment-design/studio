@@ -4,7 +4,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, CheckCircle } from 'lucide-react';
 import ResultsImportForm from '@/components/admin/imports/results-import-form';
 import { getClasses } from '@/app/admin/dashboard/classes/actions';
 import { getCourseById } from '@/app/admin/dashboard/courses/actions';
@@ -127,7 +127,15 @@ export default function ImportResultsPage() {
 
                                 return (
                                     <SelectItem key={cls.id} value={cls.id}>
-                                        #{cls.classIdNumber} - {cls.courseName} {isFullyCaptured && '(Results Captured)'}
+                                         <div className="flex items-center justify-between w-full">
+                                            <span>#{cls.classIdNumber} - {cls.courseName}</span>
+                                            {isFullyCaptured && (
+                                                <span className="flex items-center gap-1.5 text-green-600 ml-2">
+                                                    <CheckCircle className="h-4 w-4" />
+                                                    <span className="text-xs font-medium">Captured</span>
+                                                </span>
+                                            )}
+                                        </div>
                                     </SelectItem>
                                 );
                             })}
@@ -146,4 +154,3 @@ export default function ImportResultsPage() {
         </div>
     );
 }
-
