@@ -9,7 +9,7 @@ import { Download, Loader2, Printer } from 'lucide-react';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 
-import type { CompanyDetails, UserData } from '@/app/admin/dashboard/actions';
+import type { CompanyDetails } from '@/app/admin/dashboard/actions';
 import type { ClassData } from '@/app/admin/dashboard/classes/actions';
 
 interface StudentNameListProps {
@@ -114,13 +114,14 @@ export default function StudentNameList({ classData, companyDetails, instructor,
                 </div>
                 
                 {/* Title and Dates */}
-                <div className="text-center">
-                    <h2 className="text-xl font-bold mt-2">NAME LIST</h2>
-                    <div className="mt-4">
+                <div className="mt-2">
+                    <h2 className="text-xl font-bold text-left">NAME LIST</h2>
+                    <div className="text-center -mt-6">
                         <span><span className="font-bold">from</span> {format(parseISO(classData.startDate), 'dd-MMM-yyyy')}</span>
                         <span className="ml-8"><span className="font-bold">Till</span> {format(parseISO(classData.endDate), 'dd-MMM-yyyy')}</span>
                     </div>
                 </div>
+
 
                 {/* Student Table */}
                 <table className="w-full mt-4 border-collapse border border-black">
