@@ -4,7 +4,7 @@
 
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { ArrowRight, BookCheck, Users, Wallet, Presentation, Tag, FileBadge, BookCopy, UserPlus } from 'lucide-react';
+import { ArrowRight, BookCheck, Users, Wallet, Presentation, Tag, FileBadge, BookCopy, UserPlus, BookUp } from 'lucide-react';
 import Link from 'next/link';
 
 export default function ImportsPage() {
@@ -79,7 +79,7 @@ export default function ImportsPage() {
                             <div className="flex items-center gap-4 flex-grow">
                                 <BookCheck className="h-6 w-6 text-primary" />
                                 <div>
-                                    <p className="font-semibold">Import Student Results</p>
+                                    <p className="font-semibold">Import Student Results (Single Class)</p>
                                     <p className="text-sm text-muted-foreground">Upload an Excel (.xlsx) file with module results for a specific class.</p>
                                 </div>
                             </div>
@@ -87,6 +87,23 @@ export default function ImportsPage() {
                                 <Button asChild variant="outline" size="sm">
                                     <Link href="/admin/dashboard/imports/results">
                                         Import Results <ArrowRight className="ml-2 h-4 w-4" />
+                                    </Link>
+                                </Button>
+                            </div>
+                        </div>
+                        
+                         <div className="flex items-center justify-between p-4 border rounded-lg gap-4">
+                            <div className="flex items-center gap-4 flex-grow">
+                                <BookUp className="h-6 w-6 text-primary" />
+                                <div>
+                                    <p className="font-semibold">Bulk Import Grade Results</p>
+                                    <p className="text-sm text-muted-foreground">Upload a single file with results for multiple classes of the same grade.</p>
+                                </div>
+                            </div>
+                            <div className="flex items-center gap-2 flex-shrink-0">
+                                <Button asChild variant="outline" size="sm">
+                                    <Link href="/admin/dashboard/imports/grade-results">
+                                        Import Grade Results <ArrowRight className="ml-2 h-4 w-4" />
                                     </Link>
                                 </Button>
                             </div>

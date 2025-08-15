@@ -861,3 +861,111 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
     revalidatePath('/admin/dashboard/reports/accounts-payable');
     return { message: `Successfully processed ${successCount} records.` };
 }
+
+
+export async function importGradeResults(prevState: ResultsImportState, formData: FormData): Promise<ResultsImportState> {
+    const resultsJson = formData.get('resultsJson') as string;
+    const classIdsJson = formData.get('classIdsJson') as string;
+    
+    let data;
+    let classIds;
+    try {
+        data = JSON.parse(resultsJson);
+        classIds = JSON.parse(classIdsJson);
+    } catch (e) {
+        return { error: 'Invalid data format submitted from form.' };
+    }
+
+    const validation = importResultsSchema.safeParse(data);
+    if (!validation.success) {
+        console.error("Result import validation error:", validation.error.flatten());
+        return { error: 'The provided data has an invalid structure. Please check the file and try again.' };
+    }
+    
+    const resultsData = validation.data;
+
+    try {
+        const batch = writeBatch(firestore);
+        let hasDataToSave = false;
+        
+        const classDocs = await Promise.all(classIds.map((id: string) => getDoc(doc(firestore, 'classes', id))));
+        
+        const studentNumberToClassMap = new Map<string, { classId: string, studentId: string }>();
+        const allCourseModules: Record<string, { id: string; name: string }[]> = {};
+        
+        for (const classDoc of classDocs) {
+            if (classDoc.exists()) {
+                const classData = { id: classDoc.id, ...classDoc.data() } as ClassData;
+                const course = await getCourseById(classData.courseId);
+                allCourseModules[classDoc.id] = course?.modules || [];
+                (classData.enrolledStudents || []).forEach(student => {
+                    studentNumberToClassMap.set(student.studentNumber!, { classId: classData.id, studentId: student.studentId });
+                });
+            }
+        }
+        
+        for (const row of resultsData) {
+            const studentNumber = row['Student Number'];
+            const classIdNumber = row['classIdNumber'];
+            const classAssignmentId = row['classAssignmentId'];
+            
+            if (!studentNumber || !classIdNumber || !classAssignmentId) continue;
+            
+            const studentInfo = studentNumberToClassMap.get(studentNumber);
+            
+            // Find the class that matches the classIdNumber from the file
+            const targetClass = classDocs.find(c => c.data()?.classIdNumber === classIdNumber)?.data() as ClassData | undefined;
+
+            if (!studentInfo || !targetClass || studentInfo.classId !== targetClass.id) {
+                console.warn(`Skipping row for student ${studentNumber} - not found in selected classes or class ID mismatch.`);
+                continue;
+            }
+
+            const { classId, studentId } = studentInfo;
+            const resultsDocRef = doc(firestore, 'classResults', `${classId}_${studentId}`);
+            
+            const modulesForFirestore: Record<string, any> = {};
+
+            const relevantModules = allCourseModules[classId] || [];
+            
+            for(const module of relevantModules) {
+                const mark = row[module.name];
+                if (mark !== null && mark !== undefined && !isNaN(Number(mark))) {
+                    hasDataToSave = true;
+                     if (!modulesForFirestore[module.id]) {
+                        modulesForFirestore[module.id] = { moduleName: module.name };
+                    }
+                    if (classAssignmentId === 1) {
+                         modulesForFirestore[module.id].finalMark = Number(mark);
+                    } else if (classAssignmentId === 2) {
+                         modulesForFirestore[module.id].practicalMark = Number(mark);
+                    }
+                }
+            }
+            
+             if (Object.keys(modulesForFirestore).length > 0) {
+                batch.set(resultsDocRef, {
+                    classId,
+                    studentId,
+                    modules: modulesForFirestore,
+                    updatedAt: new Date().toISOString(),
+                }, { merge: true });
+            }
+        }
+
+        if (!hasDataToSave) {
+            return { error: 'No valid results found in the file to import.' };
+        }
+
+        await batch.commit();
+
+        revalidatePath(`/admin/dashboard/classes`);
+        return { message: 'Results imported successfully for the selected classes.' };
+    } catch (e) {
+        console.error('Error importing grade results:', e);
+        if (e instanceof Error && e.message.includes('permission-denied')) {
+            return { error: 'Database permission denied.' };
+        }
+        return { error: 'An unexpected error occurred.' };
+    }
+}
