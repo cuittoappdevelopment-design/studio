@@ -40,7 +40,7 @@ export default function StudentRollSheet({ classData, companyDetails, instructor
         
         const pageStyle = `@page { size: A4 portrait; margin: 0; } @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .print-hidden { display: none !important; } .print-container { transform: scale(1) !important; width: 100% !important; height: 100% !important; display: block !important; } }`;
         
-        printWindow.document.write(`<html><head><title>Print Name List</title><style>${styles}${pageStyle}</style></head><body>`);
+        printWindow.document.write(`<html><head><title>Print Roll Sheet</title><style>${styles}${pageStyle}</style></head><body>`);
         printWindow.document.write(`<div class="print-container">${printContentElement.innerHTML}</div>`);
         printWindow.document.write('</body></html>');
         printWindow.document.close();
@@ -63,7 +63,7 @@ export default function StudentRollSheet({ classData, companyDetails, instructor
             const pdfWidth = pdf.internal.pageSize.getWidth();
             const pdfHeight = pdf.internal.pageSize.getHeight();
             pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
-            pdf.save(`Name-List-${classData.classCode}.pdf`);
+            pdf.save(`Roll-Sheet-${classData.classCode}.pdf`);
         } catch (error) {
             console.error("Failed to download PDF", error);
         } finally {
@@ -116,7 +116,7 @@ export default function StudentRollSheet({ classData, companyDetails, instructor
                 <table className="w-full mt-4">
                      <tbody>
                         <tr>
-                           <td className="w-1/4 align-bottom"><h2 className="text-xl font-bold">NAME LIST</h2></td>
+                           <td className="w-1/4 align-bottom"><h2 className="text-xl font-bold">ROLL SHEET</h2></td>
                             <td className="w-1/4 text-right pr-2"><span className="font-bold">from</span></td>
                             <td className="w-1/4 border-b border-black">{format(parseISO(classData.startDate), 'dd-MMM-yyyy')}</td>
                             <td className="w-1/4 text-right pr-2"><span className="font-bold">Till</span></td>
@@ -133,8 +133,11 @@ export default function StudentRollSheet({ classData, companyDetails, instructor
                             <th className="border border-black p-1 w-[20%] text-left">Surname</th>
                             <th className="border border-black p-1 w-[20%] text-left">Names</th>
                             <th className="border border-black p-1 w-[20%] text-left">Identity Number</th>
-                            <th className="border border-black p-1 w-[15%] text-left">Phone No.</th>
-                            <th className="border border-black p-1 w-[20%] text-left">Address</th>
+                            <th className="border border-black p-1 w-[7%] text-left">Monday</th>
+                            <th className="border border-black p-1 w-[7%] text-left">Tuesday</th>
+                            <th className="border border-black p-1 w-[7%] text-left">Wednesday</th>
+                            <th className="border border-black p-1 w-[7%] text-left">Thursday</th>
+                            <th className="border border-black p-1 w-[7%] text-left">Friday</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -144,13 +147,19 @@ export default function StudentRollSheet({ classData, companyDetails, instructor
                                 <td className="border border-black p-1">{student.studentName.split(' ').pop()}</td>
                                 <td className="border border-black p-1">{student.studentName.split(' ').slice(0, -1).join(' ')}</td>
                                 <td className="border border-black p-1">{student.identityNumber}</td>
-                                <td className="border border-black p-1">{student.cellNumber}</td>
-                                <td className="border border-black p-1">{student.address}</td>
+                                <td className="border border-black p-1"></td>
+                                <td className="border border-black p-1"></td>
+                                <td className="border border-black p-1"></td>
+                                <td className="border border-black p-1"></td>
+                                <td className="border border-black p-1"></td>
                             </tr>
                         ))}
                          {emptyRows.map((_, index) => (
                              <tr key={`empty-${index}`}>
                                 <td className="border border-black p-1 text-center h-6">{students.length + index + 1}</td>
+                                <td className="border border-black p-1"></td>
+                                <td className="border border-black p-1"></td>
+                                <td className="border border-black p-1"></td>
                                 <td className="border border-black p-1"></td>
                                 <td className="border border-black p-1"></td>
                                 <td className="border border-black p-1"></td>

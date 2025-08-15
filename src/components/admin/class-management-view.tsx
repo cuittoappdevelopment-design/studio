@@ -127,7 +127,7 @@ export default function ClassManagementView({
                     )}
                 >
                     <ClipboardList className="mr-4 h-6 w-6" />
-                    Student Name List
+                    Student Roll Sheet
                 </Link>
                 <Link
                     href={`/admin/dashboard/classes/${classData.id}/psira-submissions`}
