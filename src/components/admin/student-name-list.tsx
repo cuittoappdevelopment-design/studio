@@ -113,16 +113,14 @@ export default function StudentNameList({ classData, companyDetails, instructor,
                     <div className="w-1/4"></div>
                 </div>
                 
-                {/* Dates */}
-                <table className="w-full mt-4">
-                     <tbody className="text-center">
-                        <tr>
-                            <td className="w-1/3 align-bottom text-left"><h2 className="text-xl font-bold">NAME LIST</h2></td>
-                            <td className="w-1/3 text-right pr-2"><span className="font-bold">from</span> {format(parseISO(classData.startDate), 'dd-MMM-yyyy')}</td>
-                            <td className="w-1/3 text-left pl-2"><span className="font-bold">Till</span> {format(parseISO(classData.endDate), 'dd-MMM-yyyy')}</td>
-                        </tr>
-                    </tbody>
-                </table>
+                {/* Title and Dates */}
+                <div className="text-center w-full mt-4">
+                    <h2 className="text-xl font-bold">NAME LIST</h2>
+                    <div className="flex justify-center gap-8 mt-1">
+                        <span><span className="font-bold">from</span> {format(parseISO(classData.startDate), 'dd-MMM-yyyy')}</span>
+                        <span><span className="font-bold">Till</span> {format(parseISO(classData.endDate), 'dd-MMM-yyyy')}</span>
+                    </div>
+                </div>
 
                 {/* Student Table */}
                 <table className="w-full mt-4 border-collapse border border-black">
@@ -170,15 +168,15 @@ export default function StudentNameList({ classData, companyDetails, instructor,
                     <tbody>
                         <tr>
                             <td className="w-1/3 text-center">
-                                <p className="border-t border-dotted border-black mx-4">{instructor?.name || ''}</p>
+                                <p className="border-t border-dotted border-black mx-auto w-2/3">{instructor?.name || ''}</p>
                                 <p className="pt-1 font-bold">Instructor</p>
                             </td>
                             <td className="w-1/3 text-center">
-                                 <p className="border-t border-dotted border-black mx-4"></p>
+                                 <p className="border-t border-dotted border-black mx-auto w-2/3"></p>
                                 <p className="pt-1 font-bold">Date</p>
                             </td>
                             <td className="w-1/3 text-center">
-                                 <p className="border-t border-dotted border-black mx-4">{trainingManager?.name || ''}</p>
+                                 <p className="border-t border-dotted border-black mx-auto w-2/3">{trainingManager?.name || ''}</p>
                                 <p className="pt-1 font-bold">Training Manager</p>
                             </td>
                         </tr>
