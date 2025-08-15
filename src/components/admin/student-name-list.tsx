@@ -97,7 +97,12 @@ export default function StudentNameList({ classData, companyDetails, instructor,
                     <tbody>
                         <tr>
                             <td className="w-1/4 align-top">
-                                <Image src="/logo.png" alt="Company Logo" width={90} height={90} data-ai-hint="logo africa" />
+                               {companyDetails?.logoUrl ? (
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img src={companyDetails.logoUrl} alt="Company Logo" className="h-24 w-24 object-contain" />
+                                ) : (
+                                    <Image src="https://placehold.co/100x100.png" alt="Company Logo" width={90} height={90} data-ai-hint="logo africa" />
+                                )}
                                 <p className="text-xs italic mt-1">Training The Nation</p>
                             </td>
                             <td className="w-3/4 align-top text-center">
