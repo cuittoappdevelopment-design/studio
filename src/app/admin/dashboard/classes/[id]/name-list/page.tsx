@@ -3,7 +3,6 @@
 
 import { getClassById } from '../../actions';
 import { getCompanyDetails } from '../../../company/actions';
-import { getUsers } from '../../../actions';
 import StudentNameList from '@/components/admin/student-name-list';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -37,13 +36,10 @@ export default async function ClassNameListPage({ params }: { params: { id: stri
         );
     }
     
-    const [companyDetails, allUsers] = await Promise.all([
-        getCompanyDetails(),
-        getUsers(),
-    ]);
+    const companyDetails = await getCompanyDetails();
     
-    const instructor = allUsers.find(u => u.id === classData.instructorId);
-    const trainingManager = allUsers.find(u => u.id === classData.trainingManagerId);
+    const instructor = { name: classData.instructorName };
+    const trainingManager = { name: classData.trainingManagerName };
 
     return (
         <div className="bg-muted/40 p-4 sm:p-8 print:bg-white">

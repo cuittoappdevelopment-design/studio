@@ -9,14 +9,14 @@ import { Download, Loader2, Printer } from 'lucide-react';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 
-import type { CompanyDetails, UserData } from '@/app/admin/dashboard/actions';
-import type { ClassData, EnrolledStudent } from '@/app/admin/dashboard/classes/actions';
+import type { CompanyDetails } from '@/app/admin/dashboard/actions';
+import type { ClassData } from '@/app/admin/dashboard/classes/actions';
 
 interface StudentRollSheetProps {
     classData: ClassData;
     companyDetails: CompanyDetails | null;
-    instructor: UserData | undefined;
-    trainingManager: UserData | undefined;
+    instructor: { name: string } | undefined;
+    trainingManager: { name: string } | undefined;
 }
 
 export default function StudentRollSheet({ classData, companyDetails, instructor, trainingManager }: StudentRollSheetProps) {
