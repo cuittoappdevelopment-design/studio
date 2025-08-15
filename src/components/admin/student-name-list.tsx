@@ -81,7 +81,7 @@ export default function StudentNameList({ classData, companyDetails, instructor,
     const emptyRows = Array.from({ length: emptyRowsCount }, (_, i) => i);
     
     const courseReference = `${format(parseISO(classData.startDate), 'yyyyMMdd')} - ${classData.courseCode}`;
-    const instructorFullName = instructor ? `${instructor.firstName} ${instructor.surname}` : '';
+    const instructorFullName = instructor ? `${instructor.firstName || ''} ${instructor.surname || ''}`.trim() : '';
 
     return (
         <div className="space-y-4">
@@ -119,7 +119,7 @@ export default function StudentNameList({ classData, companyDetails, instructor,
                 </div>
                 
                 {/* Title and Dates */}
-                <div className="mt-2 flex justify-between items-center">
+                <div className="mt-8 flex justify-between items-center">
                     <h2 className="text-xl font-bold text-left basis-1/3">NAME LIST</h2>
                     <div className="text-center basis-1/3">
                         <span><span className="font-bold">from</span> {format(parseISO(classData.startDate), 'dd-MMM-yyyy')}</span>
