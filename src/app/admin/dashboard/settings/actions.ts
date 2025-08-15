@@ -79,6 +79,7 @@ const availableLogActions = [
     { action: 'update_user_role', description: 'When a role is added to a user (e.g., made a student).' },
     { action: 'delete_user', description: 'When a general user account is deleted.' },
     { action: 'clear_data', description: 'When data is cleared from the Danger Zone.' },
+    { action: 'data_migration', description: 'When a data migration, like for payment numbers, is performed.' },
 ];
 
 
