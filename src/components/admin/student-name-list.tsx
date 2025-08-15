@@ -97,7 +97,7 @@ export default function StudentNameList({ classData, companyDetails, instructor,
                     <Printer className="mr-2 h-4 w-4" />Print
                 </Button>
             </div>
-            <div ref={pageRef} className="w-[297mm] min-h-[210mm] bg-white p-6 shadow-lg text-black font-sans text-xs">
+            <div ref={pageRef} className="w-[297mm] h-[210mm] bg-white p-6 shadow-lg text-black font-sans text-xs">
                  <div className="flex justify-between items-start mb-4">
                     <div className="w-1/4">
                         {companyDetails?.logoUrl ? (
@@ -131,15 +131,15 @@ export default function StudentNameList({ classData, companyDetails, instructor,
 
 
                 {/* Student Table */}
-                <table className="w-full mt-4 border-collapse border border-black text-[10px]">
+                <table className="w-full mt-4 border-collapse border border-gray-300 text-[10px]">
                     <thead>
                         <tr className="bg-gray-200">
-                            <th className="border border-black px-1 py-0.5 w-[5%]">No.</th>
-                            <th className="border border-black px-1 py-0.5 w-[15%] text-left">Surname</th>
-                            <th className="border border-black px-1 py-0.5 w-[15%] text-left">Names</th>
-                            <th className="border border-black px-1 py-0.5 w-[12%] text-left">Identity Number</th>
-                            <th className="border border-black px-1 py-0.5 w-[12%] text-left">Phone No.</th>
-                            <th className="border border-black px-1 py-0.5 w-[41%] text-left">Address</th>
+                            <th className="border border-gray-300 px-1 py-0.5 w-[5%]">No.</th>
+                            <th className="border border-gray-300 px-1 py-0.5 w-[15%] text-left">Surname</th>
+                            <th className="border border-gray-300 px-1 py-0.5 w-[15%] text-left">Names</th>
+                            <th className="border border-gray-300 px-1 py-0.5 w-[12%] text-left">Identity Number</th>
+                            <th className="border border-gray-300 px-1 py-0.5 w-[12%] text-left">Phone No.</th>
+                            <th className="border border-gray-300 px-1 py-0.5 w-[41%] text-left">Address</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -149,23 +149,23 @@ export default function StudentNameList({ classData, companyDetails, instructor,
                             const names = nameParts.join(' ');
                             return (
                                 <tr key={student.studentId}>
-                                    <td className="border border-black px-1 py-0.5 text-center h-5">{index + 1}</td>
-                                    <td className="border border-black px-1 py-0.5">{surname}</td>
-                                    <td className="border border-black px-1 py-0.5">{names}</td>
-                                    <td className="border border-black px-1 py-0.5">{student.identityNumber}</td>
-                                    <td className="border border-black px-1 py-0.5">{student.cellNumber}</td>
-                                    <td className="border border-black px-1 py-0.5">{student.address}</td>
+                                    <td className="border border-gray-300 px-1 py-0 text-center h-4">{index + 1}</td>
+                                    <td className="border border-gray-300 px-1 py-0">{surname}</td>
+                                    <td className="border border-gray-300 px-1 py-0">{names}</td>
+                                    <td className="border border-gray-300 px-1 py-0">{student.identityNumber}</td>
+                                    <td className="border border-gray-300 px-1 py-0">{student.cellNumber}</td>
+                                    <td className="border border-gray-300 px-1 py-0">{student.address}</td>
                                 </tr>
                             );
                         })}
                          {emptyRows.map((_, index) => (
                              <tr key={`empty-${index}`}>
-                                <td className="border border-black px-1 py-0.5 text-center h-5">{students.length + index + 1}</td>
-                                <td className="border border-black px-1 py-0.5"></td>
-                                <td className="border border-black px-1 py-0.5"></td>
-                                <td className="border border-black px-1 py-0.5"></td>
-                                <td className="border border-black px-1 py-0.5"></td>
-                                <td className="border border-black px-1 py-0.5"></td>
+                                <td className="border border-gray-300 px-1 py-0 text-center h-4">{students.length + index + 1}</td>
+                                <td className="border border-gray-300 px-1 py-0"></td>
+                                <td className="border border-gray-300 px-1 py-0"></td>
+                                <td className="border border-gray-300 px-1 py-0"></td>
+                                <td className="border border-gray-300 px-1 py-0"></td>
+                                <td className="border border-gray-300 px-1 py-0"></td>
                             </tr>
                         ))}
                     </tbody>
@@ -176,21 +176,19 @@ export default function StudentNameList({ classData, companyDetails, instructor,
                     <tbody>
                         <tr>
                             <td className="w-1/3 text-center">
-                                <p className="h-6"></p>
-                                <p className="border-t border-dotted border-black mx-auto w-2/3"></p>
-                                <p className="font-bold pt-1">{instructorFullName || ''}</p>
-                                <p className="">Instructor</p>
+                                <div className="h-6"></div>
+                                <p className="border-t border-dotted border-black mx-auto w-2/3 pt-1">{instructorFullName || ''}</p>
+                                <p className="font-bold">Instructor</p>
                             </td>
                             <td className="w-1/3 text-center">
-                                <p className="h-6"></p>
+                                 <div className="h-6"></div>
                                 <p className="border-t border-dotted border-black mx-auto w-2/3"></p>
                                 <p className="font-bold pt-1">Date</p>
                             </td>
                             <td className="w-1/3 text-center">
-                                <p className="h-6"></p>
-                                <p className="border-t border-dotted border-black mx-auto w-2/3"></p>
-                                <p className="font-bold pt-1">{trainingManager?.name || ''}</p>
-                                <p className="">Training Manager</p>
+                                 <div className="h-6"></div>
+                                <p className="border-t border-dotted border-black mx-auto w-2/3 pt-1">{trainingManager?.name || ''}</p>
+                                <p className="font-bold">Training Manager</p>
                             </td>
                         </tr>
                     </tbody>

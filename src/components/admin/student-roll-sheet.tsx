@@ -91,7 +91,7 @@ export default function StudentRollSheet({ classData, companyDetails, instructor
                     <Printer className="mr-2 h-4 w-4" />Print
                 </Button>
             </div>
-            <div ref={pageRef} className="w-[297mm] min-h-[210mm] bg-white p-6 shadow-lg text-black font-sans text-xs">
+            <div ref={pageRef} className="w-[297mm] h-[210mm] bg-white p-6 shadow-lg text-black font-sans text-xs">
                  <div className="flex justify-between items-start mb-4">
                     <div className="w-1/4">
                         {companyDetails?.logoUrl ? (
@@ -124,45 +124,45 @@ export default function StudentRollSheet({ classData, companyDetails, instructor
 
 
                 {/* Student Table */}
-                <table className="w-full mt-4 border-collapse border border-black text-[10px]">
+                <table className="w-full mt-4 border-collapse border border-gray-300 text-[10px]">
                     <thead>
                         <tr className="bg-gray-200">
-                            <th className="border border-black px-1 py-0.5 w-[4%]">No.</th>
-                            <th className="border border-black px-1 py-0.5 w-[18%] text-left">Surname</th>
-                            <th className="border border-black px-1 py-0.5 w-[18%] text-left">Names</th>
-                            <th className="border border-black px-1 py-0.5 w-[12%] text-left">Identity Number</th>
-                            <th className="border border-black px-1 py-0.5 w-[9.6%] text-left">Monday</th>
-                            <th className="border border-black px-1 py-0.5 w-[9.6%] text-left">Tuesday</th>
-                            <th className="border border-black px-1 py-0.5 w-[9.6%] text-left">Wednesday</th>
-                            <th className="border border-black px-1 py-0.5 w-[9.6%] text-left">Thursday</th>
-                            <th className="border border-black px-1 py-0.5 w-[9.6%] text-left">Friday</th>
+                            <th className="border border-gray-300 px-1 py-0.5 w-[4%]">No.</th>
+                            <th className="border border-gray-300 px-1 py-0.5 w-[18%] text-left">Surname</th>
+                            <th className="border border-gray-300 px-1 py-0.5 w-[18%] text-left">Names</th>
+                            <th className="border border-gray-300 px-1 py-0.5 w-[12%] text-left">Identity Number</th>
+                            <th className="border border-gray-300 px-1 py-0.5 w-[9.6%] text-left">Monday</th>
+                            <th className="border border-gray-300 px-1 py-0.5 w-[9.6%] text-left">Tuesday</th>
+                            <th className="border border-gray-300 px-1 py-0.5 w-[9.6%] text-left">Wednesday</th>
+                            <th className="border border-gray-300 px-1 py-0.5 w-[9.6%] text-left">Thursday</th>
+                            <th className="border border-gray-300 px-1 py-0.5 w-[9.6%] text-left">Friday</th>
                         </tr>
                     </thead>
                     <tbody>
                         {students.map((student, index) => (
                              <tr key={student.studentId}>
-                                <td className="border border-black px-1 py-0.5 text-center h-5">{index + 1}</td>
-                                <td className="border border-black px-1 py-0.5">{student.studentName.split(' ').pop()}</td>
-                                <td className="border border-black px-1 py-0.5">{student.studentName.split(' ').slice(0, -1).join(' ')}</td>
-                                <td className="border border-black px-1 py-0.5">{student.identityNumber}</td>
-                                <td className="border border-black px-1 py-0.5"></td>
-                                <td className="border border-black px-1 py-0.5"></td>
-                                <td className="border border-black px-1 py-0.5"></td>
-                                <td className="border border-black px-1 py-0.5"></td>
-                                <td className="border border-black px-1 py-0.5"></td>
+                                <td className="border border-gray-300 px-1 py-0 text-center h-4">{index + 1}</td>
+                                <td className="border border-gray-300 px-1 py-0">{student.studentName.split(' ').pop()}</td>
+                                <td className="border border-gray-300 px-1 py-0">{student.studentName.split(' ').slice(0, -1).join(' ')}</td>
+                                <td className="border border-gray-300 px-1 py-0">{student.identityNumber}</td>
+                                <td className="border border-gray-300 px-1 py-0"></td>
+                                <td className="border border-gray-300 px-1 py-0"></td>
+                                <td className="border border-gray-300 px-1 py-0"></td>
+                                <td className="border border-gray-300 px-1 py-0"></td>
+                                <td className="border border-gray-300 px-1 py-0"></td>
                             </tr>
                         ))}
                          {emptyRows.map((_, index) => (
                              <tr key={`empty-${index}`}>
-                                <td className="border border-black p-1 text-center h-5">{students.length + index + 1}</td>
-                                <td className="border border-black p-1"></td>
-                                <td className="border border-black p-1"></td>
-                                <td className="border border-black p-1"></td>
-                                <td className="border border-black p-1"></td>
-                                <td className="border border-black p-1"></td>
-                                <td className="border border-black p-1"></td>
-                                <td className="border border-black p-1"></td>
-                                <td className="border border-black p-1"></td>
+                                <td className="border border-gray-300 p-1 text-center h-4">{students.length + index + 1}</td>
+                                <td className="border border-gray-300 p-1"></td>
+                                <td className="border border-gray-300 p-1"></td>
+                                <td className="border border-gray-300 p-1"></td>
+                                <td className="border border-gray-300 p-1"></td>
+                                <td className="border border-gray-300 p-1"></td>
+                                <td className="border border-gray-300 p-1"></td>
+                                <td className="border border-gray-300 p-1"></td>
+                                <td className="border border-gray-300 p-1"></td>
                             </tr>
                         ))}
                     </tbody>
@@ -173,15 +173,18 @@ export default function StudentRollSheet({ classData, companyDetails, instructor
                     <tbody>
                         <tr>
                             <td className="w-1/3 text-center">
+                                <p className="h-6"></p>
                                 <p className="border-t border-dotted border-black mx-auto w-2/3">{instructor?.name || ''}</p>
                                 <p className="pt-1 font-bold">Instructor</p>
                             </td>
                             <td className="w-1/3 text-center">
-                                 <p className="border-t border-dotted border-black mx-auto w-2/3"></p>
+                                 <p className="h-6"></p>
+                                <p className="border-t border-dotted border-black mx-auto w-2/3"></p>
                                 <p className="pt-1 font-bold">Date</p>
                             </td>
                             <td className="w-1/3 text-center">
-                                 <p className="border-t border-dotted border-black mx-auto w-2/3">{trainingManager?.name || ''}</p>
+                                <p className="h-6"></p>
+                                <p className="border-t border-dotted border-black mx-auto w-2/3">{trainingManager?.name || ''}</p>
                                 <p className="pt-1 font-bold">Training Manager</p>
                             </td>
                         </tr>
