@@ -12,6 +12,7 @@ import { getCurrentPsiraReportPrice } from '../psira-prices/actions';
 import { getStudentCreditBalance } from '../finance/actions';
 import { getCourses, getCourseById } from '../courses/actions';
 import { unenrollStudent } from '../classes/actions';
+import type { ClassData, EnrolledStudent } from '../classes/actions';
 
 
 const importedUserSchema = z.object({
@@ -862,6 +863,10 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
     return { message: `Successfully processed ${successCount} records.` };
 }
 
+const normalizeHeader = (header: string) => {
+    if (!header) return '';
+    return header.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+}
 
 export async function importGradeResults(prevState: ResultsImportState, formData: FormData): Promise<ResultsImportState> {
     const resultsJson = formData.get('resultsJson') as string;
@@ -883,6 +888,7 @@ export async function importGradeResults(prevState: ResultsImportState, formData
     }
     
     const resultsData = validation.data;
+    const fileHeaders = resultsData.length > 0 ? Object.keys(resultsData[0]) : [];
 
     try {
         const batch = writeBatch(firestore);
@@ -913,7 +919,6 @@ export async function importGradeResults(prevState: ResultsImportState, formData
             
             const studentInfo = studentNumberToClassMap.get(studentNumber);
             
-            // Find the class that matches the classIdNumber from the file
             const targetClass = classDocs.find(c => c.data()?.classIdNumber === classIdNumber)?.data() as ClassData | undefined;
 
             if (!studentInfo || !targetClass || studentInfo.classId !== targetClass.id) {
@@ -928,17 +933,22 @@ export async function importGradeResults(prevState: ResultsImportState, formData
 
             const relevantModules = allCourseModules[classId] || [];
             
-            for(const module of relevantModules) {
-                const mark = row[module.name];
-                if (mark !== null && mark !== undefined && !isNaN(Number(mark))) {
-                    hasDataToSave = true;
-                     if (!modulesForFirestore[module.id]) {
-                        modulesForFirestore[module.id] = { moduleName: module.name };
-                    }
-                    if (classAssignmentId === 1) {
-                         modulesForFirestore[module.id].finalMark = Number(mark);
-                    } else if (classAssignmentId === 2) {
-                         modulesForFirestore[module.id].practicalMark = Number(mark);
+            for (const module of relevantModules) {
+                const normalizedModuleName = normalizeHeader(module.name);
+                const fileHeader = fileHeaders.find(h => normalizeHeader(h) === normalizedModuleName);
+                
+                if (fileHeader) {
+                    const mark = row[fileHeader];
+                    if (mark !== null && mark !== undefined && !isNaN(Number(mark))) {
+                        hasDataToSave = true;
+                        if (!modulesForFirestore[module.id]) {
+                            modulesForFirestore[module.id] = { moduleName: module.name };
+                        }
+                        if (classAssignmentId === 1) {
+                            modulesForFirestore[module.id].finalMark = Number(mark);
+                        } else if (classAssignmentId === 2) {
+                            modulesForFirestore[module.id].practicalMark = Number(mark);
+                        }
                     }
                 }
             }
