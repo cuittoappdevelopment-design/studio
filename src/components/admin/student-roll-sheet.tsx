@@ -114,7 +114,7 @@ export default function StudentRollSheet({ classData, companyDetails, instructor
                 </div>
                 
                 {/* Title and Dates */}
-                <div className="mt-2">
+                <div className="mt-4">
                     <h2 className="text-xl font-bold text-left">ROLL SHEET</h2>
                     <div className="text-center -mt-6">
                         <span><span className="font-bold">from</span> {format(parseISO(classData.startDate), 'dd-MMM-yyyy')}</span>
@@ -130,12 +130,12 @@ export default function StudentRollSheet({ classData, companyDetails, instructor
                             <th className="border border-black p-1 w-[5%]">No.</th>
                             <th className="border border-black p-1 w-[20%] text-left">Surname</th>
                             <th className="border border-black p-1 w-[20%] text-left">Names</th>
-                            <th className="border border-black p-1 w-[20%] text-left">Identity Number</th>
-                            <th className="border border-black p-1 w-[7%] text-left">Monday</th>
-                            <th className="border border-black p-1 w-[7%] text-left">Tuesday</th>
-                            <th className="border border-black p-1 w-[7%] text-left">Wednesday</th>
-                            <th className="border border-black p-1 w-[7%] text-left">Thursday</th>
-                            <th className="border border-black p-1 w-[7%] text-left">Friday</th>
+                            <th className="border border-black p-1 w-[15%] text-left">Identity Number</th>
+                            <th className="border border-black p-1 w-[8%] text-left">Monday</th>
+                            <th className="border border-black p-1 w-[8%] text-left">Tuesday</th>
+                            <th className="border border-black p-1 w-[8%] text-left">Wednesday</th>
+                            <th className="border border-black p-1 w-[8%] text-left">Thursday</th>
+                            <th className="border border-black p-1 w-[8%] text-left">Friday</th>
                         </tr>
                     </thead>
                     <tbody>
