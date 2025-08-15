@@ -27,7 +27,7 @@ export default function StudentRollSheet({ classData, companyDetails, instructor
         const printContentElement = pageRef.current;
         if (!printContentElement) return;
 
-        const printWindow = window.open('', '_blank', 'height=1123,width=794');
+        const printWindow = window.open('', '_blank', 'height=800,width=1200');
         if (!printWindow) {
             alert('Please allow pop-ups for this website');
             return;
@@ -38,7 +38,7 @@ export default function StudentRollSheet({ classData, companyDetails, instructor
             catch (e) { return ''; }
         }).join('\n');
         
-        const pageStyle = `@page { size: A4 portrait; margin: 0; } @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .print-hidden { display: none !important; } .print-container { transform: scale(1) !important; width: 100% !important; height: 100% !important; display: block !important; } }`;
+        const pageStyle = `@page { size: A4 landscape; margin: 0; } @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .print-hidden { display: none !important; } .print-container { transform: scale(1) !important; width: 100% !important; height: 100% !important; display: block !important; } }`;
         
         printWindow.document.write(`<html><head><title>Print Roll Sheet</title><style>${styles}${pageStyle}</style></head><body>`);
         printWindow.document.write(`<div class="print-container">${printContentElement.innerHTML}</div>`);
@@ -59,7 +59,7 @@ export default function StudentRollSheet({ classData, companyDetails, instructor
         try {
             const canvas = await html2canvas(elementToCapture, { scale: 3, backgroundColor: 'white' });
             const imgData = canvas.toDataURL('image/png');
-            const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+            const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
             const pdfWidth = pdf.internal.pageSize.getWidth();
             const pdfHeight = pdf.internal.pageSize.getHeight();
             pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
@@ -91,7 +91,7 @@ export default function StudentRollSheet({ classData, companyDetails, instructor
                     <Printer className="mr-2 h-4 w-4" />Print
                 </Button>
             </div>
-            <div ref={pageRef} className="w-[210mm] min-h-[297mm] bg-white p-6 shadow-lg text-black font-sans text-xs">
+            <div ref={pageRef} className="w-[297mm] min-h-[210mm] bg-white p-6 shadow-lg text-black font-sans text-xs">
                 {/* Header */}
                 <table className="w-full border-collapse">
                     <tbody>
