@@ -118,7 +118,7 @@ export default function StudentNameList({ classData, companyDetails, instructor,
                     <div className="w-1/4"></div>
                 </div>
                 
-                <div className="mt-4 flex justify-between items-center">
+                <div className="flex justify-between items-center -mt-2">
                     <h2 className="text-xl font-bold text-left basis-1/3">NAME LIST</h2>
                     <div className="text-center basis-1/3">
                         <span><span className="font-bold">from</span> {format(parseISO(classData.startDate), 'dd-MMM-yyyy')}</span>
@@ -174,16 +174,18 @@ export default function StudentNameList({ classData, companyDetails, instructor,
                     <tbody>
                         <tr>
                             <td className="w-1/3 text-center">
-                                <p className="h-6">{instructorFullName || ''}</p>
-                                <p className="border-t border-dotted border-black mx-auto w-2/3 pt-1 font-bold">Instructor</p>
+                                <p className="border-t border-dotted border-black mx-auto w-2/3 h-6"></p>
+                                <p className="font-bold">Instructor</p>
+                                <p>{instructorFullName || ''}</p>
                             </td>
                             <td className="w-1/3 text-center">
-                                 <p className="h-6"></p>
-                                 <p className="border-t border-dotted border-black mx-auto w-2/3 pt-1 font-bold">Date</p>
+                                <p className="border-t border-dotted border-black mx-auto w-2/3 h-6"></p>
+                                <p className="font-bold">Date</p>
                             </td>
                             <td className="w-1/3 text-center">
-                                 <p className="h-6">{trainingManager?.name || ''}</p>
-                                <p className="border-t border-dotted border-black mx-auto w-2/3 pt-1 font-bold">Training Manager</p>
+                                <p className="border-t border-dotted border-black mx-auto w-2/3 h-6"></p>
+                                <p className="font-bold">Training Manager</p>
+                                <p>{trainingManager?.name || ''}</p>
                             </td>
                         </tr>
                     </tbody>
