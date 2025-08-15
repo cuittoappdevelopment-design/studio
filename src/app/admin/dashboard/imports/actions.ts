@@ -918,10 +918,9 @@ export async function importGradeResults(prevState: ResultsImportState, formData
             if (!studentNumber || !classIdNumber || !classAssignmentId) continue;
             
             const studentInfo = studentNumberToClassMap.get(studentNumber);
-            
-            const targetClass = classDocs.find(c => c.data()?.classIdNumber === classIdNumber)?.data() as ClassData | undefined;
+            const targetClassDoc = classDocs.find(c => c.data()?.classIdNumber === classIdNumber);
 
-            if (!studentInfo || !targetClass || studentInfo.classId !== targetClass.id) {
+            if (!studentInfo || !targetClassDoc || !targetClassDoc.exists() || studentInfo.classId !== targetClassDoc.id) {
                 console.warn(`Skipping row for student ${studentNumber} - not found in selected classes or class ID mismatch.`);
                 continue;
             }
