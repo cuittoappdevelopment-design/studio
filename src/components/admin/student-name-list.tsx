@@ -100,11 +100,11 @@ export default function StudentNameList({ classData, companyDetails, instructor,
                         ) : (
                             <Image src="https://placehold.co/100x100.png" alt="Company Logo" width={90} height={90} data-ai-hint="logo africa" />
                         )}
+                        <p className="text-xs italic mt-1">Training The Nation</p>
                     </div>
                     <div className="w-1/2 text-center">
                         <h1 className="font-bold text-2xl mt-2" style={{fontFamily: '"Comic Sans MS", cursive, sans-serif'}}>{companyDetails?.name || 'CUITTO TRAINING ACADEMY'}</h1>
                         <p className="text-sm">PSIRA REG: {companyDetails?.psiraRegistrationNumber || '329718'}/{companyDetails?.psiraTrainingNumber || 'T366'}</p>
-                        <p className="text-xs italic mt-1">Training The Nation</p>
                         <div className="mt-4 text-center">
                             <p><span className="font-bold">Grade:</span> {classData.courseCode}</p>
                             <p><span className="font-bold">Course Reference:</span> {courseReference}</p>
@@ -115,13 +115,11 @@ export default function StudentNameList({ classData, companyDetails, instructor,
                 
                 {/* Dates */}
                 <table className="w-full mt-4">
-                     <tbody>
+                     <tbody className="text-center">
                         <tr>
-                           <td className="w-1/4 align-bottom"><h2 className="text-xl font-bold">NAME LIST</h2></td>
-                            <td className="w-1/4 text-right pr-2"><span className="font-bold">from</span></td>
-                            <td className="w-1/4 border-b border-black">{format(parseISO(classData.startDate), 'dd-MMM-yyyy')}</td>
-                            <td className="w-1/4 text-right pr-2"><span className="font-bold">Till</span></td>
-                            <td className="w-1/4 border-b border-black">{format(parseISO(classData.endDate), 'dd-MMM-yyyy')}</td>
+                            <td className="w-1/3 align-bottom text-left"><h2 className="text-xl font-bold">NAME LIST</h2></td>
+                            <td className="w-1/3 text-right pr-2"><span className="font-bold">from</span> {format(parseISO(classData.startDate), 'dd-MMM-yyyy')}</td>
+                            <td className="w-1/3 text-left pl-2"><span className="font-bold">Till</span> {format(parseISO(classData.endDate), 'dd-MMM-yyyy')}</td>
                         </tr>
                     </tbody>
                 </table>
