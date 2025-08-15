@@ -92,20 +92,25 @@ export default function StudentRollSheet({ classData, companyDetails, instructor
                 </Button>
             </div>
             <div ref={pageRef} className="w-[297mm] min-h-[210mm] bg-white p-6 shadow-lg text-black font-sans text-xs">
-                 <div className="flex flex-col items-center text-center mb-4">
-                    {companyDetails?.logoUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={companyDetails.logoUrl} alt="Company Logo" className="h-24 w-24 object-contain" />
-                    ) : (
-                        <Image src="https://placehold.co/100x100.png" alt="Company Logo" width={90} height={90} data-ai-hint="logo africa" />
-                    )}
-                    <h1 className="font-bold text-2xl mt-2" style={{fontFamily: '"Comic Sans MS", cursive, sans-serif'}}>{companyDetails?.name || 'CUITTO TRAINING ACADEMY'}</h1>
-                    <p className="text-sm">PSIRA REG: {companyDetails?.psiraRegistrationNumber || '329718'}/{companyDetails?.psiraTrainingNumber || 'T366'}</p>
-                    <p className="text-xs italic mt-1">Training The Nation</p>
-                    <div className="mt-4 text-center">
-                        <p><span className="font-bold">Grade:</span> {classData.courseCode}</p>
-                        <p><span className="font-bold">Course Reference:</span> {courseReference}</p>
+                 <div className="flex justify-between items-start mb-4">
+                    <div className="w-1/4">
+                        {companyDetails?.logoUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={companyDetails.logoUrl} alt="Company Logo" className="h-24 w-24 object-contain" />
+                        ) : (
+                            <Image src="https://placehold.co/100x100.png" alt="Company Logo" width={90} height={90} data-ai-hint="logo africa" />
+                        )}
                     </div>
+                    <div className="w-1/2 text-center">
+                        <h1 className="font-bold text-2xl mt-2" style={{fontFamily: '"Comic Sans MS", cursive, sans-serif'}}>{companyDetails?.name || 'CUITTO TRAINING ACADEMY'}</h1>
+                        <p className="text-sm">PSIRA REG: {companyDetails?.psiraRegistrationNumber || '329718'}/{companyDetails?.psiraTrainingNumber || 'T366'}</p>
+                        <p className="text-xs italic mt-1">Training The Nation</p>
+                        <div className="mt-4 text-center">
+                            <p><span className="font-bold">Grade:</span> {classData.courseCode}</p>
+                            <p><span className="font-bold">Course Reference:</span> {courseReference}</p>
+                        </div>
+                    </div>
+                    <div className="w-1/4"></div>
                 </div>
                 
                 {/* Dates */}
