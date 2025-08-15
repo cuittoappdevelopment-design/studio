@@ -40,7 +40,7 @@ export default function StudentRollSheet({ classData, companyDetails, instructor
         
         const pageStyle = `@page { size: A4 portrait; margin: 0; } @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .print-hidden { display: none !important; } .print-container { transform: scale(1) !important; width: 100% !important; height: 100% !important; display: block !important; } }`;
         
-        printWindow.document.write(`<html><head><title>Print Roll Sheet</title><style>${styles}${pageStyle}</style></head><body>`);
+        printWindow.document.write(`<html><head><title>Print Name List</title><style>${styles}${pageStyle}</style></head><body>`);
         printWindow.document.write(`<div class="print-container">${printContentElement.innerHTML}</div>`);
         printWindow.document.write('</body></html>');
         printWindow.document.close();
@@ -63,7 +63,7 @@ export default function StudentRollSheet({ classData, companyDetails, instructor
             const pdfWidth = pdf.internal.pageSize.getWidth();
             const pdfHeight = pdf.internal.pageSize.getHeight();
             pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
-            pdf.save(`Roll-Sheet-${classData.classCode}.pdf`);
+            pdf.save(`Name-List-${classData.classCode}.pdf`);
         } catch (error) {
             console.error("Failed to download PDF", error);
         } finally {
