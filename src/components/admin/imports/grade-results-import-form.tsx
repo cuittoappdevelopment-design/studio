@@ -8,17 +8,20 @@ import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
-import { FileSpreadsheet, FileUp, Loader2, AlertCircle } from 'lucide-react';
+import { FileSpreadsheet, FileUp, Loader2, AlertCircle, CheckCircle } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { importGradeResults, type ResultsImportState } from '@/app/admin/dashboard/imports/actions';
+import type { ClassData } from '@/app/admin/dashboard/classes/actions';
+import type { Course } from '@/app/admin/dashboard/courses/actions';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
 import { Separator } from '@/components/ui/separator';
-import { getClasses, type ClassData } from '@/app/admin/dashboard/classes/actions';
-import { getCourses, type Course } from '@/app/admin/dashboard/courses/actions';
+import { getClasses } from '@/app/admin/dashboard/classes/actions';
+import { getCourses } from '@/app/admin/dashboard/courses/actions';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Skeleton } from '@/components/ui/skeleton';
+import { getAllClassResults, type AllClassResults } from '@/app/admin/dashboard/classes/[id]/results/actions';
 
 const initialState: ResultsImportState = {
     message: null,
@@ -31,6 +34,7 @@ export default function GradeResultsImportForm() {
     const [loading, setLoading] = useState(true);
     const [allCourses, setAllCourses] = useState<Course[]>([]);
     const [allClasses, setAllClasses] = useState<ClassData[]>([]);
+    const [allResults, setAllResults] = useState<AllClassResults>({});
 
     const [selectedGrade, setSelectedGrade] = useState('');
     const [selectedClasses, setSelectedClasses] = useState<ClassData[]>([]);
@@ -45,9 +49,14 @@ export default function GradeResultsImportForm() {
     useEffect(() => {
         const fetchData = async () => {
             setLoading(true);
-            const [courses, classes] = await Promise.all([getCourses(), getClasses()]);
+            const [courses, classes, results] = await Promise.all([
+                getCourses(),
+                getClasses(),
+                getAllClassResults(),
+            ]);
             setAllCourses(courses);
             setAllClasses(classes);
+            setAllResults(results);
             setLoading(false);
         };
         fetchData();
@@ -135,7 +144,7 @@ export default function GradeResultsImportForm() {
         reader.readAsArrayBuffer(file);
     };
 
-    const gradeCodes = useMemo(() => [...new Set(allCourses.map(c => c.courseCode).filter(Boolean))], [allCourses]);
+    const gradeCodes = useMemo(() => [...new Set(allCourses.map(c => c.courseCode).filter(c => c && c.trim() !== ''))], [allCourses]);
     
     const classesForGrade = useMemo(() => {
         if (!selectedGrade) return [];
@@ -171,12 +180,31 @@ export default function GradeResultsImportForm() {
                             <Label>Step 2: Select Classes for Grade {selectedGrade}</Label>
                             <div className="border rounded-md p-4 max-h-60 overflow-y-auto space-y-2">
                                 {classesForGrade.length > 0 ? (
-                                    classesForGrade.map(cls => (
-                                        <div key={cls.id} className="flex items-center space-x-2">
-                                            <Checkbox id={cls.id} onCheckedChange={(checked) => handleClassSelection(cls.id, Boolean(checked))} />
-                                            <Label htmlFor={cls.id} className="font-normal cursor-pointer">#{cls.classIdNumber} - {cls.courseName} ({cls.enrolledStudents.length} students)</Label>
-                                        </div>
-                                    ))
+                                    classesForGrade.map(cls => {
+                                        const classResults = allResults[cls.id] || {};
+                                        const enrolledCount = cls.enrolledStudents.length;
+                                        const capturedCount = Object.keys(classResults).filter(studentId => 
+                                            cls.enrolledStudents.some(s => s.studentId === studentId)
+                                        ).length;
+                                        const isFullyCaptured = enrolledCount > 0 && capturedCount >= enrolledCount;
+
+                                        return (
+                                            <div key={cls.id} className="flex items-center space-x-2">
+                                                <Checkbox id={cls.id} onCheckedChange={(checked) => handleClassSelection(cls.id, Boolean(checked))} />
+                                                <Label htmlFor={cls.id} className="font-normal cursor-pointer flex-1">
+                                                    <div className="flex items-center justify-between w-full">
+                                                        <span>#{cls.classIdNumber} - {cls.courseName} ({cls.enrolledStudents.length} students)</span>
+                                                        {isFullyCaptured && (
+                                                            <span className="flex items-center gap-1.5 text-green-600 ml-2">
+                                                                <CheckCircle className="h-4 w-4" />
+                                                                <span className="text-xs font-medium">Captured</span>
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                </Label>
+                                            </div>
+                                        );
+                                    })
                                 ) : (
                                     <p className="text-sm text-muted-foreground">No classes with enrolled students found for this grade.</p>
                                 )}
