@@ -117,11 +117,11 @@ export default function StudentNameList({ classData, companyDetails, instructor,
                     <div className="w-1/4"></div>
                 </div>
                 
-                <div className="mt-2 text-center">
+                <div className="text-center">
                     <p className="mt-2"><span className="font-bold">from</span> {format(parseISO(classData.startDate), 'dd-MMM-yyyy')} <span className="ml-8"><span className="font-bold">Till</span> {format(parseISO(classData.endDate), 'dd-MMM-yyyy')}</span></p>
                 </div>
 
-                <div className="mt-8 flex justify-between items-center">
+                <div className="mt-4 flex justify-between items-center">
                     <h2 className="text-xl font-bold text-left">NAME LIST</h2>
                 </div>
 
