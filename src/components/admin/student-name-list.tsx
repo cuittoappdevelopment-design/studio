@@ -106,7 +106,7 @@ export default function StudentNameList({ classData, companyDetails, instructor,
                                 <p className="text-xs italic mt-1">Training The Nation</p>
                             </td>
                             <td className="w-3/4 align-top text-center">
-                                <h1 className="font-bold text-2xl" style={{fontFamily: '"Comic Sans MS", cursive, sans-serif'}}>CUITTO TRAINING ACADEMY</h1>
+                                <h1 className="font-bold text-2xl" style={{fontFamily: '"Comic Sans MS", cursive, sans-serif'}}>{companyDetails?.name || 'CUITTO TRAINING ACADEMY'}</h1>
                                 <p className="text-sm">PSIRA REG: {companyDetails?.psiraRegistrationNumber || '329718'}/{companyDetails?.psiraTrainingNumber || 'T366'}</p>
                                 <div className="mt-8 grid grid-cols-2 gap-x-4 text-left">
                                     <p><span className="font-bold">Grade:</span> {classData.courseCode}</p>
