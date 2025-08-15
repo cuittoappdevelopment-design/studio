@@ -9,12 +9,17 @@ import { Download, Loader2, Printer } from 'lucide-react';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 
-import type { CompanyDetails } from '@/app/admin/dashboard/actions';
-import type { ClassData } from '@/app/admin/dashboard/classes/actions';
+import type { UserData } from '@/app/admin/dashboard/actions';
+import type { ClassData, EnrolledStudent } from '@/app/admin/dashboard/classes/actions';
+
+type EnrichedEnrolledStudent = EnrolledStudent & {
+    address?: string;
+    cellNumber?: string;
+}
 
 interface StudentNameListProps {
-    classData: ClassData;
-    companyDetails: CompanyDetails | null;
+    classData: Omit<ClassData, 'enrolledStudents'> & { enrolledStudents: EnrichedEnrolledStudent[] };
+    companyDetails: UserData | null;
     instructor: { name: string } | undefined;
     trainingManager: { name: string } | undefined;
 }
@@ -95,7 +100,6 @@ export default function StudentNameList({ classData, companyDetails, instructor,
                 <div className="flex justify-between items-start mb-4">
                     <div className="w-1/4">
                         {companyDetails?.logoUrl ? (
-                            // eslint-disable-next-line @next/next/no-img-element
                             <img src={companyDetails.logoUrl} alt="Company Logo" className="h-24 w-24 object-contain" />
                         ) : (
                             <Image src="https://placehold.co/100x100.png" alt="Company Logo" width={90} height={90} data-ai-hint="logo africa" />
@@ -113,13 +117,12 @@ export default function StudentNameList({ classData, companyDetails, instructor,
                     <div className="w-1/4"></div>
                 </div>
                 
-                {/* Title and Dates */}
-                <div className="mt-2">
+                <div className="mt-2 text-center">
+                    <p className="mt-2"><span className="font-bold">from</span> {format(parseISO(classData.startDate), 'dd-MMM-yyyy')} <span className="ml-8"><span className="font-bold">Till</span> {format(parseISO(classData.endDate), 'dd-MMM-yyyy')}</span></p>
+                </div>
+
+                <div className="mt-4">
                     <h2 className="text-xl font-bold text-left">NAME LIST</h2>
-                    <div className="text-center -mt-6">
-                        <span><span className="font-bold">from</span> {format(parseISO(classData.startDate), 'dd-MMM-yyyy')}</span>
-                        <span className="ml-8"><span className="font-bold">Till</span> {format(parseISO(classData.endDate), 'dd-MMM-yyyy')}</span>
-                    </div>
                 </div>
 
 
@@ -128,11 +131,11 @@ export default function StudentNameList({ classData, companyDetails, instructor,
                     <thead>
                         <tr className="bg-gray-200">
                             <th className="border border-black p-1 w-[5%]">No.</th>
-                            <th className="border border-black p-1 w-[20%] text-left">Surname</th>
-                            <th className="border border-black p-1 w-[20%] text-left">Names</th>
-                            <th className="border border-black p-1 w-[20%] text-left">Identity Number</th>
-                            <th className="border border-black p-1 w-[15%] text-left">Phone No.</th>
-                            <th className="border border-black p-1 w-[20%] text-left">Address</th>
+                            <th className="border border-black p-1 w-[15%] text-left">Surname</th>
+                            <th className="border border-black p-1 w-[15%] text-left">Names</th>
+                            <th className="border border-black p-1 w-[12%] text-left">Identity Number</th>
+                            <th className="border border-black p-1 w-[12%] text-left">Phone No.</th>
+                            <th className="border border-black p-1 w-[41%] text-left">Address</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -146,8 +149,8 @@ export default function StudentNameList({ classData, companyDetails, instructor,
                                     <td className="border border-black p-1">{surname}</td>
                                     <td className="border border-black p-1">{names}</td>
                                     <td className="border border-black p-1">{student.identityNumber}</td>
-                                    <td className="border border-black p-1"></td>
-                                    <td className="border border-black p-1"></td>
+                                    <td className="border border-black p-1">{student.cellNumber}</td>
+                                    <td className="border border-black p-1">{student.address}</td>
                                 </tr>
                             );
                         })}

@@ -8,13 +8,18 @@ import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
+import { getUsers } from '../../../actions';
+import type { UserData } from '../../../actions';
 
 export default async function ClassNameListPage({ params }: { params: { id: string }}) {
     if (!params.id) {
         return <div>Invalid class ID.</div>;
     }
     
-    const classData = await getClassById(params.id);
+    const [classData, allUsers] = await Promise.all([
+        getClassById(params.id),
+        getUsers(),
+    ]);
     
     if (!classData) {
         return (
@@ -38,14 +43,24 @@ export default async function ClassNameListPage({ params }: { params: { id: stri
     
     const companyDetails = await getCompanyDetails();
     
-    const instructor = { name: classData.instructorName };
-    const trainingManager = { name: classData.trainingManagerName };
+    const instructor = allUsers.find(u => u.id === classData.instructorId);
+    const trainingManager = allUsers.find(u => u.id === classData.trainingManagerId);
+    
+    // Enrich enrolled students with full user data
+    const enrolledStudentsWithDetails = classData.enrolledStudents.map(enrolledStudent => {
+        const fullDetails = allUsers.find(u => u.id === enrolledStudent.studentId);
+        return {
+            ...enrolledStudent,
+            cellNumber: fullDetails?.cellNumber,
+            address: fullDetails?.address,
+        };
+    });
 
     return (
         <div className="bg-muted/40 p-4 sm:p-8 print:bg-white">
             <div className="max-w-4xl mx-auto space-y-8">
                 <StudentNameList
-                    classData={classData}
+                    classData={{ ...classData, enrolledStudents: enrolledStudentsWithDetails }}
                     companyDetails={companyDetails}
                     instructor={instructor}
                     trainingManager={trainingManager}
