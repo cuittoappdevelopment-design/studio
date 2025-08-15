@@ -19,6 +19,7 @@ import {
 import { Label } from '@/components/ui/label';
 import type { ClassData } from '@/app/admin/dashboard/classes/actions';
 import type { Course } from '@/app/admin/dashboard/courses/actions';
+import { getAllClassResults, type AllClassResults } from '@/app/admin/dashboard/classes/[id]/results/actions';
 
 function PageSkeleton() {
     return (
@@ -38,13 +39,20 @@ function PageSkeleton() {
 
 export default function ImportResultsPage() {
     const [allClasses, setAllClasses] = useState<ClassData[]>([]);
+    const [allResults, setAllResults] = useState<AllClassResults>({});
     const [selectedClassId, setSelectedClassId] = useState('');
     const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        getClasses().then(data => {
-            const completedClasses = data.filter(c => {
+        const fetchData = async () => {
+            setLoading(true);
+            const [classesData, resultsData] = await Promise.all([
+                getClasses(),
+                getAllClassResults()
+            ]);
+
+            const completedClasses = classesData.filter(c => {
                 try {
                     return new Date(c.endDate) < new Date();
                 } catch {
@@ -52,8 +60,10 @@ export default function ImportResultsPage() {
                 }
             });
             setAllClasses(completedClasses.sort((a,b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime()));
+            setAllResults(resultsData);
             setLoading(false);
-        });
+        };
+        fetchData();
     }, []);
 
     useEffect(() => {
@@ -107,11 +117,20 @@ export default function ImportResultsPage() {
                             <SelectValue placeholder="Select a class..." />
                         </SelectTrigger>
                         <SelectContent>
-                            {allClasses.map(cls => (
-                                <SelectItem key={cls.id} value={cls.id}>
-                                    #{cls.classIdNumber} - {cls.courseName}
-                                </SelectItem>
-                            ))}
+                            {allClasses.map(cls => {
+                                const classResults = allResults[cls.id] || {};
+                                const enrolledCount = cls.enrolledStudents.length;
+                                const capturedCount = Object.keys(classResults).filter(studentId => 
+                                    cls.enrolledStudents.some(s => s.studentId === studentId)
+                                ).length;
+                                const isFullyCaptured = enrolledCount > 0 && capturedCount >= enrolledCount;
+
+                                return (
+                                    <SelectItem key={cls.id} value={cls.id}>
+                                        #{cls.classIdNumber} - {cls.courseName} {isFullyCaptured && '(Results Captured)'}
+                                    </SelectItem>
+                                );
+                            })}
                         </SelectContent>
                     </Select>
                 </div>
