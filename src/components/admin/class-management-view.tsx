@@ -7,7 +7,7 @@ import EditClassForm from '@/components/admin/edit-class-form';
 import ManageEnrollment from '@/components/admin/manage-enrollment';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { ArrowLeft, Pencil, Users, BookCheck, FileText, UserCheck, Award, FileBadge } from 'lucide-react';
+import { ArrowLeft, Pencil, Users, BookCheck, FileText, UserCheck, Award, FileBadge, ClipboardList } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 import type { ClassData } from '@/app/admin/dashboard/classes/actions';
@@ -118,6 +118,16 @@ export default function ClassManagementView({
                 >
                     <FileText className="mr-4 h-6 w-6" />
                     View Results Summary
+                </Link>
+                 <Link
+                    href={`/admin/dashboard/classes/${classData.id}/roll-sheet`}
+                    className={cn(
+                        buttonVariants({ variant: 'outline' }),
+                        'h-20 text-lg'
+                    )}
+                >
+                    <ClipboardList className="mr-4 h-6 w-6" />
+                    Student Roll Sheet
                 </Link>
                 <Link
                     href={`/admin/dashboard/classes/${classData.id}/psira-submissions`}
