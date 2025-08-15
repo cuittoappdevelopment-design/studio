@@ -81,7 +81,7 @@ export default function StudentNameList({ classData, companyDetails, instructor,
     const emptyRows = Array.from({ length: emptyRowsCount }, (_, i) => i);
     
     const courseReference = `${format(parseISO(classData.startDate), 'yyyyMMdd')} - ${classData.courseCode}`;
-    const instructorFullName = instructor ? `${instructor.firstName || ''} ${instructor.surname || ''}`.trim() : '';
+    const instructorFullName = instructor ? `${instructor.firstName || ''} ${instructor.surname || ''}`.trim() : classData.instructorName;
 
     return (
         <div className="space-y-4">
@@ -118,8 +118,7 @@ export default function StudentNameList({ classData, companyDetails, instructor,
                     <div className="w-1/4"></div>
                 </div>
                 
-                {/* Title and Dates */}
-                <div className="mt-8 flex justify-between items-center">
+                <div className="mt-4 flex justify-between items-center">
                     <h2 className="text-xl font-bold text-left basis-1/3">NAME LIST</h2>
                     <div className="text-center basis-1/3">
                         <span><span className="font-bold">from</span> {format(parseISO(classData.startDate), 'dd-MMM-yyyy')}</span>
@@ -175,16 +174,16 @@ export default function StudentNameList({ classData, companyDetails, instructor,
                     <tbody>
                         <tr>
                             <td className="w-1/3 text-center">
-                                <p className="border-t border-dotted border-black mx-auto w-2/3">{instructorFullName || ''}</p>
-                                <p className="pt-1 font-bold">Instructor</p>
+                                <p className="h-6">{instructorFullName || ''}</p>
+                                <p className="border-t border-dotted border-black mx-auto w-2/3 pt-1 font-bold">Instructor</p>
                             </td>
                             <td className="w-1/3 text-center">
-                                 <p className="border-t border-dotted border-black mx-auto w-2/3"></p>
-                                <p className="pt-1 font-bold">Date</p>
+                                 <p className="h-6"></p>
+                                 <p className="border-t border-dotted border-black mx-auto w-2/3 pt-1 font-bold">Date</p>
                             </td>
                             <td className="w-1/3 text-center">
-                                 <p className="border-t border-dotted border-black mx-auto w-2/3">{trainingManager?.name || ''}</p>
-                                <p className="pt-1 font-bold">Training Manager</p>
+                                 <p className="h-6">{trainingManager?.name || ''}</p>
+                                <p className="border-t border-dotted border-black mx-auto w-2/3 pt-1 font-bold">Training Manager</p>
                             </td>
                         </tr>
                     </tbody>
