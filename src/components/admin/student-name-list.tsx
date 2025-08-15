@@ -20,8 +20,8 @@ type EnrichedEnrolledStudent = EnrolledStudent & {
 interface StudentNameListProps {
     classData: Omit<ClassData, 'enrolledStudents'> & { enrolledStudents: EnrichedEnrolledStudent[] };
     companyDetails: UserData | null;
-    instructor: { name: string } | undefined;
-    trainingManager: { name: string } | undefined;
+    instructor: UserData | undefined;
+    trainingManager: UserData | undefined;
 }
 
 export default function StudentNameList({ classData, companyDetails, instructor, trainingManager }: StudentNameListProps) {
@@ -97,7 +97,7 @@ export default function StudentNameList({ classData, companyDetails, instructor,
                 </Button>
             </div>
             <div ref={pageRef} className="w-[297mm] min-h-[210mm] bg-white p-6 shadow-lg text-black font-sans text-xs">
-                <div className="flex justify-between items-start mb-4">
+                 <div className="flex justify-between items-start mb-4">
                     <div className="w-1/4">
                         {companyDetails?.logoUrl ? (
                             <img src={companyDetails.logoUrl} alt="Company Logo" className="h-24 w-24 object-contain" />
@@ -121,7 +121,7 @@ export default function StudentNameList({ classData, companyDetails, instructor,
                     <p className="mt-2"><span className="font-bold">from</span> {format(parseISO(classData.startDate), 'dd-MMM-yyyy')} <span className="ml-8"><span className="font-bold">Till</span> {format(parseISO(classData.endDate), 'dd-MMM-yyyy')}</span></p>
                 </div>
 
-                <div className="mt-4">
+                <div className="mt-8 flex justify-between items-center">
                     <h2 className="text-xl font-bold text-left">NAME LIST</h2>
                 </div>
 
