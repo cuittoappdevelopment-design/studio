@@ -3,7 +3,8 @@
 
 import { useState, useEffect, useMemo, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { getPsiraFeesPayableHistory, type PsiraFeePayable } from '../actions';
+import { getPsiraFeesPayableHistory } from '../actions';
+import type { PsiraFeePayable } from '../actions';
 import BackButton from '@/components/admin/back-button';
 import { FileBadge } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';

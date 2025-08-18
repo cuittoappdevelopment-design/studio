@@ -4,7 +4,7 @@
 
 import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
-import { doc, getDoc, setDoc, Timestamp, collection, getDocs, writeBatch, updateDoc, deleteField, deleteDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, Timestamp, collection, getDocs, writeBatch, updateDoc, deleteField, deleteDoc, arrayRemove } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
 import { logAction } from '@/lib/logger';
 
@@ -382,19 +382,44 @@ export async function clearStudents(prevState: ActionState, formData: FormData):
     const batch = writeBatch(firestore);
     let count = 0;
 
-    snapshot.docs.forEach((doc) => {
-      const roles = doc.data().roles || [];
+    for (const userDoc of snapshot.docs) {
+      const userData = userDoc.data();
+      const roles = userData.roles || [];
+      
       if (roles.includes('student')) {
-        const newRoles = roles.filter((r: string) => r !== 'student');
-        batch.update(doc.ref, { 
-            roles: newRoles, 
-            studentNumber: deleteField(),
-            address: deleteField(),
-            cellNumber: deleteField()
-        });
+        const updateData: { [key: string]: any } = {
+          roles: arrayRemove('student'),
+          studentNumber: deleteField(),
+        };
+        
+        batch.update(userDoc.ref, updateData);
         count++;
+
+        // Also delete related student data from other collections
+        const studentId = userDoc.id;
+        const classesQuery = collection(firestore, 'classes');
+        const classesSnapshot = await getDocs(classesQuery);
+        for (const classDoc of classesSnapshot.docs) {
+            const classData = classDoc.data();
+            if (classData.enrolledStudents?.some((s: any) => s.studentId === studentId)) {
+                const updatedEnrolledStudents = classData.enrolledStudents.filter((s: any) => s.studentId !== studentId);
+                batch.update(classDoc.ref, { enrolledStudents: updatedEnrolledStudents });
+            }
+        }
+        
+        const paymentsQuery = query(collection(firestore, 'payments'), where('studentId', '==', studentId));
+        const paymentsSnapshot = await getDocs(paymentsQuery);
+        paymentsSnapshot.forEach(doc => batch.delete(doc.ref));
+
+        const resultsQuery = query(collection(firestore, 'classResults'), where('studentId', '==', studentId));
+        const resultsSnapshot = await getDocs(resultsQuery);
+        resultsSnapshot.forEach(doc => batch.delete(doc.ref));
+
+        const payablesQuery = query(collection(firestore, 'accountsPayable'), where('studentId', '==', studentId));
+        const payablesSnapshot = await getDocs(payablesQuery);
+        payablesSnapshot.forEach(doc => batch.delete(doc.ref));
       }
-    });
+    }
 
     if (count === 0) {
       return { message: 'No students found to clear.' };
@@ -405,12 +430,12 @@ export async function clearStudents(prevState: ActionState, formData: FormData):
     await logAction({
         action: 'clear_data',
         user: { id: actorId, email: actorEmail, name: actorName },
-        details: `Cleared ${count} student role(s).`,
+        details: `Cleared ${count} student role(s) and all associated data.`,
     });
 
     revalidatePath('/admin/dashboard/users');
     revalidatePath('/admin/dashboard/students');
-    return { message: `Successfully cleared ${count} students.` };
+    return { message: `Successfully cleared ${count} students and all their associated data.` };
   } catch (e) {
     console.error('Error clearing students:', e);
     return { error: 'An unexpected error occurred while clearing students.' };
@@ -428,22 +453,33 @@ export async function clearEmployees(prevState: ActionState, formData: FormData)
     const batch = writeBatch(firestore);
     let count = 0;
 
-    snapshot.docs.forEach((doc) => {
-      const roles = doc.data().roles || [];
+    for(const userDoc of snapshot.docs) {
+      const userData = userDoc.data();
+      const roles = userData.roles || [];
       if (roles.includes('employee')) {
-        const newRoles = roles.filter((r: string) => r !== 'employee');
-        batch.update(doc.ref, { 
-            roles: newRoles, 
+        const updateData: { [key: string]: any } = {
+            roles: arrayRemove('employee'),
             employeeNumber: deleteField(),
             payrollNumber: deleteField(),
             isInstructor: deleteField(),
             isManager: deleteField(),
             isTrainingManager: deleteField(),
             isClerk: deleteField()
-        });
+        };
+        batch.update(userDoc.ref, updateData);
         count++;
+
+        // Clear from classes where they are instructors or managers
+        const employeeId = userDoc.id;
+        const classesAsInstructorQuery = query(collection(firestore, "classes"), where('instructorId', '==', employeeId));
+        const classesAsInstructorSnap = await getDocs(classesAsInstructorQuery);
+        classesAsInstructorSnap.forEach(doc => batch.update(doc.ref, { instructorId: '', instructorName: 'N/A' }));
+
+        const classesAsManagerQuery = query(collection(firestore, "classes"), where('trainingManagerId', '==', employeeId));
+        const classesAsManagerSnap = await getDocs(classesAsManagerQuery);
+        classesAsManagerSnap.forEach(doc => batch.update(doc.ref, { trainingManagerId: '', trainingManagerName: 'N/A' }));
       }
-    });
+    }
 
     if (count === 0) {
       return { message: 'No employees found to clear.' };
@@ -475,7 +511,7 @@ export async function clearCourseDetails(prevState: ActionState, formData: FormD
 }
 
 export async function clearFinanceHistory(prevState: ActionState, formData: FormData): Promise<ActionState> {
-    return handleClearAction(formData, ['payments', 'refunds', 'psiraSubmissions'], 'Finance History');
+    return handleClearAction(formData, ['payments', 'refunds', 'psiraSubmissions', 'accountsPayable'], 'Finance History');
 }
 
 export async function clearSampleDocs(prevState: ActionState, formData: FormData): Promise<ActionState> {

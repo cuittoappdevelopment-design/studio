@@ -913,3 +913,25 @@ export async function deleteAllocation(paymentId: string, allocationId: string):
         return { error: 'An unexpected error occurred while deleting the allocation.' };
     }
 }
+
+export async function getPsiraFeesPayableHistory(): Promise<PsiraFeePayable[]> {
+    try {
+        const payables = await getAccountsPayable();
+        const psiraPayables = payables.filter(p => p.type === 'PSIRA Fee');
+
+        return psiraPayables.map(p => ({
+            id: p.id,
+            studentId: p.studentId,
+            studentName: p.studentName,
+            studentNumber: p.studentNumber,
+            courseName: p.courseName,
+            classCode: p.classCode,
+            enrolledAt: p.dateGenerated,
+            feeAmount: p.amount,
+        }));
+
+    } catch (e) {
+        console.error('Error fetching PSIRA fees payable:', e);
+        return [];
+    }
+}

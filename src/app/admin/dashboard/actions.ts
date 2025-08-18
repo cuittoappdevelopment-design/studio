@@ -5,7 +5,7 @@
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
-import { collection, query, where, getDocs, addDoc, updateDoc, orderBy, limit, writeBatch, deleteField, doc, deleteDoc, getDoc, arrayUnion } from 'firebase/firestore';
+import { collection, query, where, getDocs, addDoc, updateDoc, orderBy, limit, writeBatch, deleteField, doc, deleteDoc, getDoc, arrayUnion, arrayRemove } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
 import { getCourses } from './courses/actions';
 import { getClasses } from './classes/actions';
@@ -335,48 +335,65 @@ export async function deleteSelectedStudents(studentIds: string[]): Promise<{ me
     }
 
     let deletedCount = 0;
+    let rolesRemovedCount = 0;
     const errors: string[] = [];
 
     for (const studentId of studentIds) {
         try {
             const batch = writeBatch(firestore);
+            const userRef = doc(firestore, 'users', studentId);
+            const userSnap = await getDoc(userRef);
 
-            // 1. Unenroll from all classes
-            const classesRef = collection(firestore, 'classes');
-            const classesSnapshot = await getDocs(query(collection(firestore, "classes"))).then(snap => snap.docs.filter(d => d.data().enrolledStudents.some((s:any) => s.studentId === studentId)));
-            
-            for (const classDoc of classesSnapshot) {
-                const classData = classDoc.data();
-                const updatedEnrolledStudents = classData.enrolledStudents.filter((s: any) => s.studentId !== studentId);
-                batch.update(classDoc.ref, { enrolledStudents: updatedEnrolledStudents });
+            if (!userSnap.exists()) {
+                errors.push(`User ${studentId} not found.`);
+                continue;
             }
 
-            // 2. Delete payment history
+            const userData = userSnap.data();
+            const roles: string[] = userData.roles || [];
+            
+            // --- Shared Data Deletion ---
+            const classesQuery = query(collection(firestore, "classes"), where('enrolledStudents', 'array-contains-any', [{ studentId: studentId }]));
+            const classesSnapshot = await getDocs(classesQuery);
+
+            for (const classDoc of classesSnapshot.docs) {
+                 const updatedStudents = classDoc.data().enrolledStudents.filter((s: any) => s.studentId !== studentId);
+                 batch.update(classDoc.ref, { enrolledStudents: updatedStudents });
+            }
+
             const paymentsRef = collection(firestore, 'payments');
             const paymentsQuery = query(paymentsRef, where('studentId', '==', studentId));
             const paymentsSnapshot = await getDocs(paymentsQuery);
             paymentsSnapshot.forEach(doc => batch.delete(doc.ref));
 
-            // 3. Delete result history
             const resultsRef = collection(firestore, 'classResults');
             const resultsQuery = query(resultsRef, where('studentId', '==', studentId));
             const resultsSnapshot = await getDocs(resultsQuery);
             resultsSnapshot.forEach(doc => batch.delete(doc.ref));
 
-            // 4. Delete Accounts Payable history
             const payablesRef = collection(firestore, 'accountsPayable');
             const payablesQuery = query(payablesRef, where('studentId', '==', studentId));
             const payablesSnapshot = await getDocs(payablesQuery);
             payablesSnapshot.forEach(doc => batch.delete(doc.ref));
-
-            // 5. Delete the user document itself
-            const userRef = doc(firestore, 'users', studentId);
-            batch.delete(userRef);
-
+            
+            // --- Conditional Deletion Logic ---
+            if (roles.includes('employee')) {
+                // If user is also an employee, only remove student role and data
+                batch.update(userRef, {
+                    roles: arrayRemove('student'),
+                    studentNumber: deleteField()
+                });
+                rolesRemovedCount++;
+            } else {
+                // If user is only a student (or student + user), delete the document
+                batch.delete(userRef);
+                deletedCount++;
+            }
+            
             await batch.commit();
-            deletedCount++;
+
         } catch (e: any) {
-            console.error(`Failed to delete student ${studentId}:`, e);
+            console.error(`Failed to process student ${studentId}:`, e);
             errors.push(studentId);
         }
     }
@@ -385,11 +402,15 @@ export async function deleteSelectedStudents(studentIds: string[]): Promise<{ me
     revalidatePath('/admin/dashboard/users');
     revalidatePath('/admin/dashboard/reports/accounts-payable');
 
+    let message = '';
+    if (deletedCount > 0) message += `Successfully deleted ${deletedCount} student account(s). `;
+    if (rolesRemovedCount > 0) message += `Successfully removed student role from ${rolesRemovedCount} employee(s). `;
+    
     if (errors.length > 0) {
-        return { error: `Successfully deleted ${deletedCount} student(s). Failed to delete ${errors.length} student(s).` };
+        return { error: `${message}Failed to process ${errors.length} student(s).` };
     }
 
-    return { message: `Successfully deleted ${deletedCount} student(s) and all their associated data.` };
+    return { message: `${message}All associated data has been removed.` };
 }
 
 
