@@ -28,7 +28,7 @@ import { cn } from '@/lib/utils';
 import type { PsiraReportPrice } from '@/app/admin/dashboard/psira-prices/actions';
 import Link from 'next/link';
 import { Skeleton } from '../ui/skeleton';
-import { format, parseISO, isAfter, addDays } from 'date-fns';
+import { format, parseISO, isAfter, addDays, differenceInSeconds } from 'date-fns';
 import { Combobox } from '../ui/combobox';
 
 function SubmitButton({ disabled }: { disabled?: boolean }) {
@@ -249,29 +249,58 @@ function EnrollmentForm({
 export default function ManageEnrollment({ classData, allStudents, isCompleted, currentPsiraPrice }: { classData: ClassData, allStudents: UserData[], isCompleted: boolean, currentPsiraPrice: PsiraReportPrice | null }) {
     const [isFormVisible, setIsFormVisible] = useState(false);
     const { toast } = useToast();
-    const timerRef = useRef<NodeJS.Timeout | null>(null);
     const router = useRouter();
+    const timerRef = useRef<NodeJS.Timeout | null>(null);
+    const sessionKey = `enrollmentLock_${classData.id}`;
     
     const isPastDayTwo = isAfter(new Date(), addDays(parseISO(classData.startDate), 2));
     const isAutoLocked = !isCompleted && isPastDayTwo;
     const [isLocked, setIsLocked] = useState(classData.isEnrollmentLocked || isAutoLocked);
     const [isSubmittingLock, setIsSubmittingLock] = useState(false);
     const [isTemporarilyUnlocked, setIsTemporarilyUnlocked] = useState(false);
-
+    
     const relockClass = async () => {
         const result = await setEnrollmentLock(classData.id, true);
         if (result.success) {
             setIsLocked(true);
             setIsTemporarilyUnlocked(false);
+            sessionStorage.removeItem(sessionKey);
+            if (timerRef.current) {
+                 clearTimeout(timerRef.current);
+                 timerRef.current = null;
+            }
             toast({ title: 'Auto-Lock Activated', description: 'Enrollment has been automatically locked again.' });
         }
     };
+    
+    useEffect(() => {
+        const unlockTimeStr = sessionStorage.getItem(sessionKey);
+        if (unlockTimeStr) {
+            const unlockTime = parseInt(unlockTimeStr, 10);
+            const elapsed = differenceInSeconds(new Date(), new Date(unlockTime));
+            const remainingTime = 60 - elapsed;
+
+            if (remainingTime > 0) {
+                setIsTemporarilyUnlocked(true);
+                timerRef.current = setTimeout(relockClass, remainingTime * 1000);
+            } else {
+                relockClass();
+            }
+        }
+        
+        return () => {
+            if (timerRef.current) {
+                clearTimeout(timerRef.current);
+            }
+        };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [sessionKey]);
+
 
     const handleLockToggle = async () => {
         setIsSubmittingLock(true);
         const newLockState = !isLocked;
 
-        // Clear any existing timer
         if (timerRef.current) {
             clearTimeout(timerRef.current);
             timerRef.current = null;
@@ -284,11 +313,13 @@ export default function ManageEnrollment({ classData, allStudents, isCompleted, 
             const lockStatusText = newLockState ? 'Locked' : 'Unlocked';
             toast({ title: `Enrollment ${lockStatusText}`, description: `Enrollment for this class is now ${newLockState ? 'closed' : 'open'}.` });
             
-            if (!newLockState) { // If we just unlocked it
-                 setIsTemporarilyUnlocked(true);
+            if (!newLockState) {
+                setIsTemporarilyUnlocked(true);
+                sessionStorage.setItem(sessionKey, Date.now().toString());
                 timerRef.current = setTimeout(relockClass, 60000); // 1 minute
             } else {
                 setIsTemporarilyUnlocked(false);
+                sessionStorage.removeItem(sessionKey);
             }
         } else {
             toast({ variant: 'destructive', title: 'Error', description: result.error });
@@ -296,15 +327,6 @@ export default function ManageEnrollment({ classData, allStudents, isCompleted, 
         setIsSubmittingLock(false);
     };
 
-    useEffect(() => {
-        // Cleanup timer on component unmount
-        return () => {
-            if (timerRef.current) {
-                clearTimeout(timerRef.current);
-            }
-        };
-    }, []);
-    
     const availableStudents = useMemo(() => {
         const enrolledIds = new Set((classData.enrolledStudents || []).map(s => s.studentId));
         return allStudents.filter(student => !enrolledIds.has(student.id));
