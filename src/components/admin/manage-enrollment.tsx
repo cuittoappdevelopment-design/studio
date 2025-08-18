@@ -253,8 +253,10 @@ export default function ManageEnrollment({ classData, allStudents, isCompleted, 
     const timerRef = useRef<NodeJS.Timeout | null>(null);
     const sessionKey = `enrollmentLock_${classData.id}`;
     
-    const isPastDayTwo = isAfter(new Date(), addDays(parseISO(classData.startDate), 2));
-    const isAutoLocked = !isCompleted && isPastDayTwo;
+    const isAutoLocked = useMemo(() => {
+        return !isCompleted && isAfter(new Date(), addDays(parseISO(classData.startDate), 2));
+    }, [isCompleted, classData.startDate]);
+
     const [isLocked, setIsLocked] = useState(classData.isEnrollmentLocked || isAutoLocked);
     const [isSubmittingLock, setIsSubmittingLock] = useState(false);
     const [isTemporarilyUnlocked, setIsTemporarilyUnlocked] = useState(false);
@@ -274,6 +276,10 @@ export default function ManageEnrollment({ classData, allStudents, isCompleted, 
     };
     
     useEffect(() => {
+        if (classData.isEnrollmentLocked && sessionStorage.getItem(sessionKey)) {
+             sessionStorage.removeItem(sessionKey);
+        }
+
         const unlockTimeStr = sessionStorage.getItem(sessionKey);
         if (unlockTimeStr) {
             const unlockTime = parseInt(unlockTimeStr, 10);
@@ -282,7 +288,7 @@ export default function ManageEnrollment({ classData, allStudents, isCompleted, 
 
             if (remainingTime > 0) {
                 setIsTemporarilyUnlocked(true);
-                setIsLocked(false); // Enable controls
+                setIsLocked(false);
                 timerRef.current = setTimeout(relockClass, remainingTime * 1000);
             } else {
                 relockClass();
@@ -295,7 +301,7 @@ export default function ManageEnrollment({ classData, allStudents, isCompleted, 
             }
         };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [sessionKey]);
+    }, [sessionKey, classData.isEnrollmentLocked]);
 
 
     const handleLockToggle = async () => {
