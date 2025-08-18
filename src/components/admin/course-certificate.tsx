@@ -12,13 +12,15 @@ import { Button } from '@/components/ui/button';
 import { Download, Loader2, Printer } from 'lucide-react';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
-import { getUsers, type UserData } from '@/app/admin/dashboard/actions';
+import { type UserData } from '@/app/admin/dashboard/actions';
 
 interface CourseCertificateProps {
     student: EnrolledStudent;
     classData: ClassData;
     course: Course;
     companyDetails: CompanyDetails | null;
+    instructor: UserData | undefined;
+    trainingManager: UserData | undefined;
 }
 
 const getGradeStyles = (courseName: string): {
@@ -36,30 +38,13 @@ const getGradeStyles = (courseName: string): {
 };
 
 
-export default function CourseCertificate({ student, classData, course, companyDetails }: CourseCertificateProps) {
+export default function CourseCertificate({ student, classData, course, companyDetails, instructor, trainingManager }: CourseCertificateProps) {
     const certificateWrapperRef = useRef<HTMLDivElement>(null);
     const certificateContentRef = useRef<HTMLDivElement>(null);
-    const [instructor, setInstructor] = useState<UserData | null>(null);
-    const [trainingManager, setTrainingManager] = useState<UserData | null>(null);
-
+    
     const { borderColorClass, isLandscape } = getGradeStyles(course.name);
     const [isProcessing, setIsProcessing] = useState(false);
     
-    useEffect(() => {
-        const fetchPersonnel = async () => {
-            const allUsers = await getUsers();
-            if (classData.instructorId) {
-                const foundInstructor = allUsers.find(u => u.id === classData.instructorId);
-                setInstructor(foundInstructor || null);
-            }
-            if (classData.trainingManagerId) {
-                const foundManager = allUsers.find(u => u.id === classData.trainingManagerId);
-                setTrainingManager(foundManager || null);
-            }
-        };
-        fetchPersonnel();
-    }, [classData.instructorId, classData.trainingManagerId]);
-
     useLayoutEffect(() => {
         const scaleContent = () => {
             const wrapper = certificateWrapperRef.current;

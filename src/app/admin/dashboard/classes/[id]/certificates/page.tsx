@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { ArrowLeft, AlertCircle } from 'lucide-react';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
+import { getUsers } from '../../../actions';
 
 export default async function ClassCertificatesPage({ params }: { params: { id: string }}) {
     if (!params.id) {
@@ -39,7 +40,12 @@ export default async function ClassCertificatesPage({ params }: { params: { id: 
         );
     }
 
-    const course = await getCourseById(classData.courseId);
+    const [course, companyDetails, allUsers] = await Promise.all([
+        getCourseById(classData.courseId),
+        getCompanyDetails(),
+        getUsers(),
+    ]);
+
     if (!course) {
         return (
             <div className="p-4 md:p-8 max-w-4xl mx-auto">
@@ -58,7 +64,8 @@ export default async function ClassCertificatesPage({ params }: { params: { id: 
         );
     }
     
-    const companyDetails = await getCompanyDetails();
+    const instructor = allUsers.find(u => u.id === classData.instructorId);
+    const trainingManager = allUsers.find(u => u.id === classData.trainingManagerId);
 
     return (
         <div className="bg-muted/40 p-4 sm:p-8 print:bg-white">
@@ -90,6 +97,8 @@ export default async function ClassCertificatesPage({ params }: { params: { id: 
                                     classData={classData}
                                     course={course}
                                     companyDetails={companyDetails}
+                                    instructor={instructor}
+                                    trainingManager={trainingManager}
                                 />
                             </div>
                         ))}
