@@ -83,7 +83,7 @@ function getClassStatus(startDate: string, endDate: string): { text: 'Upcoming' 
 }
 
 
-export default function ViewStudentDetails({ student, paymentHistory, classHistory, allResults, coursesWithPrices, payableHistory, viewMode }: ViewStudentDetailsProps) {
+export default function ViewStudentDetails({ student, paymentHistory = [], classHistory = [], allResults = {}, coursesWithPrices = [], payableHistory = [], viewMode }: ViewStudentDetailsProps) {
     
     const [isSheetViewVisible, setIsSheetViewVisible] = useState(false);
     const [viewingSheetUri, setViewingSheetUri] = useState<string | null>(null);

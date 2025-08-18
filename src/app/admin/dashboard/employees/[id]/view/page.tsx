@@ -111,6 +111,7 @@ export default function ViewEmployeePage() {
             classHistory={[]}
             allResults={{}}
             coursesWithPrices={[]}
+            payableHistory={[]}
             viewMode="admin"
         />
       </div>
