@@ -247,24 +247,58 @@ function EnrollmentForm({
 export default function ManageEnrollment({ classData, allStudents, isCompleted, currentPsiraPrice }: { classData: ClassData, allStudents: UserData[], isCompleted: boolean, currentPsiraPrice: PsiraReportPrice | null }) {
     const [isFormVisible, setIsFormVisible] = useState(false);
     const { toast } = useToast();
+    const timerRef = useRef<NodeJS.Timeout | null>(null);
     
     const isPastDayTwo = isAfter(new Date(), addDays(parseISO(classData.startDate), 2));
     const isAutoLocked = !isCompleted && isPastDayTwo;
     const [isLocked, setIsLocked] = useState(classData.isEnrollmentLocked || isAutoLocked);
     const [isSubmittingLock, setIsSubmittingLock] = useState(false);
+    const [isTemporarilyUnlocked, setIsTemporarilyUnlocked] = useState(false);
 
     const handleLockToggle = async () => {
         setIsSubmittingLock(true);
         const newLockState = !isLocked;
+
+        // Clear any existing timer
+        if (timerRef.current) {
+            clearTimeout(timerRef.current);
+            timerRef.current = null;
+        }
+
         const result = await setEnrollmentLock(classData.id, newLockState);
+        
         if (result.success) {
             setIsLocked(newLockState);
-            toast({ title: `Enrollment ${newLockState ? 'Locked' : 'Unlocked'}`, description: `Enrollment for this class is now ${newLockState ? 'closed' : 'open'}.` });
+            const lockStatusText = newLockState ? 'Locked' : 'Unlocked';
+            toast({ title: `Enrollment ${lockStatusText}`, description: `Enrollment for this class is now ${newLockState ? 'closed' : 'open'}.` });
+            
+            if (!newLockState) { // If we just unlocked it
+                 setIsTemporarilyUnlocked(true);
+                timerRef.current = setTimeout(async () => {
+                    const relockResult = await setEnrollmentLock(classData.id, true);
+                    if (relockResult.success) {
+                        setIsLocked(true);
+                        setIsTemporarilyUnlocked(false);
+                        toast({ title: 'Auto-Lock Activated', description: 'Enrollment has been automatically locked again.' });
+                    }
+                }, 60000); // 1 minute
+            } else {
+                setIsTemporarilyUnlocked(false);
+            }
         } else {
             toast({ variant: 'destructive', title: 'Error', description: result.error });
         }
         setIsSubmittingLock(false);
     };
+
+    useEffect(() => {
+        // Cleanup timer on component unmount
+        return () => {
+            if (timerRef.current) {
+                clearTimeout(timerRef.current);
+            }
+        };
+    }, []);
     
     const availableStudents = useMemo(() => {
         const enrolledIds = new Set((classData.enrolledStudents || []).map(s => s.studentId));
@@ -301,7 +335,7 @@ export default function ManageEnrollment({ classData, allStudents, isCompleted, 
 
             <Separator />
             
-            <CardFooter className="pt-6">
+            <CardFooter className="pt-6 flex-col items-start gap-4">
                 {isFormVisible ? (
                     <div className="w-full space-y-4">
                         <div className="flex justify-between items-center">
@@ -328,6 +362,15 @@ export default function ManageEnrollment({ classData, allStudents, isCompleted, 
                         {isCompleted && <p className="text-sm font-medium text-destructive text-center mt-2">Enrollment is closed for completed classes.</p>}
                         {isLocked && !isCompleted && <p className="text-sm font-medium text-destructive text-center mt-2">Enrollment is locked. Click "Unlock Enrollment" to make changes.</p>}
                     </div>
+                )}
+                 {isTemporarilyUnlocked && (
+                    <Alert variant="default" className="w-full bg-blue-50 border-blue-200 text-blue-800">
+                        <Unlock className="h-4 w-4 !text-blue-600" />
+                        <AlertTitle>Enrollment Temporarily Unlocked</AlertTitle>
+                        <AlertDescription>
+                            This class will automatically re-lock in 1 minute.
+                        </AlertDescription>
+                    </Alert>
                 )}
             </CardFooter>
         </Card>
