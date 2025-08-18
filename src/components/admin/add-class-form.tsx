@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useActionState, useEffect, useRef, useState } from 'react';
@@ -285,7 +286,7 @@ export default function AddClassForm({ courses, instructors, trainingManagers }:
                                 <SelectContent>
                                     {instructors.map((instructor) => (
                                         <SelectItem key={instructor.id} value={instructor.id}>
-                                            {instructor.name}
+                                            {instructor.name} ({instructor.employeeNumber || 'No number'})
                                         </SelectItem>
                                     ))}
                                 </SelectContent>
@@ -303,7 +304,7 @@ export default function AddClassForm({ courses, instructors, trainingManagers }:
                             <SelectContent>
                                 {trainingManagers.map((manager) => (
                                     <SelectItem key={manager.id} value={manager.id}>
-                                        {manager.name}
+                                        {manager.name} ({manager.employeeNumber || 'No number'})
                                     </SelectItem>
                                 ))}
                             </SelectContent>
