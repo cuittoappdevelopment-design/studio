@@ -59,6 +59,8 @@ export default function EditClassForm({ classData, course, instructors, training
   const [classroomNumber, setClassroomNumber] = useState<string>(classData.classroomNumber);
   const [generatedClassCode, setGeneratedClassCode] = useState<string>(classData.classCode);
 
+  const instructor = instructors.find(i => i.id === classData.instructorId);
+  const trainingManager = trainingManagers.find(m => m.id === classData.trainingManagerId);
 
   useEffect(() => {
       if (startDate && (durationWeeks > 0 || durationDays > 0)) {
@@ -132,11 +134,11 @@ export default function EditClassForm({ classData, course, instructors, training
                     </div>
                      <div className="space-y-1 rounded-md border bg-muted p-3">
                         <p className="text-xs text-muted-foreground">Instructor</p>
-                        <p className="font-medium">{classData.instructorName}</p>
+                        <p className="font-medium">{instructor ? `${instructor.name} (${instructor.employeeNumber})` : classData.instructorName}</p>
                     </div>
                      <div className="space-y-1 rounded-md border bg-muted p-3">
                         <p className="text-xs text-muted-foreground">Training Manager</p>
-                        <p className="font-medium">{classData.trainingManagerName}</p>
+                        <p className="font-medium">{trainingManager ? `${trainingManager.name} (${trainingManager.employeeNumber})` : classData.trainingManagerName}</p>
                     </div>
                 </div>
 
@@ -300,7 +302,7 @@ export default function EditClassForm({ classData, course, instructors, training
                         <SelectContent>
                             {instructors.map((instructor) => (
                                 <SelectItem key={instructor.id} value={instructor.id}>
-                                    {instructor.name}
+                                    {instructor.name} ({instructor.employeeNumber || 'No number'})
                                 </SelectItem>
                             ))}
                         </SelectContent>
@@ -318,7 +320,7 @@ export default function EditClassForm({ classData, course, instructors, training
                     <SelectContent>
                         {trainingManagers.map((manager) => (
                             <SelectItem key={manager.id} value={manager.id}>
-                                {manager.name}
+                                {manager.name} ({manager.employeeNumber || 'No number'})
                             </SelectItem>
                         ))}
                     </SelectContent>
