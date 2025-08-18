@@ -609,7 +609,10 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
                 identityNumber: studentData.identityNumber,
                 enrolledAt: new Date().toISOString(),
             };
-            batch.update(classRef, { enrolledStudents: arrayUnion(newEnrolledStudent) });
+            batch.update(classRef, { 
+                enrolledStudents: arrayUnion(newEnrolledStudent),
+                isEnrollmentLocked: true 
+            });
             successMessages.push(classToEnroll.courseName);
 
             await createPayableRecord(batch, studentData, classToEnroll);
@@ -623,7 +626,7 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
         revalidatePath('/admin/dashboard/finance');
         revalidatePath('/admin/dashboard/reports/accounts-payable');
         
-        const finalMessage = `Successfully enrolled student in: ${successMessages.join(', ')}. Payable records created.`;
+        const finalMessage = `Successfully enrolled student in: ${successMessages.join(', ')}. Payable records created. The class(es) have been automatically locked.`;
         return { message: finalMessage };
 
     } catch (e) {
@@ -653,3 +656,4 @@ export async function setEnrollmentLock(classId: string, isLocked: boolean): Pro
 
     
 
+    
