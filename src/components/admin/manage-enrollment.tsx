@@ -6,9 +6,9 @@ import { useFormStatus } from 'react-dom';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
-import { Loader2, UserPlus, AlertCircle, CheckCircle, Trash2, X, FileBadge, Pencil } from 'lucide-react';
+import { Loader2, UserPlus, AlertCircle, CheckCircle, Trash2, X, FileBadge, Pencil, Lock, Unlock } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { enrollStudent, unenrollStudent, getClassesForStudent, type ClassActionState, type ClassData, type EnrolledStudent } from '@/app/admin/dashboard/classes/actions';
+import { enrollStudent, unenrollStudent, getClassesForStudent, type ClassActionState, type ClassData, type EnrolledStudent, setEnrollmentLock } from '@/app/admin/dashboard/classes/actions';
 import type { UserData } from '@/app/admin/dashboard/actions';
 import { useToast } from '@/hooks/use-toast';
 import { Separator } from '../ui/separator';
@@ -27,7 +27,7 @@ import { cn } from '@/lib/utils';
 import type { PsiraReportPrice } from '@/app/admin/dashboard/psira-prices/actions';
 import Link from 'next/link';
 import { Skeleton } from '../ui/skeleton';
-import { format, parseISO } from 'date-fns';
+import { format, parseISO, isAfter, addDays } from 'date-fns';
 import { Combobox } from '../ui/combobox';
 
 function SubmitButton({ disabled }: { disabled?: boolean }) {
@@ -50,7 +50,7 @@ function SubmitButton({ disabled }: { disabled?: boolean }) {
   );
 }
 
-function EnrolledStudentList({ classId, students, isCompleted }: { classId: string, students: EnrolledStudent[], isCompleted: boolean }) {
+function EnrolledStudentList({ classId, students, isCompleted, isLocked }: { classId: string, students: EnrolledStudent[], isCompleted: boolean, isLocked: boolean }) {
     const { toast } = useToast();
 
     const handleUnenroll = async (studentId: string, studentName: string) => {
@@ -78,7 +78,7 @@ function EnrolledStudentList({ classId, students, isCompleted }: { classId: stri
                     </div>
                      <AlertDialog>
                         <AlertDialogTrigger asChild>
-                            <Button variant="outline" size="icon" disabled={isCompleted}>
+                            <Button variant="outline" size="icon" disabled={isCompleted || isLocked}>
                                 <Trash2 className="h-4 w-4" />
                                 <span className="sr-only">Unenroll student</span>
                             </Button>
@@ -246,6 +246,25 @@ function EnrollmentForm({
 
 export default function ManageEnrollment({ classData, allStudents, isCompleted, currentPsiraPrice }: { classData: ClassData, allStudents: UserData[], isCompleted: boolean, currentPsiraPrice: PsiraReportPrice | null }) {
     const [isFormVisible, setIsFormVisible] = useState(false);
+    const { toast } = useToast();
+    
+    const isPastDayTwo = isAfter(new Date(), addDays(parseISO(classData.startDate), 2));
+    const isAutoLocked = !isCompleted && isPastDayTwo;
+    const [isLocked, setIsLocked] = useState(classData.isEnrollmentLocked || isAutoLocked);
+    const [isSubmittingLock, setIsSubmittingLock] = useState(false);
+
+    const handleLockToggle = async () => {
+        setIsSubmittingLock(true);
+        const newLockState = !isLocked;
+        const result = await setEnrollmentLock(classData.id, newLockState);
+        if (result.success) {
+            setIsLocked(newLockState);
+            toast({ title: `Enrollment ${newLockState ? 'Locked' : 'Unlocked'}`, description: `Enrollment for this class is now ${newLockState ? 'closed' : 'open'}.` });
+        } else {
+            toast({ variant: 'destructive', title: 'Error', description: result.error });
+        }
+        setIsSubmittingLock(false);
+    };
     
     const availableStudents = useMemo(() => {
         const enrolledIds = new Set((classData.enrolledStudents || []).map(s => s.studentId));
@@ -261,13 +280,23 @@ export default function ManageEnrollment({ classData, allStudents, isCompleted, 
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Student Enrollment</CardTitle>
-                <CardDescription>
-                    Enrolled: {classData.enrolledStudents?.length || 0} / {classData.classCapacity}
-                </CardDescription>
+                <div className="flex justify-between items-start">
+                    <div>
+                        <CardTitle>Student Enrollment</CardTitle>
+                        <CardDescription>
+                            Enrolled: {classData.enrolledStudents?.length || 0} / {classData.classCapacity}
+                        </CardDescription>
+                    </div>
+                    {!isCompleted && (
+                        <Button variant="outline" onClick={handleLockToggle} disabled={isSubmittingLock}>
+                            {isSubmittingLock ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : isLocked ? <Unlock className="mr-2 h-4 w-4" /> : <Lock className="mr-2 h-4 w-4" />}
+                            {isLocked ? 'Unlock Enrollment' : 'Lock Enrollment'}
+                        </Button>
+                    )}
+                </div>
             </CardHeader>
             <CardContent>
-                <EnrolledStudentList classId={classData.id} students={classData.enrolledStudents || []} isCompleted={isCompleted} />
+                <EnrolledStudentList classId={classData.id} students={classData.enrolledStudents || []} isCompleted={isCompleted} isLocked={isLocked} />
             </CardContent>
 
             <Separator />
@@ -291,12 +320,13 @@ export default function ManageEnrollment({ classData, allStudents, isCompleted, 
                     </div>
                 ) : (
                     <div className="w-full">
-                        <Button onClick={() => setIsFormVisible(true)} disabled={isFull || isCompleted} className="w-full">
+                        <Button onClick={() => setIsFormVisible(true)} disabled={isFull || isCompleted || isLocked} className="w-full">
                             <UserPlus className="mr-2 h-4 w-4" />
                             Enroll New Student
                         </Button>
                         {isFull && !isCompleted && <p className="text-sm font-medium text-destructive text-center mt-2">Class is full.</p>}
                         {isCompleted && <p className="text-sm font-medium text-destructive text-center mt-2">Enrollment is closed for completed classes.</p>}
+                        {isLocked && !isCompleted && <p className="text-sm font-medium text-destructive text-center mt-2">Enrollment is locked. Click "Unlock Enrollment" to make changes.</p>}
                     </div>
                 )}
             </CardFooter>

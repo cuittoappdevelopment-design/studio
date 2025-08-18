@@ -83,6 +83,7 @@ export type ClassData = {
   createdAt: string;
   enrolledStudents: EnrolledStudent[];
   courseCode?: string | null;
+  isEnrollmentLocked: boolean;
 };
 
 export type ClassActionState = {
@@ -174,6 +175,7 @@ export async function addClass(prevState: ClassActionState, formData: FormData):
         endDate: format(endDate, 'yyyy-MM-dd'),
         createdAt: new Date().toISOString(),
         enrolledStudents: [],
+        isEnrollmentLocked: false,
     };
 
     await addDoc(collection(firestore, 'classes'), newClassData);
@@ -200,7 +202,8 @@ export async function getClasses(): Promise<Array<ClassData & { enrolledCount: n
                 classIdNumber: data.classIdNumber ?? 0,
                 enrolledCount: data.enrolledStudents?.length || 0,
                 durationWeeks: data.durationWeeks ?? data.duration ?? 0,
-                dayType: data.dayType ?? 'consecutive'
+                dayType: data.dayType ?? 'consecutive',
+                isEnrollmentLocked: data.isEnrollmentLocked ?? false,
             } as ClassData & { enrolledCount: number };
         });
         return classesList;
@@ -223,7 +226,8 @@ export async function getClassById(id: string): Promise<ClassData | null> {
             classIdNumber: data.classIdNumber ?? 0,
             durationWeeks: data.durationWeeks ?? data.duration ?? 0,
             durationDays: data.durationDays ?? 0,
-            dayType: data.dayType ?? 'consecutive'
+            dayType: data.dayType ?? 'consecutive',
+            isEnrollmentLocked: data.isEnrollmentLocked ?? false,
         } as ClassData;
     } catch (e) {
         console.error('Error fetching class by ID:', e);
@@ -324,6 +328,10 @@ export async function enrollStudent(classId: string, prevState: ClassActionState
         if (!classSnap.exists()) return { error: 'Class not found.' };
         const classData = {id: classSnap.id, ...classSnap.data()} as ClassData;
 
+        if (classData.isEnrollmentLocked) {
+            return { error: 'Enrollment is locked for this class. Please unlock it to make changes.' };
+        }
+
         if ((classData.enrolledStudents?.length || 0) >= classData.classCapacity) {
             return { error: 'Class is already at full capacity.' };
         }
@@ -332,7 +340,6 @@ export async function enrollStudent(classId: string, prevState: ClassActionState
             return { error: 'This student is already enrolled.' };
         }
         
-        // --- Advanced Validation ---
         const studentRef = doc(firestore, 'users', studentId);
         const [studentSnap, studentEnrolledClasses] = await Promise.all([
             getDoc(studentRef),
@@ -342,7 +349,6 @@ export async function enrollStudent(classId: string, prevState: ClassActionState
         if (!studentSnap.exists()) return { error: 'Student not found.' };
         const studentData = { id: studentSnap.id, ...studentSnap.data() } as UserData;
         
-        // Validate schedule conflicts
         for (const enrolledClass of studentEnrolledClasses) {
              const existingInterval = { start: parseISO(enrolledClass.startDate), end: parseISO(enrolledClass.endDate) };
              const newInterval = { start: parseISO(classData.startDate), end: parseISO(classData.endDate) };
@@ -351,7 +357,6 @@ export async function enrollStudent(classId: string, prevState: ClassActionState
              }
         }
         
-        // Validate grade progression
         const gradeSequence = ['E', 'D', 'C', 'B', 'A', 'AR'];
         if (studentEnrolledClasses.length > 0) {
             studentEnrolledClasses.sort((a, b) => parseISO(b.endDate).getTime() - parseISO(a.endDate).getTime());
@@ -369,10 +374,8 @@ export async function enrollStudent(classId: string, prevState: ClassActionState
             }
         }
         
-        // --- Enrollment Logic ---
         const batch = writeBatch(firestore);
 
-        // Add student to class
         const newEnrolledStudent: EnrolledStudent = {
             studentId,
             studentName: studentData.name,
@@ -382,7 +385,6 @@ export async function enrollStudent(classId: string, prevState: ClassActionState
         };
         batch.update(classRef, { enrolledStudents: arrayUnion(newEnrolledStudent) });
         
-        // Create Accounts Payable records
         await createPayableRecord(batch, studentData, classData);
         
         await batch.commit();
@@ -406,27 +408,29 @@ export async function unenrollStudent(classId: string, studentId: string): Promi
     const paymentsRef = collection(firestore, 'payments');
 
     try {
-        const batch = writeBatch(firestore);
-
         const classSnap = await getDoc(classRef);
         if (!classSnap.exists()) {
             throw new Error('Class not found.');
         }
         const classData = classSnap.data() as ClassData;
+        
+        if (classData.isEnrollmentLocked) {
+             return { error: 'Enrollment is locked for this class. Please unlock it to make changes.' };
+        }
+
         const studentToRemove = classData.enrolledStudents?.find(s => s.studentId === studentId);
         if (!studentToRemove) {
             throw new Error('Student is not enrolled in this class.');
         }
         const courseIdToUnallocate = classData.courseId;
 
-        // 1. Delete associated payable records
+        const batch = writeBatch(firestore);
+
         await deletePayablesForClass(batch, classId, studentId);
 
-        // 2. Delete associated class results
         const resultDocRef = doc(firestore, 'classResults', `${classId}_${studentId}`);
         batch.delete(resultDocRef);
 
-        // 3. Handle payment un-allocation and credit back
         const studentPaymentsQuery = query(
             paymentsRef,
             where('studentId', '==', studentId),
@@ -456,7 +460,6 @@ export async function unenrollStudent(classId: string, studentId: string): Promi
                 batch.update(paymentDoc.ref, { courses: updatedAllocations });
             }
         }
-        // Create a new positive payment record to credit the student's account
         if (totalRefundAmount > 0) {
             const creditPaymentData = {
                 studentId,
@@ -476,7 +479,6 @@ export async function unenrollStudent(classId: string, studentId: string): Promi
             batch.set(newPaymentRef, creditPaymentData);
         }
 
-        // 4. Finally, remove student from the class's enrolled list
         batch.update(classRef, { enrolledStudents: arrayRemove(studentToRemove) });
 
         await batch.commit();
@@ -540,7 +542,6 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
         
         const gradeSequence = ['E', 'D', 'C', 'B', 'A', 'AR'];
 
-        // 1. Fetch student's existing classes and the details of the newly selected classes
         const [enrolledClasses, newClassesSnapshots] = await Promise.all([
             getClassesForStudent(studentId),
             Promise.all(classIds.map(id => getDoc(doc(firestore, 'classes', id)))),
@@ -580,7 +581,6 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
                     return { error: `Scheduling conflict: '${currentClass.courseName}' starts before '${previousClass.courseName}' ends.` };
                 }
 
-                // Make these checks robust against missing courseCode on older data
                 const previousGradeCode = previousClass.courseCode?.toUpperCase();
                 const currentGradeCode = currentClass.courseCode?.toUpperCase();
                 
@@ -597,7 +597,6 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
             }
         }
         
-        // --- Transactional Enrollment and Payable Record Creation ---
         const batch = writeBatch(firestore);
         const successMessages: string[] = [];
         
@@ -613,7 +612,6 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
             batch.update(classRef, { enrolledStudents: arrayUnion(newEnrolledStudent) });
             successMessages.push(classToEnroll.courseName);
 
-            // Create payable records for this enrollment
             await createPayableRecord(batch, studentData, classToEnroll);
         }
 
@@ -634,6 +632,22 @@ export async function enrollStudentInClasses(prevState: EnrollmentState, formDat
           return { error: 'Database permission denied.' };
         }
         return { error: 'An unexpected error occurred.' };
+    }
+}
+
+
+export async function setEnrollmentLock(classId: string, isLocked: boolean): Promise<{ success: boolean; error?: string }> {
+    try {
+        const classRef = doc(firestore, 'classes', classId);
+        await updateDoc(classRef, { isEnrollmentLocked: isLocked });
+        revalidatePath(`/admin/dashboard/classes/${classId}`);
+        return { success: true };
+    } catch (e) {
+        console.error('Error setting enrollment lock:', e);
+        if (e instanceof Error) {
+            return { success: false, error: e.message };
+        }
+        return { success: false, error: 'An unexpected error occurred.' };
     }
 }
 

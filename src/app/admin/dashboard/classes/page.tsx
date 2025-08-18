@@ -8,8 +8,8 @@ import { getUsers, type UserData } from '../actions';
 import { getClasses, type ClassData } from './actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { format, parseISO, isBefore, isAfter, endOfDay, getYear, getMonth } from 'date-fns';
-import { Clock, CheckCircle, ArrowRight, FileBadge, Search } from 'lucide-react';
+import { format, parseISO, isBefore, isAfter, endOfDay, getYear, getMonth, addDays } from 'date-fns';
+import { Clock, CheckCircle, ArrowRight, FileBadge, Search, Lock } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -34,19 +34,24 @@ function formatDuration(cls: ClassData): string {
     return `${parts.join(', ')} (${dayTypeLabel})`;
 }
 
-function getStatus(startDate: string, endDate: string): { text: 'Upcoming' | 'Active' | 'Completed'; icon: React.ReactNode; className: string } {
+function getStatus(classData: ClassData): { text: 'Upcoming' | 'Active' | 'Active but Closed' | 'Completed'; icon: React.ReactNode; className: string } {
     const now = new Date();
-    const start = parseISO(startDate);
-    const end = endOfDay(parseISO(endDate));
-    
+    const start = parseISO(classData.startDate);
+    const end = endOfDay(parseISO(classData.endDate));
+    const twoDaysAfterStart = addDays(start, 2);
+
     if (isBefore(now, start)) {
         return { text: 'Upcoming', icon: <Clock className="mr-2 h-4 w-4" />, className: 'bg-yellow-100 text-yellow-800' };
     }
     if (isAfter(now, end)) {
         return { text: 'Completed', icon: <CheckCircle className="mr-2 h-4 w-4" />, className: 'bg-green-100 text-green-800' };
     }
-    return { text: 'Active', icon: <Clock className="mr-2 h-4 w-4" />, className: 'bg-blue-100 text-blue-800' };
+    if (isBefore(now, twoDaysAfterStart)) {
+        return { text: 'Active', icon: <Clock className="mr-2 h-4 w-4" />, className: 'bg-blue-100 text-blue-800' };
+    }
+    return { text: 'Active but Closed', icon: <Lock className="mr-2 h-4 w-4" />, className: 'bg-orange-100 text-orange-800' };
 }
+
 
 function ClassList({ classes, allResults }: { classes: Array<ClassData & { enrolledCount: number }>, allResults: AllClassResults }) {
     if (classes.length === 0) {
@@ -90,7 +95,7 @@ function ClassList({ classes, allResults }: { classes: Array<ClassData & { enrol
                     </TableHeader>
                     <TableBody>
                          {sortedClasses.map((cls) => {
-                            const status = getStatus(cls.startDate, cls.endDate);
+                            const status = getStatus(cls);
                             
                             const classResults = allResults[cls.id] || {};
                             const enrolledStudentIds = new Set(cls.enrolledStudents.map(s => s.studentId));
@@ -343,3 +348,4 @@ export default function ClassManagementPage() {
         </div>
     );
 }
+

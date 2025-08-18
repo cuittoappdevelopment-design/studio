@@ -1,32 +1,37 @@
 
 'use server';
 
-import { getClassById } from '../actions';
+import { getClassById, type ClassData } from '../actions';
 import { getCourseById } from '../../courses/actions';
 import { getUsers } from '../../actions';
 import ClassManagementView from '@/components/admin/class-management-view';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { ArrowLeft, Clock, CheckCircle } from 'lucide-react';
+import { ArrowLeft, Clock, CheckCircle, Lock } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import { isBefore, isAfter, parseISO, endOfDay } from 'date-fns';
+import { isBefore, isAfter, parseISO, endOfDay, addDays } from 'date-fns';
 import BackButton from '@/components/admin/back-button';
 import { getCurrentPsiraReportPrice } from '../../psira-prices/actions';
 
-function getStatus(startDate: string, endDate: string): { text: 'Upcoming' | 'Active' | 'Completed'; icon: React.ReactNode; className: string } {
+function getStatus(classData: ClassData): { text: 'Upcoming' | 'Active' | 'Active but Closed' | 'Completed'; icon: React.ReactNode; className: string } {
     const now = new Date();
-    const start = parseISO(startDate);
-    const end = endOfDay(parseISO(endDate));
-    
+    const start = parseISO(classData.startDate);
+    const end = endOfDay(parseISO(classData.endDate));
+    const twoDaysAfterStart = addDays(start, 2);
+
     if (isBefore(now, start)) {
         return { text: 'Upcoming', icon: <Clock className="mr-2 h-4 w-4" />, className: 'bg-yellow-100 text-yellow-800' };
     }
     if (isAfter(now, end)) {
         return { text: 'Completed', icon: <CheckCircle className="mr-2 h-4 w-4" />, className: 'bg-green-100 text-green-800' };
     }
-    return { text: 'Active', icon: <Clock className="mr-2 h-4 w-4" />, className: 'bg-blue-100 text-blue-800' };
+    if (isBefore(now, twoDaysAfterStart)) {
+        return { text: 'Active', icon: <Clock className="mr-2 h-4 w-4" />, className: 'bg-blue-100 text-blue-800' };
+    }
+    return { text: 'Active but Closed', icon: <Lock className="mr-2 h-4 w-4" />, className: 'bg-orange-100 text-orange-800' };
 }
+
 
 export default async function ManageClassPage({ params }: { params: { id: string }}) {
     if (!params.id) {
@@ -76,7 +81,6 @@ export default async function ManageClassPage({ params }: { params: { id: string
         );
     }
     
-    // Fetch all potential students and instructors
     const [allUsers, currentPsiraPrice] = await Promise.all([
         getUsers(),
         getCurrentPsiraReportPrice()
@@ -86,7 +90,7 @@ export default async function ManageClassPage({ params }: { params: { id: string
     const allInstructors = allUsers.filter(u => u.roles.includes('employee') && u.isInstructor);
     const allTrainingManagers = allUsers.filter(u => u.roles.includes('employee') && u.isTrainingManager);
 
-    const status = getStatus(classData.startDate, classData.endDate);
+    const status = getStatus(classData);
     const isCompleted = status.text === 'Completed';
 
     return (
@@ -121,3 +125,4 @@ export default async function ManageClassPage({ params }: { params: { id: string
         </div>
     );
 }
+
