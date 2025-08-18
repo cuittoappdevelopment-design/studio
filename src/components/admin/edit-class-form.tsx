@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useActionState, useEffect, useState } from 'react';
@@ -6,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Loader2, Save, AlertCircle, CheckCircle, Calendar as CalendarIcon, Pencil } from 'lucide-react';
+import { Loader2, Save, AlertCircle, CheckCircle, Calendar as CalendarIcon, Pencil, Eye, Edit } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { updateClass, type ClassActionState, type ClassData } from '@/app/admin/dashboard/classes/actions';
 import type { UserData } from '@/app/admin/dashboard/actions';
@@ -102,15 +103,43 @@ export default function EditClassForm({ classData, course, instructors, training
 
   if (!isEditing) {
     return (
-        <Card>
-            <CardHeader>
-                <CardTitle>Class Details</CardTitle>
-                <CardDescription>
-                    Review and update the class configuration.
-                </CardDescription>
-            </CardHeader>
-            <CardContent>
-                <p className="text-sm text-muted-foreground">Click the button below to make changes to the class schedule, instructor, capacity, and other details.</p>
+        <Card className="border-none shadow-none">
+            <CardContent className="space-y-4 p-0">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                    <div className="space-y-1 rounded-md border bg-muted p-3">
+                        <p className="text-xs text-muted-foreground">Course</p>
+                        <p className="font-medium">{classData.courseName}</p>
+                    </div>
+                     <div className="space-y-1 rounded-md border bg-muted p-3">
+                        <p className="text-xs text-muted-foreground">Class ID</p>
+                        <p className="font-medium font-mono">#{classData.classIdNumber}</p>
+                    </div>
+                     <div className="space-y-1 rounded-md border bg-muted p-3">
+                        <p className="text-xs text-muted-foreground">Classroom</p>
+                        <p className="font-medium">{classData.classroomNumber}</p>
+                    </div>
+                     <div className="space-y-1 rounded-md border bg-muted p-3">
+                        <p className="text-xs text-muted-foreground">Class Code</p>
+                        <p className="font-medium font-mono">{classData.classCode}</p>
+                    </div>
+                    <div className="space-y-1 rounded-md border bg-muted p-3">
+                        <p className="text-xs text-muted-foreground">Start Date</p>
+                        <p className="font-medium">{format(parseISO(classData.startDate), 'PPP')}</p>
+                    </div>
+                     <div className="space-y-1 rounded-md border bg-muted p-3">
+                        <p className="text-xs text-muted-foreground">End Date</p>
+                        <p className="font-medium">{format(parseISO(classData.endDate), 'PPP')}</p>
+                    </div>
+                     <div className="space-y-1 rounded-md border bg-muted p-3">
+                        <p className="text-xs text-muted-foreground">Instructor</p>
+                        <p className="font-medium">{classData.instructorName}</p>
+                    </div>
+                     <div className="space-y-1 rounded-md border bg-muted p-3">
+                        <p className="text-xs text-muted-foreground">Training Manager</p>
+                        <p className="font-medium">{classData.trainingManagerName}</p>
+                    </div>
+                </div>
+
                  {isCompleted && (
                     <Alert variant="destructive" className="mt-4">
                         <AlertCircle className="h-4 w-4" />
@@ -126,7 +155,7 @@ export default function EditClassForm({ classData, course, instructors, training
                     </Alert>
                 )}
             </CardContent>
-            <CardFooter>
+            <CardFooter className="p-0 pt-4">
                 <Button onClick={() => setIsEditing(true)} disabled={isCompleted}>
                     <Pencil className="mr-2 h-4 w-4" />
                     Edit Details
@@ -137,15 +166,9 @@ export default function EditClassForm({ classData, course, instructors, training
   }
 
   return (
-    <Card>
+    <Card className="border-none shadow-none">
       <form action={formAction}>
-        <CardHeader>
-          <CardTitle>Edit Class Details</CardTitle>
-          <CardDescription>
-            Update the details for this class. The course cannot be changed.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-6">
+        <CardContent className="space-y-6 p-0">
             {state?.error && (
                 <Alert variant="destructive">
                 <AlertCircle className="h-4 w-4" />
@@ -304,7 +327,7 @@ export default function EditClassForm({ classData, course, instructors, training
             </div>
             
         </CardContent>
-        <CardFooter className="flex justify-between">
+        <CardFooter className="justify-between p-0 pt-4">
             <SubmitButton />
             <Button variant="ghost" type="button" onClick={() => setIsEditing(false)}>Cancel</Button>
         </CardFooter>

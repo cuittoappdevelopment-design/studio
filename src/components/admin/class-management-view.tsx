@@ -7,8 +7,10 @@ import EditClassForm from '@/components/admin/edit-class-form';
 import ManageEnrollment from '@/components/admin/manage-enrollment';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { ArrowLeft, Pencil, Users, BookCheck, FileText, UserCheck, Award, FileBadge, ClipboardList, List } from 'lucide-react';
+import { ArrowLeft, Pencil, Users, BookCheck, FileText, UserCheck, Award, FileBadge, ClipboardList, List, Eye } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
+
 
 import type { ClassData } from '@/app/admin/dashboard/classes/actions';
 import type { Course } from '@/app/admin/dashboard/courses/actions';
@@ -34,25 +36,7 @@ export default function ClassManagementView({
     isCompleted,
     currentPsiraPrice,
 }: ClassManagementViewProps) {
-    const [view, setView] = useState<'menu' | 'details' | 'enrollment'>('menu');
-
-    if (view === 'details') {
-        return (
-            <div className="space-y-4">
-                <Button variant="outline" onClick={() => setView('menu')}>
-                    <ArrowLeft className="mr-2 h-4 w-4" />
-                    Back to Menu
-                </Button>
-                <EditClassForm 
-                    classData={classData} 
-                    course={course} 
-                    instructors={allInstructors} 
-                    trainingManagers={allTrainingManagers}
-                    isCompleted={isCompleted} 
-                />
-            </div>
-        );
-    }
+    const [view, setView] = useState<'menu' | 'enrollment'>('menu');
 
     if (view === 'enrollment') {
         return (
@@ -79,10 +63,31 @@ export default function ClassManagementView({
                 <CardDescription>Select an option to manage this class.</CardDescription>
             </CardHeader>
             <CardContent className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                <Button variant="outline" className="h-20 text-lg" onClick={() => setView('details')}>
-                    <Pencil className="mr-4 h-6 w-6" />
-                    Manage Class Details
-                </Button>
+                <Dialog>
+                    <DialogTrigger asChild>
+                        <Button variant="outline" className="h-20 text-lg">
+                            <Eye className="mr-4 h-6 w-6" />
+                            View / Edit Details
+                        </Button>
+                    </DialogTrigger>
+                    <DialogContent className="max-w-3xl">
+                        <DialogHeader>
+                            <DialogTitle>Class Details</DialogTitle>
+                             <DialogDescription>
+                                Review and update the class configuration.
+                            </DialogDescription>
+                        </DialogHeader>
+                        <div className="max-h-[70vh] overflow-y-auto p-1">
+                             <EditClassForm 
+                                classData={classData} 
+                                course={course} 
+                                instructors={allInstructors} 
+                                trainingManagers={allTrainingManagers}
+                                isCompleted={isCompleted} 
+                            />
+                        </div>
+                    </DialogContent>
+                </Dialog>
                 <Button variant="outline" className="h-20 text-lg" onClick={() => setView('enrollment')}>
                     <Users className="mr-4 h-6 w-6" />
                     Manage Student Enrollment
