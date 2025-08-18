@@ -263,7 +263,7 @@ export default function CourseCertificate({ student, classData, course, companyD
                             </div>
                              <div className="absolute bottom-4 left-0 right-0 text-center">
                                 <p className="text-[10px] text-gray-500">
-                                    Certificate no.: {student.studentNumber?.replace(/stu/i, '')} {classData.classIdNumber}
+                                    Certificate no.: {student.studentNumber?.replace(/stu/i, '') || ''} {classData.classIdNumber}
                                 </p>
                             </div>
                         </footer>
