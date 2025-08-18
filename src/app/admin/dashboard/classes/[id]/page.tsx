@@ -14,19 +14,21 @@ import { isBefore, isAfter, parseISO, endOfDay, addDays } from 'date-fns';
 import BackButton from '@/components/admin/back-button';
 import { getCurrentPsiraReportPrice } from '../../psira-prices/actions';
 
-function getStatus(classData: ClassData): { text: 'Upcoming' | 'Active' | 'Completed'; icon: React.ReactNode; className: string } {
+function getStatus(classData: ClassData): { text: 'Upcoming' | 'Active' | 'Completed'; icon: React.ReactNode; className: string; isLocked: boolean; } {
     const now = new Date();
     const start = parseISO(classData.startDate);
     const end = endOfDay(parseISO(classData.endDate));
+    const isPastDayTwo = isAfter(now, addDays(start, 2));
+    const isLocked = classData.isEnrollmentLocked || isPastDayTwo;
 
     if (isBefore(now, start)) {
-        return { text: 'Upcoming', icon: <Clock className="mr-2 h-4 w-4" />, className: 'bg-yellow-100 text-yellow-800' };
+        return { text: 'Upcoming', icon: <Clock className="mr-2 h-4 w-4" />, className: 'bg-yellow-100 text-yellow-800', isLocked: false };
     }
     if (isAfter(now, end)) {
-        return { text: 'Completed', icon: <CheckCircle className="mr-2 h-4 w-4" />, className: 'bg-green-100 text-green-800' };
+        return { text: 'Completed', icon: <CheckCircle className="mr-2 h-4 w-4" />, className: 'bg-green-100 text-green-800', isLocked: true };
     }
     
-    return { text: 'Active', icon: <Clock className="mr-2 h-4 w-4" />, className: 'bg-blue-100 text-blue-800' };
+    return { text: 'Active', icon: <Clock className="mr-2 h-4 w-4" />, className: 'bg-blue-100 text-blue-800', isLocked };
 }
 
 
@@ -102,7 +104,11 @@ export default async function ManageClassPage({ params }: { params: { id: string
                         <h1 className="text-3xl font-bold font-headline">{classData.courseName}</h1>
                         <Badge variant="outline" className="text-lg">#{classData.classIdNumber}</Badge>
                         <Badge variant="secondary" className="text-lg">{classData.classCode}</Badge>
-                        <Badge variant="outline" className={`${status.className} text-lg`}>{status.icon}{status.text}</Badge>
+                        <Badge variant="outline" className={`${status.className} text-lg`}>
+                            {status.icon}
+                            {status.text}
+                            {status.isLocked && <Lock className="ml-2 h-4 w-4" />}
+                        </Badge>
                     </div>
                     <p className="text-muted-foreground mt-1">
                         Manage class details and student enrollment.
