@@ -50,7 +50,7 @@ function SubmitButton({ disabled }: { disabled?: boolean }) {
   );
 }
 
-function EnrolledStudentList({ classId, students, isCompleted, isLocked }: { classId: string, students: EnrolledStudent[], isCompleted: boolean, isLocked: boolean }) {
+function EnrolledStudentList({ classId, students, isCompleted, isLocked, onUnenrollSuccess }: { classId: string, students: EnrolledStudent[], isCompleted: boolean, isLocked: boolean, onUnenrollSuccess: () => void }) {
     const { toast } = useToast();
 
     const handleUnenroll = async (studentId: string, studentName: string) => {
@@ -59,6 +59,7 @@ function EnrolledStudentList({ classId, students, isCompleted, isLocked }: { cla
             toast({ variant: 'destructive', title: 'Error', description: result.error });
         } else {
             toast({ title: 'Success', description: `Unenrolled ${studentName}.` });
+            onUnenrollSuccess();
         }
     }
 
@@ -248,12 +249,22 @@ export default function ManageEnrollment({ classData, allStudents, isCompleted, 
     const [isFormVisible, setIsFormVisible] = useState(false);
     const { toast } = useToast();
     const timerRef = useRef<NodeJS.Timeout | null>(null);
+    const router = useRouter();
     
     const isPastDayTwo = isAfter(new Date(), addDays(parseISO(classData.startDate), 2));
     const isAutoLocked = !isCompleted && isPastDayTwo;
     const [isLocked, setIsLocked] = useState(classData.isEnrollmentLocked || isAutoLocked);
     const [isSubmittingLock, setIsSubmittingLock] = useState(false);
     const [isTemporarilyUnlocked, setIsTemporarilyUnlocked] = useState(false);
+
+    const relockClass = async () => {
+        const result = await setEnrollmentLock(classData.id, true);
+        if (result.success) {
+            setIsLocked(true);
+            setIsTemporarilyUnlocked(false);
+            toast({ title: 'Auto-Lock Activated', description: 'Enrollment has been automatically locked again.' });
+        }
+    };
 
     const handleLockToggle = async () => {
         setIsSubmittingLock(true);
@@ -274,14 +285,7 @@ export default function ManageEnrollment({ classData, allStudents, isCompleted, 
             
             if (!newLockState) { // If we just unlocked it
                  setIsTemporarilyUnlocked(true);
-                timerRef.current = setTimeout(async () => {
-                    const relockResult = await setEnrollmentLock(classData.id, true);
-                    if (relockResult.success) {
-                        setIsLocked(true);
-                        setIsTemporarilyUnlocked(false);
-                        toast({ title: 'Auto-Lock Activated', description: 'Enrollment has been automatically locked again.' });
-                    }
-                }, 60000); // 1 minute
+                timerRef.current = setTimeout(relockClass, 60000); // 1 minute
             } else {
                 setIsTemporarilyUnlocked(false);
             }
@@ -307,8 +311,14 @@ export default function ManageEnrollment({ classData, allStudents, isCompleted, 
 
     const isFull = (classData.enrolledStudents?.length || 0) >= classData.classCapacity;
 
-    const handleSuccess = () => {
+    const handleActionSuccess = () => {
+        if (timerRef.current) {
+            clearTimeout(timerRef.current);
+            timerRef.current = null;
+        }
         setIsFormVisible(false);
+        relockClass();
+        router.refresh();
     };
 
     return (
@@ -330,7 +340,7 @@ export default function ManageEnrollment({ classData, allStudents, isCompleted, 
                 </div>
             </CardHeader>
             <CardContent>
-                <EnrolledStudentList classId={classData.id} students={classData.enrolledStudents || []} isCompleted={isCompleted} isLocked={isLocked} />
+                <EnrolledStudentList classId={classData.id} students={classData.enrolledStudents || []} isCompleted={isCompleted} isLocked={isLocked} onUnenrollSuccess={handleActionSuccess} />
             </CardContent>
 
             <Separator />
@@ -348,7 +358,7 @@ export default function ManageEnrollment({ classData, allStudents, isCompleted, 
                         <EnrollmentForm
                             classData={classData}
                             availableStudents={availableStudents}
-                            onSuccess={handleSuccess}
+                            onSuccess={handleActionSuccess}
                             currentPsiraPrice={currentPsiraPrice}
                         />
                     </div>
