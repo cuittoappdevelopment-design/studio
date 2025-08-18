@@ -150,7 +150,7 @@ export default function StudentRollSheet({ classData, companyDetails, instructor
                     <tbody>
                         {students.map((student, index) => (
                              <tr key={student.studentId}>
-                                <td className="border border-gray-300 px-1 text-center h-4 align-top">{index + 1}</td>
+                                <td className="border border-gray-300 px-1 py-0.5 text-center align-top">{index + 1}</td>
                                 <td className="border border-gray-300 px-1 py-0.5 align-top">{student.studentName.split(' ').pop()}</td>
                                 <td className="border border-gray-300 px-1 py-0.5 align-top">{student.studentName.split(' ').slice(0, -1).join(' ')}</td>
                                 <td className="border border-gray-300 px-1 py-0.5 align-top">{student.identityNumber}</td>
@@ -163,15 +163,15 @@ export default function StudentRollSheet({ classData, companyDetails, instructor
                         ))}
                          {emptyRows.map((_, index) => (
                              <tr key={`empty-${index}`}>
-                                <td className="border border-gray-300 p-1 text-center h-4 align-top">{students.length + index + 1}</td>
-                                <td className="border border-gray-300 p-1 align-top"></td>
-                                <td className="border border-gray-300 p-1 align-top"></td>
-                                <td className="border border-gray-300 p-1 align-top"></td>
-                                <td className="border border-gray-300 p-1 align-top"></td>
-                                <td className="border border-gray-300 p-1 align-top"></td>
-                                <td className="border border-gray-300 p-1 align-top"></td>
-                                <td className="border border-gray-300 p-1 align-top"></td>
-                                <td className="border border-gray-300 p-1 align-top"></td>
+                                <td className="border border-gray-300 px-1 py-0.5 text-center h-4 align-top">{students.length + index + 1}</td>
+                                <td className="border border-gray-300 px-1 py-0.5 align-top"></td>
+                                <td className="border border-gray-300 px-1 py-0.5 align-top"></td>
+                                <td className="border border-gray-300 px-1 py-0.5 align-top"></td>
+                                <td className="border border-gray-300 px-1 py-0.5 align-top"></td>
+                                <td className="border border-gray-300 px-1 py-0.5 align-top"></td>
+                                <td className="border border-gray-300 px-1 py-0.5 align-top"></td>
+                                <td className="border border-gray-300 px-1 py-0.5 align-top"></td>
+                                <td className="border border-gray-300 px-1 py-0.5 align-top"></td>
                             </tr>
                         ))}
                     </tbody>
