@@ -34,11 +34,10 @@ function formatDuration(cls: ClassData): string {
     return `${parts.join(', ')} (${dayTypeLabel})`;
 }
 
-function getStatus(classData: ClassData): { text: 'Upcoming' | 'Active' | 'Active but Closed' | 'Completed'; icon: React.ReactNode; className: string } {
+function getStatus(classData: ClassData): { text: 'Upcoming' | 'Active' | 'Completed'; icon: React.ReactNode; className: string } {
     const now = new Date();
     const start = parseISO(classData.startDate);
     const end = endOfDay(parseISO(classData.endDate));
-    const twoDaysAfterStart = addDays(start, 2);
 
     if (isBefore(now, start)) {
         return { text: 'Upcoming', icon: <Clock className="mr-2 h-4 w-4" />, className: 'bg-yellow-100 text-yellow-800' };
@@ -46,10 +45,7 @@ function getStatus(classData: ClassData): { text: 'Upcoming' | 'Active' | 'Activ
     if (isAfter(now, end)) {
         return { text: 'Completed', icon: <CheckCircle className="mr-2 h-4 w-4" />, className: 'bg-green-100 text-green-800' };
     }
-    if (isBefore(now, twoDaysAfterStart)) {
-        return { text: 'Active', icon: <Clock className="mr-2 h-4 w-4" />, className: 'bg-blue-100 text-blue-800' };
-    }
-    return { text: 'Active but Closed', icon: <Lock className="mr-2 h-4 w-4" />, className: 'bg-orange-100 text-orange-800' };
+    return { text: 'Active', icon: <Clock className="mr-2 h-4 w-4" />, className: 'bg-blue-100 text-blue-800' };
 }
 
 
@@ -348,4 +344,3 @@ export default function ClassManagementPage() {
         </div>
     );
 }
-
