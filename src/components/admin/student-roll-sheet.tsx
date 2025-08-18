@@ -5,12 +5,13 @@ import { useRef, useState } from 'react';
 import Image from 'next/image';
 import { format, parseISO } from 'date-fns';
 import { Button } from '@/components/ui/button';
-import { Download, Loader2, Printer } from 'lucide-react';
+import { Download, Loader2, Printer, ArrowLeft } from 'lucide-react';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 
 import type { CompanyDetails } from '@/app/admin/dashboard/actions';
 import type { ClassData } from '@/app/admin/dashboard/classes/actions';
+import Link from 'next/link';
 
 interface StudentRollSheetProps {
     classData: ClassData;
@@ -79,17 +80,25 @@ export default function StudentRollSheet({ classData, companyDetails, instructor
 
     return (
         <div className="space-y-4">
-            <div className="flex justify-end gap-2 print-hidden">
-                 <Button onClick={handleDownload} variant="outline" size="sm" disabled={isProcessing}>
-                    {isProcessing ? (
-                        <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Processing...</>
-                    ) : (
-                        <><Download className="mr-2 h-4 w-4" />Download</>
-                    )}
+             <div className="flex justify-between items-center print-hidden">
+                <Button asChild variant="outline">
+                    <Link href={`/admin/dashboard/classes/${classData.id}`}>
+                        <ArrowLeft className="mr-2 h-4 w-4" />
+                        Back to Class
+                    </Link>
                 </Button>
-                <Button onClick={handlePrint} variant="outline" size="sm">
-                    <Printer className="mr-2 h-4 w-4" />Print
-                </Button>
+                <div className="flex justify-end gap-2">
+                    <Button onClick={handleDownload} variant="outline" size="sm" disabled={isProcessing}>
+                        {isProcessing ? (
+                            <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Processing...</>
+                        ) : (
+                            <><Download className="mr-2 h-4 w-4" />Download</>
+                        )}
+                    </Button>
+                    <Button onClick={handlePrint} variant="outline" size="sm">
+                        <Printer className="mr-2 h-4 w-4" />Print
+                    </Button>
+                </div>
             </div>
             <div ref={pageRef} className="w-[297mm] h-[210mm] bg-white px-6 py-2 shadow-lg text-black font-sans text-xs">
                  <div className="flex justify-between items-start mb-4">
@@ -141,28 +150,28 @@ export default function StudentRollSheet({ classData, companyDetails, instructor
                     <tbody>
                         {students.map((student, index) => (
                              <tr key={student.studentId}>
-                                <td className="border border-gray-300 px-1 text-center h-4">{index + 1}</td>
-                                <td className="border border-gray-300 px-1">{student.studentName.split(' ').pop()}</td>
-                                <td className="border border-gray-300 px-1">{student.studentName.split(' ').slice(0, -1).join(' ')}</td>
-                                <td className="border border-gray-300 px-1">{student.identityNumber}</td>
-                                <td className="border border-gray-300 px-1"></td>
-                                <td className="border border-gray-300 px-1"></td>
-                                <td className="border border-gray-300 px-1"></td>
-                                <td className="border border-gray-300 px-1"></td>
-                                <td className="border border-gray-300 px-1"></td>
+                                <td className="border border-gray-300 px-1 text-center h-4 align-top">{index + 1}</td>
+                                <td className="border border-gray-300 px-1 py-0.5 align-top">{student.studentName.split(' ').pop()}</td>
+                                <td className="border border-gray-300 px-1 py-0.5 align-top">{student.studentName.split(' ').slice(0, -1).join(' ')}</td>
+                                <td className="border border-gray-300 px-1 py-0.5 align-top">{student.identityNumber}</td>
+                                <td className="border border-gray-300 px-1 py-0.5 align-top"></td>
+                                <td className="border border-gray-300 px-1 py-0.5 align-top"></td>
+                                <td className="border border-gray-300 px-1 py-0.5 align-top"></td>
+                                <td className="border border-gray-300 px-1 py-0.5 align-top"></td>
+                                <td className="border border-gray-300 px-1 py-0.5 align-top"></td>
                             </tr>
                         ))}
                          {emptyRows.map((_, index) => (
                              <tr key={`empty-${index}`}>
-                                <td className="border border-gray-300 p-1 text-center h-4">{students.length + index + 1}</td>
-                                <td className="border border-gray-300 p-1"></td>
-                                <td className="border border-gray-300 p-1"></td>
-                                <td className="border border-gray-300 p-1"></td>
-                                <td className="border border-gray-300 p-1"></td>
-                                <td className="border border-gray-300 p-1"></td>
-                                <td className="border border-gray-300 p-1"></td>
-                                <td className="border border-gray-300 p-1"></td>
-                                <td className="border border-gray-300 p-1"></td>
+                                <td className="border border-gray-300 p-1 text-center h-4 align-top">{students.length + index + 1}</td>
+                                <td className="border border-gray-300 p-1 align-top"></td>
+                                <td className="border border-gray-300 p-1 align-top"></td>
+                                <td className="border border-gray-300 p-1 align-top"></td>
+                                <td className="border border-gray-300 p-1 align-top"></td>
+                                <td className="border border-gray-300 p-1 align-top"></td>
+                                <td className="border border-gray-300 p-1 align-top"></td>
+                                <td className="border border-gray-300 p-1 align-top"></td>
+                                <td className="border border-gray-300 p-1 align-top"></td>
                             </tr>
                         ))}
                     </tbody>
