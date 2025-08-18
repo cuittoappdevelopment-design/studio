@@ -213,7 +213,7 @@ export default function CourseCertificate({ student, classData, course, companyD
                             <p className="text-sm tracking-widest" style={{fontFamily: 'sans-serif'}}>ID. NO.</p>
                             
                             <p className="text-lg pt-2" style={{fontFamily: 'sans-serif'}}>Successfully completed a Security Officers Course</p>
-                            <h3 className="text-4xl font-bold italic">{course.name}</h3>
+                            <h3 className="text-4xl font-bold italic py-4">{course.name}</h3>
 
                             <div className="grid grid-cols-2 gap-x-8 pt-2 w-full max-w-md">
                                 <div className="flex items-baseline gap-2">
@@ -227,7 +227,7 @@ export default function CourseCertificate({ student, classData, course, companyD
                             </div>
                              <div className="pt-4 w-full">
                                 <p className="text-lg italic mb-2">Subjects</p>
-                                <div className="grid grid-cols-2 gap-x-8 text-left w-full max-w-lg mx-auto" style={{fontFamily: '"Comic Sans MS", cursive, sans-serif', fontSize: '15px'}}>
+                                <div className="grid grid-cols-2 gap-x-16 text-left w-full max-w-lg mx-auto" style={{fontFamily: '"Comic Sans MS", cursive, sans-serif', fontSize: '15px'}}>
                                     <ul className="space-y-1">
                                         {(course.modules || []).slice(0, Math.ceil((course.modules || []).length / 2)).map(module => (
                                             <li key={module.id}>{module.name}</li>
