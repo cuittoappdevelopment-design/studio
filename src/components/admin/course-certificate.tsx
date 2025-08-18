@@ -205,7 +205,7 @@ export default function CourseCertificate({ student, classData, course, companyD
                             </div>
                         </header>
 
-                        <main className="flex flex-1 flex-col items-center justify-center space-y-3 pb-8">
+                        <main className="flex flex-1 flex-col items-center justify-center space-y-3">
                             <p className="text-lg" style={{fontFamily: 'Calibri, sans-serif', fontSize: '21px'}}>This is to certify that</p>
                             <p className="text-lg font-bold" style={{fontFamily: 'sans-serif'}}>that</p>
                             <h2 className="text-2xl font-semibold">{student.studentName}</h2>
@@ -225,16 +225,15 @@ export default function CourseCertificate({ student, classData, course, companyD
                                     <p>{format(parseISO(classData.endDate), 'dd MMMM yyyy')}</p>
                                 </div>
                             </div>
-                            
-                            <div className="pt-4 w-full">
+                             <div className="pt-4 w-full">
                                 <p className="text-lg italic mb-2">Subjects</p>
-                                <div className="grid grid-cols-2 text-left w-full max-w-lg mx-auto" style={{fontFamily: '"Comic Sans MS", cursive, sans-serif', fontSize: '15px'}}>
+                                <div className="grid grid-cols-2 gap-x-8 text-left w-full max-w-lg mx-auto" style={{fontFamily: '"Comic Sans MS", cursive, sans-serif', fontSize: '15px'}}>
                                     <ul className="space-y-1">
                                         {(course.modules || []).slice(0, Math.ceil((course.modules || []).length / 2)).map(module => (
                                             <li key={module.id}>{module.name}</li>
                                         ))}
                                     </ul>
-                                    <ul className="space-y-1 pl-4">
+                                    <ul className="space-y-1">
                                     {(course.modules || []).slice(Math.ceil((course.modules || []).length / 2)).map(module => (
                                             <li key={module.id}>{module.name}</li>
                                         ))}
