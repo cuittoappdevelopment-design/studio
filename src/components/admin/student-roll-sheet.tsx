@@ -141,15 +141,15 @@ export default function StudentRollSheet({ classData, companyDetails, instructor
                     <tbody>
                         {students.map((student, index) => (
                              <tr key={student.studentId}>
-                                <td className="border border-gray-300 px-1 py-0 text-center h-4">{index + 1}</td>
-                                <td className="border border-gray-300 px-1 py-0">{student.studentName.split(' ').pop()}</td>
-                                <td className="border border-gray-300 px-1 py-0">{student.studentName.split(' ').slice(0, -1).join(' ')}</td>
-                                <td className="border border-gray-300 px-1 py-0">{student.identityNumber}</td>
-                                <td className="border border-gray-300 px-1 py-0"></td>
-                                <td className="border border-gray-300 px-1 py-0"></td>
-                                <td className="border border-gray-300 px-1 py-0"></td>
-                                <td className="border border-gray-300 px-1 py-0"></td>
-                                <td className="border border-gray-300 px-1 py-0"></td>
+                                <td className="border border-gray-300 px-1 text-center h-4">{index + 1}</td>
+                                <td className="border border-gray-300 px-1">{student.studentName.split(' ').pop()}</td>
+                                <td className="border border-gray-300 px-1">{student.studentName.split(' ').slice(0, -1).join(' ')}</td>
+                                <td className="border border-gray-300 px-1">{student.identityNumber}</td>
+                                <td className="border border-gray-300 px-1"></td>
+                                <td className="border border-gray-300 px-1"></td>
+                                <td className="border border-gray-300 px-1"></td>
+                                <td className="border border-gray-300 px-1"></td>
+                                <td className="border border-gray-300 px-1"></td>
                             </tr>
                         ))}
                          {emptyRows.map((_, index) => (

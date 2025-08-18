@@ -149,23 +149,23 @@ export default function StudentNameList({ classData, companyDetails, instructor,
                             const names = nameParts.join(' ');
                             return (
                                 <tr key={student.studentId}>
-                                    <td className="border border-gray-300 px-1 py-0 text-center h-4">{index + 1}</td>
-                                    <td className="border border-gray-300 px-1 py-0">{surname}</td>
-                                    <td className="border border-gray-300 px-1 py-0">{names}</td>
-                                    <td className="border border-gray-300 px-1 py-0">{student.identityNumber}</td>
-                                    <td className="border border-gray-300 px-1 py-0">{student.cellNumber}</td>
-                                    <td className="border border-gray-300 px-1 py-0">{student.address}</td>
+                                    <td className="border border-gray-300 px-1 text-center h-4">{index + 1}</td>
+                                    <td className="border border-gray-300 px-1">{surname}</td>
+                                    <td className="border border-gray-300 px-1">{names}</td>
+                                    <td className="border border-gray-300 px-1">{student.identityNumber}</td>
+                                    <td className="border border-gray-300 px-1">{student.cellNumber}</td>
+                                    <td className="border border-gray-300 px-1">{student.address}</td>
                                 </tr>
                             );
                         })}
                          {emptyRows.map((_, index) => (
                              <tr key={`empty-${index}`}>
-                                <td className="border border-gray-300 px-1 py-0 text-center h-4">{students.length + index + 1}</td>
-                                <td className="border border-gray-300 px-1 py-0"></td>
-                                <td className="border border-gray-300 px-1 py-0"></td>
-                                <td className="border border-gray-300 px-1 py-0"></td>
-                                <td className="border border-gray-300 px-1 py-0"></td>
-                                <td className="border border-gray-300 px-1 py-0"></td>
+                                <td className="border border-gray-300 px-1 text-center h-4">{students.length + index + 1}</td>
+                                <td className="border border-gray-300 px-1"></td>
+                                <td className="border border-gray-300 px-1"></td>
+                                <td className="border border-gray-300 px-1"></td>
+                                <td className="border border-gray-300 px-1"></td>
+                                <td className="border border-gray-300 px-1"></td>
                             </tr>
                         ))}
                     </tbody>
