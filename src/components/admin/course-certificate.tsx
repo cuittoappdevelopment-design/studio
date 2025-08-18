@@ -205,7 +205,7 @@ export default function CourseCertificate({ student, classData, course, companyD
                             </div>
                         </header>
 
-                        <main className="flex flex-1 flex-col items-center justify-center space-y-3 pb-8">
+                        <main className="flex flex-1 flex-col items-center justify-center space-y-3 pb-24">
                             <p className="text-lg" style={{fontFamily: 'Calibri, sans-serif', fontSize: '21px'}}>This is to certify that</p>
                             <p className="text-lg font-bold" style={{fontFamily: 'sans-serif'}}>that</p>
                             <h2 className="text-2xl font-semibold">{student.studentName}</h2>
@@ -243,18 +243,23 @@ export default function CourseCertificate({ student, classData, course, companyD
                         </main>
                         
                         <footer className="w-full mt-auto">
-                            <div className="grid grid-cols-3 mt-[-60px] text-sm" style={{fontFamily: 'sans-serif'}}>
-                                <div className="text-left pl-12">
-                                    <div className="border-t border-dotted border-black w-3/4"></div>
+                            <div className="grid grid-cols-3 text-sm" style={{fontFamily: 'sans-serif'}}>
+                                <div className="text-center">
+                                    <div className="border-t border-dotted border-black w-3/4 mx-auto"></div>
                                     <p className="pt-1">Instructor</p>
                                     <p>Psira No. {instructor?.psiraNumber || ''}</p>
                                 </div>
                                 <div></div>
-                                <div className="text-right pr-12">
-                                    <div className="border-t border-dotted border-black w-3/4 ml-auto"></div>
+                                <div className="text-center">
+                                    <div className="border-t border-dotted border-black w-3/4 mx-auto"></div>
                                     <p className="pt-1">Training Manager</p>
                                     <p>Psira No.</p>
                                 </div>
+                            </div>
+                             <div className="absolute bottom-4 left-0 right-0 text-center">
+                                <p className="text-[10px] text-gray-500">
+                                    Certificate no.: {student.studentNumber?.replace(/stu/i, '')} {classData.classIdNumber}
+                                </p>
                             </div>
                         </footer>
                     </div>
