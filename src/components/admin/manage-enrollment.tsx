@@ -282,6 +282,7 @@ export default function ManageEnrollment({ classData, allStudents, isCompleted, 
 
             if (remainingTime > 0) {
                 setIsTemporarilyUnlocked(true);
+                setIsLocked(false); // Enable controls
                 timerRef.current = setTimeout(relockClass, remainingTime * 1000);
             } else {
                 relockClass();
