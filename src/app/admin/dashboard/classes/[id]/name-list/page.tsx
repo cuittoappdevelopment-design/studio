@@ -60,6 +60,14 @@ export default async function ClassNameListPage({ params }: { params: { id: stri
     return (
         <div className="bg-muted/40 p-4 sm:p-8 print:bg-white">
             <div className="max-w-4xl mx-auto space-y-8">
+                <div className="print:hidden mb-4">
+                    <Button asChild variant="outline">
+                        <Link href={`/admin/dashboard/classes/${classData.id}`}>
+                            <ArrowLeft className="mr-2 h-4 w-4" />
+                            Back to Class
+                        </Link>
+                    </Button>
+                </div>
                 <StudentNameList
                     classData={{ ...classData, enrolledStudents: enrolledStudentsWithDetails }}
                     companyDetails={companyDetails}
