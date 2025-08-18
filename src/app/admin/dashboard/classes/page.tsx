@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -34,18 +35,20 @@ function formatDuration(cls: ClassData): string {
     return `${parts.join(', ')} (${dayTypeLabel})`;
 }
 
-function getStatus(classData: ClassData): { text: 'Upcoming' | 'Active' | 'Completed'; icon: React.ReactNode; className: string } {
+function getStatus(classData: ClassData): { text: 'Upcoming' | 'Active' | 'Completed'; icon: React.ReactNode; className: string; isLocked: boolean } {
     const now = new Date();
     const start = parseISO(classData.startDate);
     const end = endOfDay(parseISO(classData.endDate));
+    const isPastDayTwo = isAfter(now, addDays(start, 2));
+    const isLocked = classData.isEnrollmentLocked || isPastDayTwo;
 
     if (isBefore(now, start)) {
-        return { text: 'Upcoming', icon: <Clock className="mr-2 h-4 w-4" />, className: 'bg-yellow-100 text-yellow-800' };
+        return { text: 'Upcoming', icon: <Clock className="mr-2 h-4 w-4" />, className: 'bg-yellow-100 text-yellow-800', isLocked: false };
     }
     if (isAfter(now, end)) {
-        return { text: 'Completed', icon: <CheckCircle className="mr-2 h-4 w-4" />, className: 'bg-green-100 text-green-800' };
+        return { text: 'Completed', icon: <CheckCircle className="mr-2 h-4 w-4" />, className: 'bg-green-100 text-green-800', isLocked: true };
     }
-    return { text: 'Active', icon: <Clock className="mr-2 h-4 w-4" />, className: 'bg-blue-100 text-blue-800' };
+    return { text: 'Active', icon: <Clock className="mr-2 h-4 w-4" />, className: 'bg-blue-100 text-blue-800', isLocked };
 }
 
 
@@ -131,7 +134,11 @@ function ClassList({ classes, allResults }: { classes: Array<ClassData & { enrol
                                         <div className="text-sm text-muted-foreground">{formatDuration(cls)}</div>
                                     </TableCell>
                                     <TableCell>
-                                        <Badge variant="outline" className={status.className}>{status.icon}{status.text}</Badge>
+                                        <Badge variant="outline" className={status.className}>
+                                            {status.icon}
+                                            {status.text}
+                                            {status.isLocked && <Lock className="ml-2 h-4 w-4" />}
+                                        </Badge>
                                     </TableCell>
                                     <TableCell className="text-center">
                                         {cls.enrolledCount} / {cls.classCapacity}
