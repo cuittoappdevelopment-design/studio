@@ -45,8 +45,6 @@ export default function CourseCertificate({ student, classData, course, companyD
     const { borderColorClass, isLandscape } = getGradeStyles(course.name);
     const [isProcessing, setIsProcessing] = useState(false);
     
-    const certificateNumber = `CERT-${classData.classIdNumber}-${student.studentNumber?.replace(/stu/i, '')}-${parseISO(classData.endDate).getFullYear()}`;
-
     useEffect(() => {
         const fetchPersonnel = async () => {
             const allUsers = await getUsers();
@@ -210,7 +208,7 @@ export default function CourseCertificate({ student, classData, course, companyD
                             </div>
                         </header>
 
-                        <main className="flex flex-1 flex-col items-center justify-center space-y-3 pb-8">
+                        <main className="flex flex-1 flex-col items-center justify-center space-y-3 pb-8 pt-4">
                             <p className="text-lg" style={{fontFamily: 'Calibri, sans-serif', fontSize: '21px'}}>This is to certify that</p>
                             <p className="text-lg font-bold" style={{fontFamily: 'sans-serif'}}>that</p>
                             <h2 className="text-2xl font-semibold">{student.studentName}</h2>
@@ -249,21 +247,21 @@ export default function CourseCertificate({ student, classData, course, companyD
                         
                         <footer className="w-full mt-auto">
                             <div className="grid grid-cols-3 text-sm" style={{fontFamily: 'sans-serif'}}>
-                                <div className="text-center mx-auto" style={{width: '120px'}}>
-                                    <div className="border-t border-dotted border-black"></div>
-                                    <p className="pt-1">Instructor</p>
+                                <div className="text-center mx-auto" style={{width: '200px'}}>
+                                    <div className="h-10"></div>
+                                    <p className="border-t border-dotted border-black pt-1">Instructor</p>
                                     <p>Psira No. {instructor?.psiraNumber || ''}</p>
                                 </div>
                                 <div></div>
-                                <div className="text-center mx-auto" style={{width: '120px'}}>
-                                    <div className="border-t border-dotted border-black"></div>
-                                    <p className="pt-1">Training Manager</p>
+                                <div className="text-center mx-auto" style={{width: '200px'}}>
+                                    <div className="h-10"></div>
+                                    <p className="border-t border-dotted border-black pt-1">Training Manager</p>
                                     <p>Psira No. {trainingManager?.psiraNumber || ''}</p>
                                 </div>
                             </div>
                              <div className="absolute bottom-4 left-0 right-0 text-center">
                                 <p className="text-[10px] text-gray-500">
-                                    Certificate no.: {certificateNumber}
+                                    Certificate no.: {student.studentNumber?.replace(/stu/i, '')} {classData.classIdNumber}
                                 </p>
                             </div>
                         </footer>
