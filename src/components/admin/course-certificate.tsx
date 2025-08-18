@@ -40,22 +40,27 @@ export default function CourseCertificate({ student, classData, course, companyD
     const certificateWrapperRef = useRef<HTMLDivElement>(null);
     const certificateContentRef = useRef<HTMLDivElement>(null);
     const [instructor, setInstructor] = useState<UserData | null>(null);
+    const [trainingManager, setTrainingManager] = useState<UserData | null>(null);
 
     const { borderColorClass, isLandscape } = getGradeStyles(course.name);
     const [isProcessing, setIsProcessing] = useState(false);
     
-    const certificateNumber = `CERT-${classData.classIdNumber}-${student.studentNumber}-${parseISO(classData.endDate).getFullYear()}`;
+    const certificateNumber = `CERT-${classData.classIdNumber}-${student.studentNumber?.replace(/stu/i, '')}-${parseISO(classData.endDate).getFullYear()}`;
 
     useEffect(() => {
-        const fetchInstructor = async () => {
+        const fetchPersonnel = async () => {
+            const allUsers = await getUsers();
             if (classData.instructorId) {
-                const allUsers = await getUsers();
                 const foundInstructor = allUsers.find(u => u.id === classData.instructorId);
                 setInstructor(foundInstructor || null);
             }
+            if (classData.trainingManagerId) {
+                const foundManager = allUsers.find(u => u.id === classData.trainingManagerId);
+                setTrainingManager(foundManager || null);
+            }
         };
-        fetchInstructor();
-    }, [classData.instructorId]);
+        fetchPersonnel();
+    }, [classData.instructorId, classData.trainingManagerId]);
 
     useLayoutEffect(() => {
         const scaleContent = () => {
@@ -205,7 +210,7 @@ export default function CourseCertificate({ student, classData, course, companyD
                             </div>
                         </header>
 
-                        <main className="flex flex-1 flex-col items-center justify-center space-y-3 pb-24">
+                        <main className="flex flex-1 flex-col items-center justify-center space-y-3 pb-[100px]">
                             <p className="text-lg" style={{fontFamily: 'Calibri, sans-serif', fontSize: '21px'}}>This is to certify that</p>
                             <p className="text-lg font-bold" style={{fontFamily: 'sans-serif'}}>that</p>
                             <h2 className="text-2xl font-semibold">{student.studentName}</h2>
@@ -213,9 +218,9 @@ export default function CourseCertificate({ student, classData, course, companyD
                             <p className="text-sm tracking-widest" style={{fontFamily: 'sans-serif'}}>ID. NO.</p>
                             
                             <p className="text-lg pt-2" style={{fontFamily: 'sans-serif'}}>Successfully completed a Security Officers Course</p>
-                            <h3 className="text-4xl font-bold italic py-10">{course.name}</h3>
+                            <h3 className="text-4xl font-bold italic py-8">{course.name}</h3>
 
-                             <div className="grid grid-cols-2 gap-x-8 w-full max-w-lg">
+                             <div className="grid grid-cols-2 gap-x-28 w-full max-w-lg mb-4">
                                 <div className="flex items-baseline gap-2">
                                     <p className="font-bold text-lg" style={{fontFamily: 'sans-serif'}}>From:</p>
                                     <p>{format(parseISO(classData.startDate), 'dd MMMM yyyy')}</p>
@@ -244,21 +249,21 @@ export default function CourseCertificate({ student, classData, course, companyD
                         
                         <footer className="w-full mt-auto">
                             <div className="grid grid-cols-3 text-sm" style={{fontFamily: 'sans-serif'}}>
-                                <div className="text-center">
-                                    <div className="border-t border-dotted border-black w-3/4 mx-auto"></div>
+                                <div className="text-center w-2/3 mx-auto">
+                                    <div className="border-t border-dotted border-black"></div>
                                     <p className="pt-1">Instructor</p>
                                     <p>Psira No. {instructor?.psiraNumber || ''}</p>
                                 </div>
                                 <div></div>
-                                <div className="text-center">
-                                    <div className="border-t border-dotted border-black w-3/4 mx-auto"></div>
+                                <div className="text-center w-2/3 mx-auto">
+                                    <div className="border-t border-dotted border-black"></div>
                                     <p className="pt-1">Training Manager</p>
-                                    <p>Psira No.</p>
+                                    <p>Psira No. {trainingManager?.psiraNumber || ''}</p>
                                 </div>
                             </div>
                              <div className="absolute bottom-4 left-0 right-0 text-center">
                                 <p className="text-[10px] text-gray-500">
-                                    Certificate no.: {student.studentNumber?.replace(/stu/i, '')} {classData.classIdNumber}
+                                    Certificate no.: {certificateNumber}
                                 </p>
                             </div>
                         </footer>
