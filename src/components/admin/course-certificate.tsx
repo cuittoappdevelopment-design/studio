@@ -243,14 +243,15 @@ export default function CourseCertificate({ student, classData, course, companyD
                         </main>
                         
                         <footer className="w-full mt-auto">
-                            <div className="grid grid-cols-2 mt-[-60px] text-sm" style={{fontFamily: 'sans-serif'}}>
-                                <div className="text-left">
-                                    <div className="border-t border-dotted border-black w-[45%]"></div>
+                            <div className="grid grid-cols-3 mt-[-60px] text-sm" style={{fontFamily: 'sans-serif'}}>
+                                <div className="text-left pl-12">
+                                    <div className="border-t border-dotted border-black w-3/4"></div>
                                     <p className="pt-1">Instructor</p>
                                     <p>Psira No. {instructor?.psiraNumber || ''}</p>
                                 </div>
-                                <div className="text-right">
-                                    <div className="border-t border-dotted border-black w-[45%] ml-auto"></div>
+                                <div></div>
+                                <div className="text-right pr-12">
+                                    <div className="border-t border-dotted border-black w-3/4 ml-auto"></div>
                                     <p className="pt-1">Training Manager</p>
                                     <p>Psira No.</p>
                                 </div>
