@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
-import { Loader2, UserPlus, AlertCircle, CheckCircle, PlusCircle, Trash2, Pencil, FileBadge } from 'lucide-react';
+import { Loader2, UserPlus, AlertCircle, CheckCircle, PlusCircle, Trash2, Pencil, FileBadge, Lock } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { enrollStudentInClasses, getClassesForStudent, type ClassData } from '@/app/admin/dashboard/classes/actions';
 import type { EnrollmentState } from '@/app/admin/dashboard/classes/actions';
@@ -291,9 +291,14 @@ export default function EnrollmentForm({ students, allAvailableClasses, currentP
                                             </SelectTrigger>
                                             <SelectContent>
                                                 {availableClassesForDropdown.length > 0 ? availableClassesForDropdown.map(cls => (
-                                                    <SelectItem key={cls.id} value={cls.id}>
-                                                        #{cls.classIdNumber} - {cls.courseName} ({cls.courseCode}) - {format(parseISO(cls.startDate), 'dd MMM yy')}
-                                                        {cls.price && ` (R${cls.price.toFixed(2)})`}
+                                                    <SelectItem key={cls.id} value={cls.id} disabled={cls.isEnrollmentLocked}>
+                                                        <div className="flex items-center gap-2">
+                                                            {cls.isEnrollmentLocked && <Lock className="h-4 w-4 text-muted-foreground" />}
+                                                            <span>
+                                                                #{cls.classIdNumber} - {cls.courseName} ({cls.courseCode}) - {format(parseISO(cls.startDate), 'dd MMM yy')}
+                                                                {cls.price && ` (R${cls.price.toFixed(2)})`}
+                                                            </span>
+                                                        </div>
                                                     </SelectItem>
                                                 )) : <div className="p-4 text-sm text-muted-foreground">No eligible classes available.</div>}
                                             </SelectContent>
