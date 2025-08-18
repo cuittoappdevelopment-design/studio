@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -9,6 +10,7 @@ import EnrollmentForm from '@/components/admin/enrollment-form';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { UserData } from '../actions';
 import { getCurrentPsiraReportPrice, type PsiraReportPrice } from '../psira-prices/actions';
+import { isAfter, parseISO, endOfDay } from 'date-fns';
 
 function PageSkeleton() {
     return (
@@ -50,7 +52,9 @@ export default function StudentEnrollmentPage() {
 
                 const coursesInfoMap = new Map(coursesWithPrices.map(c => [c.id, { price: c.price, courseCode: c.courseCode }]));
 
+                const now = new Date();
                 const filteredClasses = allClasses
+                    .filter(cls => !isAfter(now, endOfDay(parseISO(cls.endDate)))) // Filter out completed classes
                     .map(c => {
                         const courseInfo = coursesInfoMap.get(c.courseId);
                         return {
