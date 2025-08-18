@@ -210,7 +210,7 @@ export default function CourseCertificate({ student, classData, course, companyD
                             </div>
                         </header>
 
-                        <main className="flex flex-1 flex-col items-center justify-center space-y-3 pb-[100px]">
+                        <main className="flex flex-1 flex-col items-center justify-center space-y-3 pb-8">
                             <p className="text-lg" style={{fontFamily: 'Calibri, sans-serif', fontSize: '21px'}}>This is to certify that</p>
                             <p className="text-lg font-bold" style={{fontFamily: 'sans-serif'}}>that</p>
                             <h2 className="text-2xl font-semibold">{student.studentName}</h2>
@@ -220,12 +220,12 @@ export default function CourseCertificate({ student, classData, course, companyD
                             <p className="text-lg pt-2" style={{fontFamily: 'sans-serif'}}>Successfully completed a Security Officers Course</p>
                             <h3 className="text-4xl font-bold italic py-8">{course.name}</h3>
 
-                             <div className="grid grid-cols-2 gap-x-28 w-full max-w-lg mb-4">
+                             <div className="grid grid-cols-2 gap-x-20 w-full max-w-lg mb-4">
                                 <div className="flex items-baseline gap-2">
                                     <p className="font-bold text-lg" style={{fontFamily: 'sans-serif'}}>From:</p>
                                     <p>{format(parseISO(classData.startDate), 'dd MMMM yyyy')}</p>
                                 </div>
-                                <div className="flex items-baseline gap-x-28">
+                                <div className="flex items-baseline gap-2">
                                     <p className="font-bold text-lg" style={{fontFamily: 'sans-serif'}}>To:</p>
                                     <p>{format(parseISO(classData.endDate), 'dd MMMM yyyy')}</p>
                                 </div>
@@ -249,13 +249,13 @@ export default function CourseCertificate({ student, classData, course, companyD
                         
                         <footer className="w-full mt-auto">
                             <div className="grid grid-cols-3 text-sm" style={{fontFamily: 'sans-serif'}}>
-                                <div className="text-center w-2/3 mx-auto">
+                                <div className="text-center mx-auto" style={{width: '120px'}}>
                                     <div className="border-t border-dotted border-black"></div>
                                     <p className="pt-1">Instructor</p>
                                     <p>Psira No. {instructor?.psiraNumber || ''}</p>
                                 </div>
                                 <div></div>
-                                <div className="text-center w-2/3 mx-auto">
+                                <div className="text-center mx-auto" style={{width: '120px'}}>
                                     <div className="border-t border-dotted border-black"></div>
                                     <p className="pt-1">Training Manager</p>
                                     <p>Psira No. {trainingManager?.psiraNumber || ''}</p>
