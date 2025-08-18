@@ -54,7 +54,10 @@ export default function StudentEnrollmentPage() {
 
                 const now = new Date();
                 const filteredClasses = allClasses
-                    .filter(cls => !isAfter(now, endOfDay(parseISO(cls.endDate)))) // Filter out completed classes
+                    .filter(cls => {
+                        const isCompleted = isAfter(now, endOfDay(parseISO(cls.endDate)));
+                        return !isCompleted && !cls.isEnrollmentLocked;
+                    })
                     .map(c => {
                         const courseInfo = coursesInfoMap.get(c.courseId);
                         return {
