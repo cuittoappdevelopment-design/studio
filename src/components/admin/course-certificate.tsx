@@ -205,17 +205,17 @@ export default function CourseCertificate({ student, classData, course, companyD
                             </div>
                         </header>
 
-                        <main className="flex flex-1 flex-col items-center justify-center space-y-3">
+                        <main className="flex flex-1 flex-col items-center justify-center space-y-3 pb-8">
                             <p className="text-lg" style={{fontFamily: 'Calibri, sans-serif', fontSize: '21px'}}>This is to certify that</p>
                             <p className="text-lg font-bold" style={{fontFamily: 'sans-serif'}}>that</p>
                             <h2 className="text-2xl font-semibold">{student.studentName}</h2>
                             <p className="text-lg">{student.identityNumber}</p>
                             <p className="text-sm tracking-widest" style={{fontFamily: 'sans-serif'}}>ID. NO.</p>
                             
-                            <p className="text-lg pt-4" style={{fontFamily: 'sans-serif'}}>Successfully completed a Security Officers Course</p>
+                            <p className="text-lg pt-2" style={{fontFamily: 'sans-serif'}}>Successfully completed a Security Officers Course</p>
                             <h3 className="text-4xl font-bold italic">{course.name}</h3>
 
-                            <div className="grid grid-cols-2 gap-x-8 pt-4 w-full max-w-md">
+                            <div className="grid grid-cols-2 gap-x-8 pt-2 w-full max-w-md">
                                 <div className="flex items-baseline gap-2">
                                     <p className="font-bold text-lg" style={{fontFamily: 'sans-serif'}}>From:</p>
                                     <p>{format(parseISO(classData.startDate), 'dd MMMM yyyy')}</p>
