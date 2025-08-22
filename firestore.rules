@@ -1,131 +1,134 @@
+
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
 
     // ==================
-    // Helper Functions
+    //  Helper Functions
     // ==================
     function isSignedIn() {
       return request.auth != null;
     }
 
-    function isUser(userId) {
-      return isSignedIn() && request.auth.uid == userId;
-    }
-
-    function getRoles() {
-      // Fetches the user's document to check their roles.
-      // Important: This counts as a read operation.
+    // Fetches the user's document from the 'users' collection to check their roles.
+    function getUserRoles() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.roles;
     }
 
+    // Checks if the signed-in user has a specific role.
     function hasRole(role) {
-      return isSignedIn() && role in getRoles();
+      return isSignedIn() && role in getUserRoles();
     }
 
     function isAdmin() {
       return hasRole('admin');
     }
-    
+
     function isSupervisor() {
-      // Admins have all supervisor permissions.
+      // Admins inherit all supervisor permissions.
       return hasRole('supervisor') || isAdmin();
     }
 
     function isAdminClerk() {
-      // Supervisors and Admins have all admin_clerk permissions.
+      // Supervisors and Admins inherit all admin_clerk permissions.
       return hasRole('admin_clerk') || isSupervisor();
     }
     
     // ===================================
-    // Default Rule: Deny all by default
+    //  Default Rule: Deny all by default
     // ===================================
-    // This is a critical security rule. It ensures that any collection
-    // not explicitly matched below is inaccessible.
-    match /{document=**} {
+    // This is the most important rule for security. Any collection not
+    // explicitly matched below is inaccessible.
+    match /{path=**} {
       allow read, write: if false;
     }
     
     // ============================
-    // Public-Readable Collections
+    //  Users & Authentication
     // ============================
-    // Anyone can read courses, prices, and modules for the public site.
-    // Writing is restricted to appropriate roles.
+    match /users/{userId} {
+      // Anyone can create a user account (signup).
+      allow create: if true;
+      
+      // An authenticated user can read their own profile.
+      // An admin-level user can read any user's profile.
+      allow read: if (isSignedIn() && request.auth.uid == userId) || isAdminClerk();
+      
+      // An admin can update any field on any user.
+      // A supervisor can update a user, but not change their email or identity number.
+      allow update: if isAdmin() || (isSupervisor() 
+        && !( 'email' in request.resource.data && request.resource.data.email != resource.data.email )
+        && !( 'identityNumber' in request.resource.data && request.resource.data.identityNumber != resource.data.identityNumber ));
+
+      // Only a full admin can delete a user document.
+      allow delete: if isAdmin();
+    }
+
+    // This rule allows the login page to query for users by email without
+    // allowing it to read the full document contents. It also allows
+    // admin-level users to list all users for the dashboard.
+    match /users/{document=**} {
+      allow list: if isAdminClerk();
+    }
+
+    // ============================
+    //  Courses, Modules, Prices
+    // ============================
     match /courses/{courseId} {
-      allow read: if true;
+      allow read: if true; // Publicly readable
+      allow list: if true; // Publicly listable
       allow create, update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+    match /modules/{moduleId} {
+      allow read: if true; // Publicly readable
+      allow list: if true; // Publicly listable
+      allow create, update: if isSupervisor();
+      allow delete: if isAdmin();
+    }
+     match /assignments/{assignmentId} {
+      allow read: if true; // Publicly readable
+      allow list: if true; // Publicly listable
+      allow create, update: if isSupervisor();
       allow delete: if isAdmin();
     }
     match /coursePrices/{priceId} {
       allow read: if true;
-      allow create, update: if isAdmin();
+      allow list: if true;
+      allow write: if isAdmin();
     }
-     match /psiraReportPrices/{docId} {
+    match /psiraReportPrices/{docId} {
       allow read: if true;
-      allow create, update: if isAdmin();
+      allow list: if true;
+      allow write: if isAdmin();
     }
-    match /modules/{moduleId} {
+     match /refundDeductions/{docId} {
       allow read: if true;
-      allow write: if isSupervisor();
-    }
-    match /assignments/{assignmentId} {
-      allow read: if true;
-      allow write: if isSupervisor();
-    }
-    match /refundDeductions/{docId} {
-      allow read: if true;
+      allow list: if true;
       allow write: if isAdmin();
     }
      match /masterDeductions/{docId} {
       allow read: if true;
+      allow list: if true;
       allow write: if isAdmin();
     }
-       
-    // =========================
-    // Settings Collection
-    // =========================
-    match /settings/{docId} {
-       allow read: if docId == 'companyDetails' || isAdmin();
-       allow write: if isAdmin();
-    }
-  
-    // ========================
-    // Users Collection
-    // ========================
-    // Allow creating new user documents (signup).
-    // Admins can list users for the dashboard.
-    match /users/{userId} {
-      allow create: if true;
-      allow read: if isUser(userId) || isAdminClerk();
-      allow list: if isAdminClerk();
-      allow update: if isAdmin() || isSupervisor(); // Admins and Supervisors can update
-      allow delete: if isAdmin();
-    }
     
-    // ========================
-    // Classes & Results
-    // ========================
+    // ============================
+    //  Operational Collections
+    // ============================
     match /classes/{classId} {
-        allow read, list: if isAdminClerk();
-        allow create, update: if isSupervisor(); // Supervisors can create/update classes
-        allow delete: if isAdmin(); // Only admins can delete classes
+      allow read, list: if isAdminClerk();
+      allow create, update: if isSupervisor();
+      allow delete: if isAdmin();
     }
     match /classResults/{resultId} {
-        allow read, list: if isAdminClerk() || (isSignedIn() && get(/databases/$(database)/documents/classResults/$(resultId)).data.studentId == request.auth.uid);
-        allow write: if isSupervisor();
-    }
-    
-    // =======================
-    // Financial Collections
-    // =======================
-    match /payments/{paymentId} {
-      allow read: if isAdminClerk() || (isSignedIn() && resource.data.studentId == request.auth.uid);
+      // A student can read their own results. Admin clerks can read all.
+      allow read: if (isSignedIn() && get(/databases/$(database)/documents/classResults/$(resultId)).data.studentId == request.auth.uid) || isAdminClerk();
       allow list: if isAdminClerk();
-      allow write: if isAdminClerk();
-      allow delete: if isAdmin();
+      allow write: if isSupervisor();
     }
-     match /accountsPayable/{payableId} {
+    match /payments/{paymentId} {
       allow read, list: if isAdmin();
       allow write, delete: if isAdmin();
     }
@@ -133,29 +136,38 @@ service cloud.firestore {
       allow read, list: if isAdmin();
       allow write: if isAdmin();
     }
+     match /accountsPayable/{payableId} {
+      allow read, list: if isAdmin();
+      allow write, delete: if isSupervisor();
+    }
     match /psiraSubmissions/{submissionId} {
       allow read, list: if isSupervisor();
       allow write: if isSupervisor();
     }
     
     // ===========================
-    // System-Level Collections
+    //  System-Level Collections
     // ===========================
+    match /settings/{docId} {
+      // Company details are public, other settings are admin only.
+      allow read: if docId == 'companyDetails' || isAdmin();
+      allow write: if isAdmin();
+    }
     match /counters/{counterId} {
-      allow read, write: if isSupervisor(); // Allow supervisors to get new numbers
+      allow read, write: if isSupervisor();
     }
     match /sampleDocuments/{docId} {
-        allow read, list: if isAdminClerk();
-        allow write: if isSupervisor();
-        allow delete: if isAdmin();
+      allow read, list: if isAdminClerk();
+      allow write: if isSupervisor();
+      allow delete: if isAdmin();
     }
     match /attendance/{day} {
-        allow read, write: if isAdminClerk();
+      allow read, write: if isAdminClerk();
     }
     match /logs/{logId} {
-      allow create: if isSignedIn(); // Allow any authenticated user/process to create logs
-      allow read, list, delete: if isAdmin();
+      allow read: if isAdmin();
+      allow create: if isSignedIn(); // Any signed-in process can write logs
+      allow delete: if isAdmin();
     }
   }
 }
-    
