@@ -1,4 +1,3 @@
-
 rules_version = '2';
 
 service cloud.firestore {
@@ -15,16 +14,15 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
-		// Fetches the user's document from the 'users' collection to check their roles.
+		// Fetches the user's document from the `users` collection to check their roles.
     function getRoles() {    	
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
     
     // Checks if the signed-in user has a specific role.
     function hasRole(role) {
-    	// Check if the user is signed in and if their roles map contains the specified role.
-      // The "?." syntax provides safe navigation in case 'roles' does not exist.
-    	return isSignedIn() && getRoles().roles[role] == true;
+    	// Ensure the user document and roles field exist before checking.
+      return isSignedIn() && ('roles' in getRoles()) && (getRoles().roles.hasAny([role]));
     }
 
     function isAdmin() {
@@ -44,7 +42,7 @@ service cloud.firestore {
     // ===================================
     // Default Rule: Deny all by default
     // ===================================
-    match /{path=**}/documents/{document=**} {
+    match /{document=**} {
       allow read, write: if false;
     }
     
@@ -75,7 +73,7 @@ service cloud.firestore {
       allow read: if true;
       allow write: if isAdmin();
     }
-    match /masterDeductions/{docId} {
+     match /masterDeductions/{docId} {
       allow read: if true;
       allow write: if isAdmin();
     }
@@ -91,35 +89,40 @@ service cloud.firestore {
     // ========================
     // Users Collection
     // ========================
-    // Allow anyone to query the users collection for login/signup checks.
-    // Individual document reads are still protected by the rule below.
-    match /users/{document=**} {
-        allow list, read: if isAdminClerk();
-        allow create: if true; // Open for signup
-    }
-
     match /users/{userId} {
-      // User can read their own data. Admin roles can read any user data.
+      // Anyone can create an account (sign up).
+      allow create: if true;
+      
+      // A user can read their own data.
+      // Admin clerks and above can read any user's data.
       allow read: if isUser(userId) || isAdminClerk();
       
-      // Admin can update any field. Supervisor can update, but not all fields (enforced in code).
-      allow update: if isUser(userId) || isSupervisor();
+      // Admins can update any field. Supervisors can update, but not email/ID.
+      allow update: if isAdmin() || (isSupervisor() && !(request.resource.data.diff(resource.data).affectedKeys().hasAny(['email', 'identityNumber'])));
       
-      // Only Admin can delete users.
+      // Only admins can delete users.
       allow delete: if isAdmin();
+    
+      // Allows fetching the list of users for display in the admin panel.
+      allow list: if isAdminClerk();
     }
     
     // ========================
     // Classes & Results
     // ========================
     match /classes/{classId} {
+        // Admin clerks and above can read and list all classes.
         allow read, list: if isAdminClerk();
-        allow create, update: if isSupervisor(); // Allow supervisor to update for enrollment
-        allow delete: if isAdmin(); // Only admin can delete a class
+        
+        // Admins can create and delete classes. Supervisors can update (e.g., enroll/unenroll).
+        allow create, delete: if isAdmin();
+        allow update: if isSupervisor();
     }
+
     match /classResults/{resultId} {
-        // A user can read their own results. Admin roles can read any.
-        allow read: if isAdminClerk() || (isSignedIn() && resource.data.studentId == request.auth.uid);
+    		// A user can read their own results.
+        // Admin clerks can read all results.
+        allow read: if isAdminClerk() || (isSignedIn() && get(/databases/$(database)/documents/classResults/$(resultId)).data.studentId == request.auth.uid);
         allow list: if isAdminClerk();
         allow write: if isSupervisor();
     }
@@ -128,20 +131,19 @@ service cloud.firestore {
     // Financial Collections
     // =======================
     match /payments/{paymentId} {
-    	// A user can read their own payments. Admin roles can read all.
-      allow read: if isSupervisor() || (isSignedIn() && resource.data.studentId == request.auth.uid);
-      allow list: if isSupervisor();
-      allow write, delete: if isSupervisor();
+    	// A user can read their own payments. Admins and supervisors can read all.
+      allow read, list: if isSupervisor();
+      allow create, update, delete: if isAdminClerk();
     }
     match /refunds/{refundId} {
-      allow read, list, write: if isAdmin();
+      allow read, list, create, update, delete: if isAdmin();
     }
     match /accountsPayable/{payableId} {
-        allow read, list: if isSupervisor();
-        allow write: if isSupervisor();
+        allow read, list: if isAdmin();
+        allow create, delete: if isAdminClerk();
     }
     match /psiraSubmissions/{submissionId} {
-      allow read, list, write: if isSupervisor();
+      allow read, list, create, update, delete: if isSupervisor();
     }
     
     // ===========================
@@ -152,15 +154,14 @@ service cloud.firestore {
     }
     match /sampleDocuments/{docId} {
         allow read, list: if isAdminClerk();
-        allow write: if isSupervisor();
-        allow delete: if isAdmin();
+        allow create, update, delete: if isSupervisor();
     }
     match /attendance/{day} {
-        allow read, write: if isSupervisor();
+        allow read, write: if isAdminClerk();
     }
     match /logs/{logId} {
-      allow create: if true; // Allows any backend process to log
-      allow read, list, delete: if isAdmin();
+      allow read, list, create: if true; 
+      allow update, delete: if isAdmin();
     }
   }
 }
