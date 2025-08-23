@@ -44,8 +44,11 @@ export default function LoginForm() {
   const router = useRouter();
 
   useEffect(() => {
-    if (state.user?.email) {
-      localStorage.setItem('loggedInUserEmail', state.user.email);
+    if (state.user?.uid) {
+      // The server action now returns the user object upon successful auth
+      // We can now confidently redirect to the dashboard
+      localStorage.setItem('loggedInUserEmail', state.user.email || '');
+      localStorage.setItem('loggedInUserRoles', JSON.stringify(state.user.roles || []));
       router.push('/dashboard');
     }
   }, [state.user, router]);

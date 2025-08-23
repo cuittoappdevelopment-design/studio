@@ -45,8 +45,8 @@ export default function AdminLoginForm() {
   const router = useRouter();
 
   useEffect(() => {
-    if (state.user?.email && state.user?.role) {
-      localStorage.setItem('loggedInUserEmail', state.user.email);
+    if (state.user?.uid && state.user?.role) {
+      localStorage.setItem('loggedInUserEmail', state.user.email || '');
       localStorage.setItem('loggedInUserRole', state.user.role);
       router.push('/admin/dashboard');
     }

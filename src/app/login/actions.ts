@@ -2,8 +2,9 @@
 'use server';
 
 import { z } from 'zod';
-import { firestore } from '@/lib/firebase';
-import { collection, query, where, getDocs } from 'firebase/firestore';
+import { auth, firestore } from '@/lib/firebase';
+import { signInWithEmailAndPassword } from "firebase/auth";
+import { doc, getDoc } from 'firebase/firestore';
 import { logAction } from '@/lib/logger';
 
 const LoginSchema = z.object({
@@ -17,7 +18,7 @@ export type State = {
     password?: string[];
   };
   message?: string | null;
-  user?: { email: string; name: string; } | null;
+  user?: { uid: string; email: string | null; name: string, roles: string[] } | null;
 };
 
 export async function login(prevState: State, formData: FormData): Promise<State> {
@@ -35,28 +36,20 @@ export async function login(prevState: State, formData: FormData): Promise<State
   const { email, password } = validatedFields.data;
 
   try {
-    const usersRef = collection(firestore, 'users');
-    const q = query(usersRef, where('email', '==', email));
-    const querySnapshot = await getDocs(q);
+    const userCredential = await signInWithEmailAndPassword(auth, email, password);
+    const firebaseUser = userCredential.user;
 
-    if (querySnapshot.empty) {
-      return {
-        message: 'Invalid credentials. Please check your input and try again.',
-      };
-    }
-    
-    const userDoc = querySnapshot.docs[0];
-    const user = userDoc.data();
+    const userDocRef = doc(firestore, 'users', firebaseUser.uid);
+    const userDocSnap = await getDoc(userDocRef);
 
-    // This is an insecure way to check passwords. In a real app, you must hash passwords.
-    if (user.password !== password) {
-        return {
-            message: 'Invalid credentials. Please check your input and try again.',
-        };
+    if (!userDocSnap.exists()) {
+        // This case is unlikely if signup creates the doc, but good for safety.
+        return { message: 'User data not found. Please contact support.' };
     }
 
-    const userRoles = user.roles || (user.role ? [user.role] : []);
-    // Check if the user is a student or a general user
+    const userData = userDocSnap.data();
+    const userRoles: string[] = userData.roles || [];
+
     if (!userRoles.includes('student') && !userRoles.includes('user')) {
         return {
             message: 'Access denied. This login is for registered users and students only.',
@@ -65,17 +58,16 @@ export async function login(prevState: State, formData: FormData): Promise<State
 
     await logAction({
         action: 'user_login',
-        user: { id: userDoc.id, email: user.email, name: user.name },
+        user: { id: firebaseUser.uid, email: userData.email, name: userData.name },
         details: `User logged in.`,
     });
 
-    // On success, return the user object to the client
-    return { user: { email: user.email, name: user.name }};
+    return { user: { uid: firebaseUser.uid, email: firebaseUser.email, name: userData.name, roles: userRoles }};
 
-  } catch (error) {
-    console.error("Error during login: ", error);
-    if (error instanceof Error && (error.message.includes('permission-denied') || error.message.includes('insufficient permissions'))) {
-      return { message: 'Database permission denied. Please check your Firestore security rules.' };
+  } catch (error: any) {
+    console.error("Error during login: ", error.code);
+     if (error.code === 'auth/invalid-credential' || error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password') {
+       return { message: 'Invalid credentials. Please check your input and try again.' };
     }
     return {
       message: 'An unexpected error occurred. Please try again.'
