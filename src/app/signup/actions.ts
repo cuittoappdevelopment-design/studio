@@ -98,6 +98,11 @@ export async function signup(prevState: State, formData: FormData): Promise<Stat
     if (error.code === 'auth/email-already-in-use') {
         return { message: 'An account with this email already exists.' };
     }
+     if (error.code === 'permission-denied') {
+      return {
+        message: 'Signup failed: Could not create user profile. Please check Firestore security rules for user creation.'
+      };
+    }
     return {
       message: 'An unexpected error occurred. Please try again.'
     }
