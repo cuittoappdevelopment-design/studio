@@ -3,8 +3,8 @@
 'use server';
 
 import { z } from 'zod';
-import { firestore } from '@/lib/firebase';
-import { collection, addDoc, getDocs, doc, writeBatch, query, where, runTransaction, getDoc, updateDoc, arrayUnion, limit } from 'firebase/firestore';
+import { firestore, auth } from '@/lib/firebase';
+import { collection, addDoc, getDocs, doc, writeBatch, query, where, runTransaction, getDoc, updateDoc, arrayUnion, limit, setDoc } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
 import { type UserData } from '../actions';
 import { add, format, parseISO, addBusinessDays, isValid, areIntervalsOverlapping } from 'date-fns';
@@ -13,6 +13,7 @@ import { getStudentCreditBalance } from '../finance/actions';
 import { getCourses, getCourseById } from '../courses/actions';
 import { unenrollStudent } from '../classes/actions';
 import type { ClassData, EnrolledStudent } from '../classes/actions';
+import { createUserWithEmailAndPassword } from 'firebase/auth';
 
 
 const importedUserSchema = z.object({
@@ -127,6 +128,93 @@ export async function importUsers(data: any[], role: 'student' | 'employee'): Pr
     
     return { message: finalMessage };
 }
+
+const ImportedOldUserSchema = z.object({
+    firstName: z.string().min(1, 'firstName is required.'),
+    surname: z.string().min(1, 'surname is required.'),
+    email: z.string().email(),
+    password: z.string().min(6),
+    studentNumber: z.string().min(1, 'studentNumber is required.'),
+    identityNumber: z.string().optional(),
+    address: z.string().optional(),
+    cellNumber: z.string().optional(),
+    psiraNumber: z.string().optional(),
+    createdAt: z.string().optional(),
+});
+const ImportedOldUsersArraySchema = z.array(ImportedOldUserSchema);
+
+export async function importOldUsers(data: any[]): Promise<{message?: string; error?: string}> {
+    const validation = ImportedOldUsersArraySchema.safeParse(data);
+    if (!validation.success) {
+        const errorMessages = validation.error.issues.map(issue => {
+            const rowNumber = Number(issue.path[0]) + 2; 
+            return `Invalid data on row ${rowNumber}: The '${issue.path[1]}' field ${issue.message.toLowerCase()}.`;
+        });
+        const uniqueErrorMessages = [...new Set(errorMessages)];
+        return { error: `The provided data has an invalid structure. Please check the file and try again.\n\nDetails:\n- ${uniqueErrorMessages.join('\n- ')}` };
+    }
+
+    const usersToImport = validation.data;
+    let successCount = 0;
+    let errorCount = 0;
+    const errors: string[] = [];
+    const usersRef = collection(firestore, 'users');
+
+    for (const [index, user] of usersToImport.entries()) {
+        const rowNum = index + 2;
+        try {
+            const emailQuery = query(usersRef, where('email', '==', user.email));
+            const emailSnapshot = await getDocs(emailQuery);
+            if (!emailSnapshot.empty) {
+                throw new Error(`Email '${user.email}' already exists.`);
+            }
+            
+            const studentNumberQuery = query(usersRef, where('studentNumber', '==', user.studentNumber));
+            const studentNumberSnapshot = await getDocs(studentNumberQuery);
+            if (!studentNumberSnapshot.empty) {
+                 throw new Error(`Student number '${user.studentNumber}' already exists.`);
+            }
+
+            // Create Firebase Auth user
+            const userCredential = await createUserWithEmailAndPassword(auth, user.email, user.password);
+            const firebaseUser = userCredential.user;
+
+            const userData = {
+                name: `${user.firstName} ${user.surname}`,
+                firstName: user.firstName,
+                surname: user.surname,
+                email: user.email,
+                studentNumber: user.studentNumber,
+                identityNumber: user.identityNumber || '',
+                address: user.address || '',
+                cellNumber: user.cellNumber || '',
+                psiraNumber: user.psiraNumber || '',
+                roles: ['student', 'user'],
+                createdAt: user.createdAt ? new Date(user.createdAt).toISOString() : new Date().toISOString(),
+            };
+
+            await setDoc(doc(firestore, 'users', firebaseUser.uid), userData);
+            successCount++;
+
+        } catch (e: any) {
+            errorCount++;
+            const errorMessage = e.code === 'auth/email-already-exists' ? 'Email already in use in Firebase Authentication.' : e.message;
+            errors.push(`Row ${rowNum}: ${errorMessage}`);
+        }
+    }
+    
+    if (successCount > 0) {
+        revalidatePath('/admin/dashboard/users');
+        revalidatePath('/admin/dashboard/students');
+    }
+
+    if (errorCount > 0) {
+        return { error: `Import finished with errors. ${successCount} users created, ${errorCount} failed. Errors: ${errors.slice(0, 5).join(', ')}...`};
+    }
+    
+    return { message: `Successfully created ${successCount} student accounts.` };
+}
+
 
 const ResultRowSchema = z.record(z.string(), z.any().optional().nullable());
 const importResultsSchema = z.array(ResultRowSchema);

@@ -4,7 +4,7 @@
 
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { ArrowRight, BookCheck, Users, Wallet, Presentation, Tag, FileBadge, BookCopy, UserPlus, BookUp } from 'lucide-react';
+import { ArrowRight, BookCheck, Users, Wallet, Presentation, Tag, FileBadge, BookCopy, UserPlus, BookUp, UserRoundPlus } from 'lucide-react';
 import Link from 'next/link';
 
 export default function ImportsPage() {
@@ -28,14 +28,31 @@ export default function ImportsPage() {
                             <div className="flex items-center gap-4 flex-grow">
                                 <Users className="h-6 w-6 text-primary" />
                                 <div>
-                                    <p className="font-semibold">Import Students</p>
-                                    <p className="text-sm text-muted-foreground">Upload an Excel (.xlsx) file with student data.</p>
+                                    <p className="font-semibold">Import New Students</p>
+                                    <p className="text-sm text-muted-foreground">Upload an Excel (.xlsx) file with new student data.</p>
                                 </div>
                             </div>
                             <div className="flex items-center gap-2 flex-shrink-0">
                                 <Button asChild variant="outline" size="sm">
                                     <Link href="/admin/dashboard/imports/students">
                                         Import Students <ArrowRight className="ml-2 h-4 w-4" />
+                                    </Link>
+                                </Button>
+                            </div>
+                        </div>
+
+                         <div className="flex items-center justify-between p-4 border rounded-lg gap-4">
+                            <div className="flex items-center gap-4 flex-grow">
+                                <UserRoundPlus className="h-6 w-6 text-primary" />
+                                <div>
+                                    <p className="font-semibold">Import Old Students</p>
+                                    <p className="text-sm text-muted-foreground">Sign up students with their existing details and student numbers.</p>
+                                </div>
+                            </div>
+                            <div className="flex items-center gap-2 flex-shrink-0">
+                                <Button asChild variant="outline" size="sm">
+                                    <Link href="/admin/dashboard/imports/old-users">
+                                        Import Old Students <ArrowRight className="ml-2 h-4 w-4" />
                                     </Link>
                                 </Button>
                             </div>
