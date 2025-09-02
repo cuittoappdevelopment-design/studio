@@ -1,5 +1,4 @@
 
-
 'use server';
 
 import { z } from 'zod';
@@ -169,10 +168,16 @@ export async function importOldUsers(data: any[]): Promise<{message?: string; er
                 throw new Error(`Email '${user.email}' already exists.`);
             }
             
-            const studentNumberQuery = query(usersRef, where('studentNumber', '==', user.studentNumber.toLowerCase()));
+            let processedStudentNumber = user.studentNumber;
+            if (!String(processedStudentNumber).toLowerCase().startsWith('stu')) {
+                processedStudentNumber = `stu${processedStudentNumber}`;
+            }
+            processedStudentNumber = processedStudentNumber.toLowerCase();
+
+            const studentNumberQuery = query(usersRef, where('studentNumber', '==', processedStudentNumber));
             const studentNumberSnapshot = await getDocs(studentNumberQuery);
             if (!studentNumberSnapshot.empty) {
-                 throw new Error(`Student number '${user.studentNumber}' already exists.`);
+                 throw new Error(`Student number '${processedStudentNumber}' already exists.`);
             }
 
             // Create Firebase Auth user
@@ -184,7 +189,7 @@ export async function importOldUsers(data: any[]): Promise<{message?: string; er
                 firstName: user.firstName,
                 surname: user.surname,
                 email: user.email,
-                studentNumber: user.studentNumber.toLowerCase(),
+                studentNumber: processedStudentNumber,
                 identityNumber: user.identityNumber || '',
                 address: user.address || '',
                 cellNumber: user.cellNumber || '',
@@ -921,7 +926,7 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
                 if (psiraAllocationAmount > 0) {
                     batch.set(doc(payablesRef), {
                         studentId: student.id, studentName: student.name, studentNumber: student.studentNumber, classId: classData.id,
-                        courseId: classData.courseId, courseName: classData.courseName, classCode: classData.classCode,
+                        courseId: classData.courseId, courseName: classData.courseCode, classCode: classData.classCode,
                         type: 'PSIRA Fee', amount: psiraAllocationAmount, dateGenerated: allocationDate,
                     });
                 }
@@ -1066,3 +1071,5 @@ export async function importGradeResults(prevState: ResultsImportState, formData
         return { error: 'An unexpected error occurred.' };
     }
 }
+
+    
