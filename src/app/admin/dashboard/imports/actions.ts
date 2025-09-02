@@ -169,7 +169,7 @@ export async function importOldUsers(data: any[]): Promise<{message?: string; er
                 throw new Error(`Email '${user.email}' already exists.`);
             }
             
-            const studentNumberQuery = query(usersRef, where('studentNumber', '==', user.studentNumber));
+            const studentNumberQuery = query(usersRef, where('studentNumber', '==', user.studentNumber.toLowerCase()));
             const studentNumberSnapshot = await getDocs(studentNumberQuery);
             if (!studentNumberSnapshot.empty) {
                  throw new Error(`Student number '${user.studentNumber}' already exists.`);
@@ -184,7 +184,7 @@ export async function importOldUsers(data: any[]): Promise<{message?: string; er
                 firstName: user.firstName,
                 surname: user.surname,
                 email: user.email,
-                studentNumber: user.studentNumber,
+                studentNumber: user.studentNumber.toLowerCase(),
                 identityNumber: user.identityNumber || '',
                 address: user.address || '',
                 cellNumber: user.cellNumber || '',
