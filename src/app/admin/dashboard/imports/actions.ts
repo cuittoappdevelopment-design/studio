@@ -204,7 +204,7 @@ export async function importOldUsers(data: any[]): Promise<{message?: string; er
 
         } catch (e: any) {
             errorCount++;
-            const errorMessage = e.code === 'auth/email-already-exists' ? 'Email already in use in Firebase Authentication.' : e.message;
+            const errorMessage = e.code === 'auth/email-already-in-use' ? 'Email already in use in Firebase Authentication.' : e.message;
             errors.push(`Row ${rowNum}: ${errorMessage}`);
         }
     }

@@ -135,7 +135,7 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
             if (role === 'student') {
                 const year = new Date().getFullYear();
                 const prefix = `stu${year}`;
-                const studentsQuery = query(collection(firestore, 'users'), where('studentNumber', '>=', `${prefix}0000`), where('studentNumber', '<', `stu${year + 1}0000`), orderBy('studentNumber', 'desc'), limit(1));
+                const studentsQuery = query(collection(firestore, 'users'), where('studentNumber', '>=', prefix), where('studentNumber', '<', `stu${year + 1}`), orderBy('studentNumber', 'desc'), limit(1));
                 const studentsSnapshot = await getDocs(studentsQuery);
                 let newStudentNumber;
                 if (studentsSnapshot.empty) {
@@ -215,7 +215,7 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
             if (role === 'student') {
                 const year = new Date().getFullYear();
                 const prefix = `stu${year}`;
-                const studentsQuery = query(collection(firestore, 'users'), where('studentNumber', '>=', `${prefix}0000`), where('studentNumber', '<', `stu${year + 1}0000`), orderBy('studentNumber', 'desc'), limit(1));
+                const studentsQuery = query(collection(firestore, 'users'), where('studentNumber', '>=', prefix), where('studentNumber', '<', `stu${year + 1}`), orderBy('studentNumber', 'desc'), limit(1));
                 const studentsSnapshot = await getDocs(studentsQuery);
                 let newStudentNumber;
                 if (studentsSnapshot.empty) {
@@ -294,7 +294,7 @@ export async function addStudentRoleToUser(userId: string): Promise<UserState> {
         
         const year = new Date().getFullYear();
         const prefix = `stu${year}`;
-        const studentsQuery = query(collection(firestore, 'users'), where('studentNumber', '>=', `${prefix}0000`), where('studentNumber', '<', `stu${year + 1}0000`), orderBy('studentNumber', 'desc'), limit(1));
+        const studentsQuery = query(collection(firestore, 'users'), where('studentNumber', '>=', prefix), where('studentNumber', '<', `stu${year + 1}`), orderBy('studentNumber', 'desc'), limit(1));
         const studentsSnapshot = await getDocs(studentsQuery);
         let newStudentNumber;
 
@@ -468,7 +468,7 @@ export async function importUsers(data: any[], role: 'student' | 'employee'): Pr
                 if (role === 'student') {
                     const year = new Date().getFullYear();
                     const prefix = `stu${year}`;
-                    const studentsQuery = query(collection(firestore, 'users'), where('studentNumber', '>=', `${prefix}0000`), where('studentNumber', '<', `stu${year + 1}0000`), orderBy('studentNumber', 'desc'), limit(1));
+                    const studentsQuery = query(collection(firestore, 'users'), where('studentNumber', '>=', prefix), where('studentNumber', '<', `stu${year + 1}`), orderBy('studentNumber', 'desc'), limit(1));
                     const studentsSnapshot = await getDocs(studentsQuery);
                     let newStudentNumber;
                     if (studentsSnapshot.empty) {
