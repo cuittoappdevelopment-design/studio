@@ -3,7 +3,7 @@
 
 import { z } from 'zod';
 import { firestore, auth } from '@/lib/firebase';
-import { createUserWithEmailAndPassword } from 'firebase/auth';
+import { createUserWithEmailAndPassword, sendEmailVerification } from 'firebase/auth';
 import { collection, query, where, getDocs, addDoc, orderBy, limit, doc, setDoc } from 'firebase/firestore';
 
 const SignupSchema = z.object({
@@ -21,7 +21,7 @@ export type State = {
     password?: string[];
   };
   message?: string | null;
-  user?: { uid: string; email: string | null; name: string; isAdmin: boolean } | null;
+  success?: boolean;
 };
 
 export async function signup(prevState: State, formData: FormData): Promise<State> {
@@ -54,6 +54,9 @@ export async function signup(prevState: State, formData: FormData): Promise<Stat
     const userCredential = await createUserWithEmailAndPassword(auth, email, password);
     const firebaseUser = userCredential.user;
     
+    // Send verification email
+    await sendEmailVerification(firebaseUser);
+    
     const userRoles: string[] = [];
     const userData: { [key: string]: any } = {
         name,
@@ -72,15 +75,15 @@ export async function signup(prevState: State, formData: FormData): Promise<Stat
       isNewUserAdmin = true;
       // Employee Number Logic...
       const year = new Date().getFullYear();
-      const empPrefix = `Emp${year}`;
-      const employeesQuery = query(collection(firestore, 'users'), where('employeeNumber', '>=', `${empPrefix}0000`), where('employeeNumber', '<', `Emp${year + 1}0000`), orderBy('employeeNumber', 'desc'), limit(1));
+      const empPrefix = `emp${year}`;
+      const employeesQuery = query(collection(firestore, 'users'), where('employeeNumber', '>=', `${empPrefix}0000`), where('employeeNumber', '<', `emp${year + 1}0000`), orderBy('employeeNumber', 'desc'), limit(1));
       const employeesSnapshot = await getDocs(employeesQuery);
       userData.employeeNumber = `${empPrefix}${(employeesSnapshot.empty ? 1 : parseInt(employeesSnapshot.docs[0].data().employeeNumber.substring(7), 10) + 1).toString().padStart(4, '0')}`;
     } else {
         // User Number Logic...
         const year = new Date().getFullYear();
-        const prefix = `Usr${year}`;
-        const usersQuery = query(collection(firestore, 'users'), where('userNumber', '>=', `${prefix}0000`), where('userNumber', '<', `Usr${year + 1}0000`), orderBy('userNumber', 'desc'), limit(1));
+        const prefix = `usr${year}`;
+        const usersQuery = query(collection(firestore, 'users'), where('userNumber', '>=', `${prefix}0000`), where('userNumber', '<', `usr${year + 1}0000`), orderBy('userNumber', 'desc'), limit(1));
         const usersSnapshot = await getDocs(usersQuery);
         userData.userNumber = `${prefix}${(usersSnapshot.empty ? 1 : parseInt(usersSnapshot.docs[0].data().userNumber.substring(7), 10) + 1).toString().padStart(4, '0')}`;
     }
@@ -91,7 +94,10 @@ export async function signup(prevState: State, formData: FormData): Promise<Stat
     // Use the UID from Auth as the document ID in Firestore
     await setDoc(doc(firestore, "users", firebaseUser.uid), userData);
 
-    return { user: { uid: firebaseUser.uid, email: firebaseUser.email, name, isAdmin: isNewUserAdmin } };
+    return { 
+        success: true,
+        message: 'Account created! Please check your email to verify your address.'
+    };
 
   } catch (error: any) {
     console.error('Error during signup:', error);

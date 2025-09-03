@@ -36,7 +36,7 @@ function SubmitButton() {
 const initialState: State = {
   message: null,
   errors: {},
-  user: null,
+  success: false,
 };
 
 export default function SignupForm() {
@@ -44,10 +44,12 @@ export default function SignupForm() {
   const router = useRouter();
 
   useEffect(() => {
-    if (state.user) {
-      router.push('/login');
+    if (state.success) {
+      setTimeout(() => {
+        router.push('/login');
+      }, 3000);
     }
-  }, [state.user, router]);
+  }, [state.success, router]);
 
 
   return (
@@ -55,9 +57,9 @@ export default function SignupForm() {
       <form action={formAction}>
         <CardContent className="space-y-4 pt-6">
           {state?.message && (
-            <Alert variant="destructive">
+             <Alert variant={state.success ? "default" : "destructive"} className={state.success ? 'bg-green-50 border-green-200 text-green-800' : ''}>
               <AlertCircle className="h-4 w-4" />
-              <AlertTitle>Signup Failed</AlertTitle>
+              <AlertTitle>{state.success ? "Success!" : "Signup Failed"}</AlertTitle>
               <AlertDescription>
                 {state.message}
               </AlertDescription>

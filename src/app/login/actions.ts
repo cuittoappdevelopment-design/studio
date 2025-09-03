@@ -19,6 +19,8 @@ export type State = {
   };
   message?: string | null;
   user?: { uid: string; email: string | null; name: string, roles: string[] } | null;
+  emailNotVerified?: boolean;
+  emailForVerification?: string;
 };
 
 export async function login(prevState: State, formData: FormData): Promise<State> {
@@ -39,11 +41,18 @@ export async function login(prevState: State, formData: FormData): Promise<State
     const userCredential = await signInWithEmailAndPassword(auth, email, password);
     const firebaseUser = userCredential.user;
 
+    if (!firebaseUser.emailVerified) {
+        return { 
+            message: "Please verify your email address before logging in.",
+            emailNotVerified: true,
+            emailForVerification: email,
+        };
+    }
+
     const userDocRef = doc(firestore, 'users', firebaseUser.uid);
     const userDocSnap = await getDoc(userDocRef);
 
     if (!userDocSnap.exists()) {
-        // This case is unlikely if signup creates the doc, but good for safety.
         return { message: 'User data not found. Please contact support.' };
     }
 
