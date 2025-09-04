@@ -68,9 +68,10 @@ export async function signup(prevState: State, formData: FormData): Promise<Stat
         const firebaseUser = userCredential.user;
         await sendEmailVerification(firebaseUser);
         
-        // Link the new auth UID to the existing Firestore document
+        // Link the new auth UID to the existing Firestore document AND update the primary email
         await updateDoc(studentDoc.ref, {
-          authUids: arrayUnion(firebaseUser.uid)
+          authUids: arrayUnion(firebaseUser.uid),
+          email: email // Update the primary email to the new one
         });
         
         return {
