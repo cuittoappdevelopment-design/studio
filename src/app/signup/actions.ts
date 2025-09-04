@@ -4,13 +4,14 @@
 import { z } from 'zod';
 import { firestore, auth } from '@/lib/firebase';
 import { createUserWithEmailAndPassword, sendEmailVerification } from 'firebase/auth';
-import { collection, query, where, getDocs, addDoc, orderBy, limit, doc, setDoc } from 'firebase/firestore';
+import { collection, query, where, getDocs, addDoc, orderBy, limit, doc, setDoc, updateDoc, arrayUnion } from 'firebase/firestore';
 
 const SignupSchema = z.object({
   firstName: z.string().min(2, { message: 'First name must be at least 2 characters.' }),
   surname: z.string().min(2, { message: 'Surname must be at least 2 characters.' }),
   email: z.string().email({ message: 'Please enter a valid email address.' }),
   password: z.string().min(6, { message: 'Password must be at least 6 characters.' }),
+  studentNumber: z.string().optional(),
 });
 
 export type State = {
@@ -19,6 +20,7 @@ export type State = {
     surname?: string[];
     email?: string[];
     password?: string[];
+    studentNumber?: string[];
   };
   message?: string | null;
   success?: boolean;
@@ -36,51 +38,80 @@ export async function signup(prevState: State, formData: FormData): Promise<Stat
     };
   }
   
-  const { firstName, surname, email, password } = validatedFields.data;
+  const { firstName, surname, email, password, studentNumber } = validatedFields.data;
   const name = `${firstName} ${surname}`;
   let isNewUserAdmin = false;
 
   try {
     const usersRef = collection(firestore, 'users');
-    const q = query(usersRef, where('email', '==', email));
-    const querySnapshot = await getDocs(q);
+    
+    // Check if email is already in use in Firebase Auth and Firestore
+    const emailQuery = query(usersRef, where('email', '==', email));
+    const emailSnapshot = await getDocs(emailQuery);
 
-    if (!querySnapshot.empty) {
+    if (!emailSnapshot.empty) {
       return {
         message: 'An account with this email already exists.',
       };
     }
+    
+    // If student number is provided, try to find an existing student
+    if (studentNumber) {
+      const studentQuery = query(usersRef, where('studentNumber', '==', studentNumber), limit(1));
+      const studentSnapshot = await getDocs(studentQuery);
+      
+      if (!studentSnapshot.empty) {
+        const studentDoc = studentSnapshot.docs[0];
+        
+        // Create the new auth user
+        const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+        const firebaseUser = userCredential.user;
+        await sendEmailVerification(firebaseUser);
+        
+        // Link the new auth UID to the existing Firestore document
+        await updateDoc(studentDoc.ref, {
+          authUids: arrayUnion(firebaseUser.uid)
+        });
+        
+        return {
+          success: true,
+          message: 'Account created! Your new login has been linked to your existing student profile. Please check your email to verify your address.'
+        };
+      } else {
+         return {
+            errors: { studentNumber: ['No student found with this number. Please check the number or sign up without it.'] },
+            message: 'Could not find an existing student with that number.',
+         };
+      }
+    }
 
+    // --- Standard signup flow for a completely new user ---
     const userCredential = await createUserWithEmailAndPassword(auth, email, password);
     const firebaseUser = userCredential.user;
     
-    // Send verification email
     await sendEmailVerification(firebaseUser);
     
-    const userRoles: string[] = [];
+    const userRoles: string[] = ['user'];
     const userData: { [key: string]: any } = {
         name,
         firstName,
         surname,
         email,
+        authUids: [firebaseUser.uid], // Start the array with the first UID
     };
 
-    userRoles.push('user');
-    
     const adminQuery = query(usersRef, where('roles', 'array-contains', 'admin'));
     const adminSnapshot = await getDocs(adminQuery);
 
     if (adminSnapshot.empty) {
       userRoles.push('admin', 'employee');
       isNewUserAdmin = true;
-      // Employee Number Logic...
       const year = new Date().getFullYear();
       const empPrefix = `emp${year}`;
       const employeesQuery = query(collection(firestore, 'users'), where('employeeNumber', '>=', `${empPrefix}0000`), where('employeeNumber', '<', `emp${year + 1}0000`), orderBy('employeeNumber', 'desc'), limit(1));
       const employeesSnapshot = await getDocs(employeesQuery);
       userData.employeeNumber = `${empPrefix}${(employeesSnapshot.empty ? 1 : parseInt(employeesSnapshot.docs[0].data().employeeNumber.substring(7), 10) + 1).toString().padStart(4, '0')}`;
     } else {
-        // User Number Logic...
         const year = new Date().getFullYear();
         const prefix = `usr${year}`;
         const usersQuery = query(collection(firestore, 'users'), where('userNumber', '>=', `${prefix}0000`), where('userNumber', '<', `usr${year + 1}0000`), orderBy('userNumber', 'desc'), limit(1));
@@ -91,7 +122,6 @@ export async function signup(prevState: State, formData: FormData): Promise<Stat
     userData.roles = userRoles;
     userData.createdAt = new Date().toISOString();
     
-    // Use the UID from Auth as the document ID in Firestore
     await setDoc(doc(firestore, "users", firebaseUser.uid), userData);
 
     return { 

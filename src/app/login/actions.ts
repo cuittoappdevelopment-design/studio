@@ -4,7 +4,7 @@
 import { z } from 'zod';
 import { auth, firestore } from '@/lib/firebase';
 import { signInWithEmailAndPassword } from "firebase/auth";
-import { doc, getDoc } from 'firebase/firestore';
+import { doc, getDoc, collection, query, where, getDocs, limit } from 'firebase/firestore';
 import { logAction } from '@/lib/logger';
 
 const LoginSchema = z.object({
@@ -48,9 +48,19 @@ export async function login(prevState: State, formData: FormData): Promise<State
             emailForVerification: email,
         };
     }
+    
+    // Check for user doc by UID first (primary method)
+    let userDocSnap = await getDoc(doc(firestore, 'users', firebaseUser.uid));
 
-    const userDocRef = doc(firestore, 'users', firebaseUser.uid);
-    const userDocSnap = await getDoc(userDocRef);
+    // If not found, check if UID is in any user's authUids array
+    if (!userDocSnap.exists()) {
+        const usersRef = collection(firestore, 'users');
+        const q = query(usersRef, where('authUids', 'array-contains', firebaseUser.uid), limit(1));
+        const querySnapshot = await getDocs(q);
+        if (!querySnapshot.empty) {
+            userDocSnap = querySnapshot.docs[0];
+        }
+    }
 
     if (!userDocSnap.exists()) {
         return { message: 'User data not found. Please contact support.' };

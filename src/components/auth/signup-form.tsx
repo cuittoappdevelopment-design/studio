@@ -8,10 +8,11 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Loader2, UserPlus, AlertCircle } from 'lucide-react';
+import { Loader2, UserPlus, AlertCircle, Info } from 'lucide-react';
 import { signup, type State } from '@/app/signup/actions';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { PasswordInput } from '../ui/password-input';
+import { Separator } from '../ui/separator';
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -128,6 +129,31 @@ export default function SignupForm() {
               {state?.errors?.password &&
                 <p className="text-sm font-medium text-destructive">{state.errors.password[0]}</p>
               }
+            </div>
+          </div>
+          <Separator />
+           <div className="space-y-3">
+             <div className="flex items-center gap-2">
+              <Info className="h-5 w-5 text-muted-foreground" />
+              <h4 className="font-semibold">Already a Student?</h4>
+             </div>
+            <p className="text-sm text-muted-foreground">
+              If you have an existing student number, enter it here to link this new account to your profile.
+            </p>
+            <div className="space-y-2">
+                <Label htmlFor="studentNumber">Student Number (Optional)</Label>
+                <Input
+                  id="studentNumber"
+                  name="studentNumber"
+                  type="text"
+                  placeholder="e.g., stu20240001"
+                  aria-describedby="studentNumber-error"
+                />
+                <div id="studentNumber-error" aria-live="polite" aria-atomic="true">
+                  {state?.errors?.studentNumber &&
+                    <p className="text-sm font-medium text-destructive">{state.errors.studentNumber[0]}</p>
+                  }
+                </div>
             </div>
           </div>
         </CardContent>
