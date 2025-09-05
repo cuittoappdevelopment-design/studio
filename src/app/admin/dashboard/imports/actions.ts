@@ -140,6 +140,7 @@ const ImportedOldUserSchema = z.object({
     cellNumber: z.string().optional(),
     psiraNumber: z.string().optional(),
     createdAt: z.string().optional(),
+    authCode: z.string().min(6, 'authCode must be at least 6 characters.').optional(),
 });
 const ImportedOldUsersArraySchema = z.array(ImportedOldUserSchema);
 
@@ -181,7 +182,6 @@ export async function importOldUsers(data: any[]): Promise<{message?: string; er
                  throw new Error(`Student number '${processedStudentNumber}' already exists.`);
             }
 
-            // Create Firebase Auth user
             const userCredential = await createUserWithEmailAndPassword(auth, user.email, user.password);
             const firebaseUser = userCredential.user;
 
@@ -197,6 +197,8 @@ export async function importOldUsers(data: any[]): Promise<{message?: string; er
                 psiraNumber: user.psiraNumber || '',
                 roles: ['student', 'user'],
                 createdAt: user.createdAt ? new Date(user.createdAt).toISOString() : new Date().toISOString(),
+                authUids: [firebaseUser.uid],
+                authCode: user.authCode || '',
             };
 
             await setDoc(doc(firestore, 'users', firebaseUser.uid), userData);
