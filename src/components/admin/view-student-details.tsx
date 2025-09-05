@@ -228,6 +228,12 @@ export default function ViewStudentDetails({ student, paymentHistory = [], class
                                     <Label className="text-muted-foreground">Student Number</Label>
                                     <p className="font-medium text-lg">{student.studentNumber || 'N/A'}</p>
                                 </div>
+                                {viewMode === 'admin' && student.authCode && (
+                                    <div className="space-y-1">
+                                        <Label className="text-muted-foreground">Authentication Code</Label>
+                                        <p className="font-mono text-lg">{student.authCode}</p>
+                                    </div>
+                                )}
                             </div>
                         </div>
                     )}
