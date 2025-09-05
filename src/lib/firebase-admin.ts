@@ -3,14 +3,7 @@
 
 import * as admin from 'firebase-admin';
 
-let app: admin.app.App;
-
-async function initializeAdminApp() {
-    if (admin.apps.length > 0) {
-        app = admin.app();
-        return;
-    }
-
+if (!admin.apps.length) {
     const serviceAccountString = process.env.FIREBASE_SERVICE_ACCOUNT;
     if (!serviceAccountString) {
         throw new Error(
@@ -32,7 +25,7 @@ async function initializeAdminApp() {
     }
     
     try {
-        app = admin.initializeApp({
+        admin.initializeApp({
             credential: admin.credential.cert(serviceAccount),
         });
         console.log("Firebase Admin SDK initialized successfully.");
@@ -41,15 +34,7 @@ async function initializeAdminApp() {
             console.error('Firebase Admin SDK initialization error:', error);
             throw error;
         }
-        app = admin.app();
     }
 }
 
-// A helper function to get the initialized app.
-// This is useful if you need to access different admin services (auth, firestore, etc.)
-export async function getAdminApp() {
-    if (!app) {
-        await initializeAdminApp();
-    }
-    return app;
-}
+export { admin };

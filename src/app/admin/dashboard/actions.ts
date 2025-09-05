@@ -1,5 +1,4 @@
 
-
 'use server';
 
 import { redirect } from 'next/navigation';
@@ -11,8 +10,7 @@ import { getCourses } from './courses/actions';
 import { getClasses } from './classes/actions';
 import { isBefore, isAfter, parseISO, endOfDay, format } from 'date-fns';
 import { logAction } from '@/lib/logger';
-import { admin } from 'firebase-admin';
-import { getAdminApp } from '@/lib/firebase-admin';
+import { admin } from '@/lib/firebase-admin';
 
 
 const userSchema = z.object({
@@ -336,8 +334,7 @@ export async function deleteSelectedStudents(studentIds: string[]): Promise<{ me
         return { error: "No students selected for deletion." };
     }
 
-    const adminApp = await getAdminApp();
-    const auth = admin.auth(adminApp);
+    const auth = admin.auth();
     let deletedCount = 0;
     let rolesRemovedCount = 0;
     const errors: string[] = [];
@@ -645,8 +642,7 @@ export async function deleteGeneralUser(userId: string): Promise<UserDeleteState
         return { error: 'User ID is missing.' };
     }
     
-    const adminApp = await getAdminApp();
-    const auth = admin.auth(adminApp);
+    const auth = admin.auth();
 
     try {
         const userRef = doc(firestore, 'users', userId);
