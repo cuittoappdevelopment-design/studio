@@ -15,7 +15,7 @@ import { useToast } from '@/hooks/use-toast';
 import type { AppRouterInstance } from 'next/dist/shared/lib/app-router-context.shared-runtime';
 import { Separator } from '@/components/ui/separator';
 
-const expectedHeaders = ["firstName", "surname", "email", "password", "studentNumber", "identityNumber", "address", "cellNumber", "psiraNumber", "createdAt", "authCode"];
+const expectedHeaders = ["firstName", "surname", "email", "password", "studentNumber", "identityNumber", "address", "cellNumber", "psiraNumber", "createdAt"];
 
 const normalizeHeader = (header: string) => header.replace(/[\s_]/g, '').toLowerCase();
 
@@ -128,7 +128,7 @@ export default function OldUsersImportForm({ router }: { router: AppRouterInstan
 
                 <div className="space-y-2">
                     <Label className="text-base font-semibold">Step 1: Download Template</Label>
-                    <p className="text-sm text-muted-foreground">Download the Excel template to ensure your data is in the correct format. The `createdAt` and `authCode` columns are optional.</p>
+                    <p className="text-sm text-muted-foreground">Download the Excel template to ensure your data is in the correct format. The `createdAt` column is optional.</p>
                     <Button type="button" variant="secondary" onClick={generateAndDownloadTemplate}>
                         <FileSpreadsheet className="mr-2 h-4 w-4" />
                         Download Template

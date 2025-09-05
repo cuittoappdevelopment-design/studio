@@ -22,7 +22,7 @@ const ImportedOldUserSchema = z.object({
 const ImportedOldUsersArraySchema = z.array(ImportedOldUserSchema);
 
 function generateAuthCode(length: number): string {
-    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
     let result = '';
     for (let i = 0; i < length; i++) {
         result += chars.charAt(Math.floor(Math.random() * chars.length));
@@ -70,7 +70,7 @@ export async function importOldUsers(data: any[]): Promise<{message?: string; er
                  throw new Error(`Student number '${processedStudentNumber}' already exists.`);
             }
             
-            const authCode = generateAuthCode(6);
+            const authCode = generateAuthCode(12);
 
             const userRecord = await adminAuth.createUser({
                 email: user.email,
