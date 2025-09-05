@@ -11,6 +11,8 @@ import { getCourses } from './courses/actions';
 import { getClasses } from './classes/actions';
 import { isBefore, isAfter, parseISO, endOfDay, format } from 'date-fns';
 import { logAction } from '@/lib/logger';
+import { getAdminApp } from '@/lib/firebase-admin';
+import admin from 'firebase-admin';
 
 
 const userSchema = z.object({
@@ -334,6 +336,8 @@ export async function deleteSelectedStudents(studentIds: string[]): Promise<{ me
         return { error: "No students selected for deletion." };
     }
 
+    const adminApp = await getAdminApp();
+    const auth = admin.auth(adminApp);
     let deletedCount = 0;
     let rolesRemovedCount = 0;
     const errors: string[] = [];
@@ -385,7 +389,18 @@ export async function deleteSelectedStudents(studentIds: string[]): Promise<{ me
                 });
                 rolesRemovedCount++;
             } else {
-                // If user is only a student (or student + user), delete the document
+                // If user is only a student, delete auth and document
+                const authUids: string[] = userData.authUids || [userSnap.id]; // Fallback to doc ID if authUids is missing
+                for (const uid of authUids) {
+                    try {
+                        await auth.deleteUser(uid);
+                    } catch (authError: any) {
+                        // If user not found in auth, we can ignore and proceed with DB deletion
+                        if (authError.code !== 'auth/user-not-found') {
+                            throw new Error(`Failed to delete auth user ${uid}: ${authError.message}`);
+                        }
+                    }
+                }
                 batch.delete(userRef);
                 deletedCount++;
             }
@@ -524,6 +539,7 @@ export type UserData = {
   isTrainingManager?: boolean;
   isClerk?: boolean;
   createdAt?: string;
+  authUids?: string[];
 };
 
 export async function getUsers(): Promise<UserData[]> {
@@ -554,6 +570,7 @@ export async function getUsers(): Promise<UserData[]> {
                 isTrainingManager: data.isTrainingManager,
                 isClerk: data.isClerk,
                 createdAt: data.createdAt,
+                authUids: data.authUids,
             };
         });
         return usersList as UserData[];
@@ -628,13 +645,16 @@ export async function deleteGeneralUser(userId: string): Promise<UserDeleteState
     if (!userId) {
         return { error: 'User ID is missing.' };
     }
+    
+    const adminApp = await getAdminApp();
+    const auth = admin.auth(adminApp);
 
     try {
         const userRef = doc(firestore, 'users', userId);
         const userSnap = await getDoc(userRef);
 
         if (!userSnap.exists()) {
-            return { error: 'User not found.' };
+            return { error: 'User not found in database.' };
         }
 
         const userData = userSnap.data();
@@ -644,6 +664,18 @@ export async function deleteGeneralUser(userId: string): Promise<UserDeleteState
         
         if (!isGeneralUser) {
             return { error: 'This action can only delete general users. This user has other roles.' };
+        }
+        
+        const authUids: string[] = userData.authUids || [userSnap.id]; // Fallback to doc ID if authUids is missing
+        for (const uid of authUids) {
+            try {
+                await auth.deleteUser(uid);
+            } catch (authError: any) {
+                // If user not found in auth, we can ignore and proceed with DB deletion
+                if (authError.code !== 'auth/user-not-found') {
+                    throw new Error(`Failed to delete auth user ${uid}: ${authError.message}`);
+                }
+            }
         }
 
         await deleteDoc(userRef);
