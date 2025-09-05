@@ -140,9 +140,17 @@ const ImportedOldUserSchema = z.object({
     cellNumber: z.string().optional(),
     psiraNumber: z.string().optional(),
     createdAt: z.string().optional(),
-    authCode: z.string().min(6, 'authCode must be at least 6 characters.').optional(),
 });
 const ImportedOldUsersArraySchema = z.array(ImportedOldUserSchema);
+
+function generateAuthCode(length: number): string {
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    let result = '';
+    for (let i = 0; i < length; i++) {
+        result += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    return result;
+}
 
 export async function importOldUsers(data: any[]): Promise<{message?: string; error?: string}> {
     const validation = ImportedOldUsersArraySchema.safeParse(data);
@@ -185,6 +193,8 @@ export async function importOldUsers(data: any[]): Promise<{message?: string; er
             const userCredential = await createUserWithEmailAndPassword(auth, user.email, user.password);
             const firebaseUser = userCredential.user;
 
+            const authCode = generateAuthCode(12);
+
             const userData = {
                 name: `${user.firstName} ${user.surname}`,
                 firstName: user.firstName,
@@ -198,7 +208,7 @@ export async function importOldUsers(data: any[]): Promise<{message?: string; er
                 roles: ['student', 'user'],
                 createdAt: user.createdAt ? new Date(user.createdAt).toISOString() : new Date().toISOString(),
                 authUids: [firebaseUser.uid],
-                authCode: user.authCode || '',
+                authCode: authCode,
             };
 
             await setDoc(doc(firestore, 'users', firebaseUser.uid), userData);
@@ -1074,5 +1084,7 @@ export async function importGradeResults(prevState: ResultsImportState, formData
         return { error: 'An unexpected error occurred.' };
     }
 }
+
+    
 
     
