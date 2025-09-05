@@ -144,7 +144,7 @@ const ImportedOldUserSchema = z.object({
 const ImportedOldUsersArraySchema = z.array(ImportedOldUserSchema);
 
 function generateAuthCode(length: number): string {
-    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
     let result = '';
     for (let i = 0; i < length; i++) {
         result += chars.charAt(Math.floor(Math.random() * chars.length));
@@ -193,7 +193,7 @@ export async function importOldUsers(data: any[]): Promise<{message?: string; er
             const userCredential = await createUserWithEmailAndPassword(auth, user.email, user.password);
             const firebaseUser = userCredential.user;
 
-            const authCode = generateAuthCode(12);
+            const authCode = generateAuthCode(20);
 
             const userData = {
                 name: `${user.firstName} ${user.surname}`,
