@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useActionState, useEffect } from 'react';
+import { useActionState, useEffect, useState } from 'react';
 import { useFormStatus } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
@@ -43,6 +43,7 @@ const initialState: State = {
 export default function SignupForm() {
   const [state, formAction] = useActionState(signup, initialState);
   const router = useRouter();
+  const [studentNumber, setStudentNumber] = useState('');
 
   useEffect(() => {
     if (state.success) {
@@ -138,22 +139,44 @@ export default function SignupForm() {
               <h4 className="font-semibold">Already a Student?</h4>
              </div>
             <p className="text-sm text-muted-foreground">
-              If you have an existing student number, enter it here to link this new account to your profile.
+              If you have an existing student number, enter it and your unique authentication code to link this new account to your profile.
             </p>
-            <div className="space-y-2">
-                <Label htmlFor="studentNumber">Student Number (Optional)</Label>
-                <Input
-                  id="studentNumber"
-                  name="studentNumber"
-                  type="text"
-                  placeholder="e.g., stu20240001"
-                  aria-describedby="studentNumber-error"
-                />
-                <div id="studentNumber-error" aria-live="polite" aria-atomic="true">
-                  {state?.errors?.studentNumber &&
-                    <p className="text-sm font-medium text-destructive">{state.errors.studentNumber[0]}</p>
-                  }
+            <div className="space-y-4">
+                <div className="space-y-2">
+                    <Label htmlFor="studentNumber">Student Number (Optional)</Label>
+                    <Input
+                      id="studentNumber"
+                      name="studentNumber"
+                      type="text"
+                      placeholder="e.g., stu20240001"
+                      aria-describedby="studentNumber-error"
+                      value={studentNumber}
+                      onChange={(e) => setStudentNumber(e.target.value)}
+                    />
+                    <div id="studentNumber-error" aria-live="polite" aria-atomic="true">
+                      {state?.errors?.studentNumber &&
+                        <p className="text-sm font-medium text-destructive">{state.errors.studentNumber[0]}</p>
+                      }
+                    </div>
                 </div>
+                {studentNumber && (
+                    <div className="space-y-2">
+                        <Label htmlFor="authCode">Authentication Code</Label>
+                        <Input
+                        id="authCode"
+                        name="authCode"
+                        type="text"
+                        placeholder="Enter your secret code"
+                        required
+                        aria-describedby="authCode-error"
+                        />
+                         <div id="authCode-error" aria-live="polite" aria-atomic="true">
+                            {state?.errors?.authCode &&
+                                <p className="text-sm font-medium text-destructive">{state.errors.authCode[0]}</p>
+                            }
+                        </div>
+                    </div>
+                )}
             </div>
           </div>
         </CardContent>

@@ -12,7 +12,12 @@ const SignupSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email address.' }),
   password: z.string().min(6, { message: 'Password must be at least 6 characters.' }),
   studentNumber: z.string().optional(),
+  authCode: z.string().optional(),
+}).refine(data => !data.studentNumber || data.authCode, {
+    message: "Authentication Code is required when a Student Number is provided.",
+    path: ["authCode"],
 });
+
 
 export type State = {
   errors?: {
@@ -21,6 +26,7 @@ export type State = {
     email?: string[];
     password?: string[];
     studentNumber?: string[];
+    authCode?: string[];
   };
   message?: string | null;
   success?: boolean;
@@ -38,7 +44,7 @@ export async function signup(prevState: State, formData: FormData): Promise<Stat
     };
   }
   
-  const { firstName, surname, email, password, studentNumber } = validatedFields.data;
+  const { firstName, surname, email, password, studentNumber, authCode } = validatedFields.data;
   const name = `${firstName} ${surname}`;
   let isNewUserAdmin = false;
 
@@ -56,34 +62,42 @@ export async function signup(prevState: State, formData: FormData): Promise<Stat
     }
     
     // If student number is provided, try to find an existing student
-    if (studentNumber) {
-      const studentQuery = query(usersRef, where('studentNumber', '==', studentNumber), limit(1));
+    if (studentNumber && authCode) {
+      const studentQuery = query(usersRef, where('studentNumber', '==', studentNumber));
       const studentSnapshot = await getDocs(studentQuery);
       
-      if (!studentSnapshot.empty) {
-        const studentDoc = studentSnapshot.docs[0];
-        
-        // Create the new auth user
-        const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-        const firebaseUser = userCredential.user;
-        await sendEmailVerification(firebaseUser);
-        
-        // Link the new auth UID to the existing Firestore document AND update the primary email
-        await updateDoc(studentDoc.ref, {
-          authUids: arrayUnion(firebaseUser.uid),
-          email: email // Update the primary email to the new one
-        });
-        
-        return {
-          success: true,
-          message: 'Account created! Your new login has been linked to your existing student profile. Please check your email to verify your address.'
-        };
-      } else {
+      if (studentSnapshot.empty) {
          return {
             errors: { studentNumber: ['No student found with this number. Please check the number or sign up without it.'] },
             message: 'Could not find an existing student with that number.',
          };
       }
+
+      const studentDoc = studentSnapshot.docs[0];
+      const studentData = studentDoc.data();
+
+      if (studentData.authCode !== authCode) {
+        return {
+            errors: { authCode: ['The authentication code is incorrect.'] },
+            message: 'Invalid authentication code.',
+        };
+      }
+
+      // If codes match, link the new account
+      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+      const firebaseUser = userCredential.user;
+      await sendEmailVerification(firebaseUser);
+      
+      // Link the new auth UID to the existing Firestore document AND update the primary email
+      await updateDoc(studentDoc.ref, {
+        authUids: arrayUnion(firebaseUser.uid),
+        email: email
+      });
+      
+      return {
+        success: true,
+        message: 'Account created! Your new login has been linked to your existing student profile. Please check your email to verify your address.'
+      };
     }
 
     // --- Standard signup flow for a completely new user ---

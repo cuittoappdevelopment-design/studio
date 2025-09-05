@@ -519,6 +519,7 @@ export type UserData = {
   cellNumber?: string;
   idPhotoDataUri?: string;
   psiraNumber?: string;
+  authCode?: string;
   isManager?: boolean;
   isTrainingManager?: boolean;
   isClerk?: boolean;
@@ -548,6 +549,7 @@ export async function getUsers(): Promise<UserData[]> {
                 cellNumber: data.cellNumber,
                 idPhotoDataUri: data.idPhotoDataUri,
                 psiraNumber: data.psiraNumber,
+                authCode: data.authCode,
                 isManager: data.isManager,
                 isTrainingManager: data.isTrainingManager,
                 isClerk: data.isClerk,
@@ -595,6 +597,7 @@ export async function getAdminUser(): Promise<UserData | null> {
             cellNumber: data.cellNumber,
             idPhotoDataUri: data.idPhotoDataUri,
             psiraNumber: data.psiraNumber,
+            authCode: data.authCode,
             isManager: data.isManager,
             isTrainingManager: data.isTrainingManager,
             isClerk: data.isClerk,
@@ -775,5 +778,3 @@ export async function getDashboardStats(): Promise<DashboardStats> {
         };
     }
 }
-
-    

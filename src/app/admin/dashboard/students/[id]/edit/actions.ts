@@ -1,3 +1,4 @@
+
 'use server';
 
 import { z } from 'zod';
@@ -59,6 +60,7 @@ export async function getStudentById(id: string): Promise<UserData | null> {
             cellNumber: data.cellNumber,
             idPhotoDataUri: data.idPhotoDataUri,
             psiraNumber: data.psiraNumber,
+            authCode: data.authCode,
             createdAt: data.createdAt,
         } as UserData;
     } catch (e) {
