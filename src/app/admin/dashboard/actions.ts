@@ -11,7 +11,8 @@ import { getCourses } from './courses/actions';
 import { getClasses } from './classes/actions';
 import { isBefore, isAfter, parseISO, endOfDay, format } from 'date-fns';
 import { logAction } from '@/lib/logger';
-import { admin, getAdminApp } from '@/lib/firebase-admin';
+import { admin } from 'firebase-admin';
+import { getAdminApp } from '@/lib/firebase-admin';
 
 
 const userSchema = z.object({
@@ -335,7 +336,7 @@ export async function deleteSelectedStudents(studentIds: string[]): Promise<{ me
         return { error: "No students selected for deletion." };
     }
 
-    const adminApp = getAdminApp();
+    const adminApp = await getAdminApp();
     const auth = admin.auth(adminApp);
     let deletedCount = 0;
     let rolesRemovedCount = 0;
@@ -380,8 +381,8 @@ export async function deleteSelectedStudents(studentIds: string[]): Promise<{ me
             payablesSnapshot.forEach(doc => batch.delete(doc.ref));
             
             // --- Conditional Deletion Logic ---
-            if (roles.includes('employee')) {
-                // If user is also an employee, only remove student role and data
+            if (roles.length > 1) { // If user has other roles (e.g., employee)
+                // Only remove student role and data
                 batch.update(userRef, {
                     roles: arrayRemove('student'),
                     studentNumber: deleteField()
@@ -394,7 +395,6 @@ export async function deleteSelectedStudents(studentIds: string[]): Promise<{ me
                     try {
                         await auth.deleteUser(uid);
                     } catch (authError: any) {
-                        // If user not found in auth, we can ignore and proceed with DB deletion
                         if (authError.code !== 'auth/user-not-found') {
                             throw new Error(`Failed to delete auth user ${uid}: ${authError.message}`);
                         }
@@ -645,7 +645,7 @@ export async function deleteGeneralUser(userId: string): Promise<UserDeleteState
         return { error: 'User ID is missing.' };
     }
     
-    const adminApp = getAdminApp();
+    const adminApp = await getAdminApp();
     const auth = admin.auth(adminApp);
 
     try {
