@@ -8,6 +8,46 @@ import { doc, getDoc, setDoc, Timestamp, collection, getDocs, writeBatch, update
 import { revalidatePath } from 'next/cache';
 import { logAction } from '@/lib/logger';
 import type { UserData } from '../actions';
+import * as admin from 'firebase-admin';
+
+// Helper function to initialize Firebase Admin SDK
+function initializeAdminApp() {
+    if (admin.apps.length === 0) {
+        const serviceAccountString = process.env.FIREBASE_SERVICE_ACCOUNT;
+        if (!serviceAccountString) {
+            throw new Error(
+                'The FIREBASE_SERVICE_ACCOUNT environment variable is not set. ' +
+                'Please go to your Firebase project settings, generate a new private key, ' +
+                'and set the content of the JSON file as the value for this variable.'
+            );
+        }
+
+        let serviceAccount;
+        try {
+            serviceAccount = JSON.parse(serviceAccountString);
+        } catch (error) {
+            console.error('Error parsing FIREBASE_SERVICE_ACCOUNT:', error);
+            throw new Error(
+                'The FIREBASE_SERVICE_ACCOUNT environment variable is not a valid JSON string. ' +
+                'Please ensure you have copied the entire contents of your service account JSON file.'
+            );
+        }
+
+        try {
+            admin.initializeApp({
+                credential: admin.credential.cert(serviceAccount),
+            });
+            console.log("Firebase Admin SDK initialized successfully.");
+        } catch (error: any) {
+            if (error.code !== 'app/duplicate-app') {
+                console.error('Firebase Admin SDK initialization error:', error);
+                throw error;
+            }
+        }
+    }
+    return admin.auth();
+}
+
 
 // --- Default Data ---
 const defaultPermissions = [
@@ -337,6 +377,7 @@ export async function clearGeneralUsers(prevState: ActionState, formData: FormDa
   const actorEmail = formData.get('actorEmail') as string | null;
   const actorName = formData.get('actorName') as string | null;
   const actorId = formData.get('actorId') as string | null;
+  const auth = initializeAdminApp();
 
   try {
     const usersRef = collection(firestore, 'users');
@@ -344,13 +385,26 @@ export async function clearGeneralUsers(prevState: ActionState, formData: FormDa
     const batch = writeBatch(firestore);
     let count = 0;
 
-    snapshot.docs.forEach((doc) => {
-      const roles = doc.data().roles || [];
+    for (const userDoc of snapshot.docs) {
+      const userData = userDoc.data();
+      const roles = userData.roles || [];
+      
       if (roles.length === 1 && roles[0] === 'user') {
-        batch.delete(doc.ref);
+        const uidsToDelete: string[] = userData.authUids || [];
+        for (const uid of uidsToDelete) {
+          try {
+            await auth.deleteUser(uid);
+          } catch (authError: any) {
+            // Ignore if user is not found in auth, but throw other errors
+            if (authError.code !== 'auth/user-not-found') {
+              throw authError;
+            }
+          }
+        }
+        batch.delete(userDoc.ref);
         count++;
       }
-    });
+    }
 
     if (count === 0) {
       return { message: 'No general users found to delete.' };
@@ -376,6 +430,7 @@ export async function clearStudents(prevState: ActionState, formData: FormData):
     const actorEmail = formData.get('actorEmail') as string | null;
     const actorName = formData.get('actorName') as string | null;
     const actorId = formData.get('actorId') as string | null;
+    const auth = initializeAdminApp();
 
     try {
         const batch = writeBatch(firestore);
@@ -392,15 +447,39 @@ export async function clearStudents(prevState: ActionState, formData: FormData):
             return { message: 'No students found to clear.' };
         }
 
-        const studentIds = new Set(usersSnapshot.docs.map(doc => doc.id));
+        const studentIds = new Set<string>();
+        const uidsToDelete = new Set<string>();
 
-        // Update user documents: remove 'student' role and studentNumber
-        usersSnapshot.forEach(doc => {
-            batch.update(doc.ref, {
-                roles: arrayRemove('student'),
-                studentNumber: deleteField(),
-            });
-        });
+        for (const doc of usersSnapshot.docs) {
+            studentIds.add(doc.id);
+            const userData = doc.data();
+            const roles = userData.roles || [];
+
+            // If the only role is 'student' (or 'student' and 'user'), mark auth records for deletion.
+            const otherRoles = roles.filter((r: string) => r !== 'student' && r !== 'user');
+            if (otherRoles.length === 0) {
+                (userData.authUids || []).forEach((uid: string) => uidsToDelete.add(uid));
+                batch.delete(doc.ref); // Delete the whole user document
+            } else {
+                // If they have other roles, just remove student-specific data
+                batch.update(doc.ref, {
+                    roles: arrayRemove('student'),
+                    studentNumber: deleteField(),
+                });
+            }
+        }
+        
+        // Delete associated auth users
+        for (const uid of uidsToDelete) {
+             try {
+                await auth.deleteUser(uid);
+            } catch (authError: any) {
+                if (authError.code !== 'auth/user-not-found') {
+                    console.error(`Failed to delete auth user ${uid}:`, authError.message);
+                    // Decide if you want to stop the whole batch or just log the error
+                }
+            }
+        }
 
         // Update class documents: remove any enrollments for these students
         classesSnapshot.forEach(classDoc => {
@@ -408,14 +487,13 @@ export async function clearStudents(prevState: ActionState, formData: FormData):
             const originalStudents = classData.enrolledStudents || [];
             const updatedStudents = originalStudents.filter((s: any) => !studentIds.has(s.studentId));
 
-            // Only update the doc if there was a change
             if (originalStudents.length !== updatedStudents.length) {
                 batch.update(classDoc.ref, { enrolledStudents: updatedStudents });
             }
         });
         
-        // Delete related data from other collections
-        const collectionsToDeleteFrom = ['payments', 'classResults', 'accountsPayable'];
+        // Delete related data from other collections for all cleared students
+        const collectionsToDeleteFrom = ['payments', 'classResults', 'accountsPayable', 'refunds'];
         for (const studentId of studentIds) {
             for (const collectionName of collectionsToDeleteFrom) {
                 const q = query(collection(firestore, collectionName), where('studentId', '==', studentId));
@@ -430,7 +508,7 @@ export async function clearStudents(prevState: ActionState, formData: FormData):
         await logAction({
             action: 'clear_data',
             user: { id: actorId, email: actorEmail, name: actorName },
-            details: `Cleared ${count} student role(s) and all associated data.`,
+            details: `Cleared ${count} student(s) and all associated data.`,
         });
 
         revalidatePath('/admin/dashboard/users');
