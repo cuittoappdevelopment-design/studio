@@ -379,8 +379,11 @@ export async function deleteSelectedStudents(studentIds: string[]): Promise<{ me
     let rolesRemovedCount = 0;
     const errors: string[] = [];
 
-    for (const studentId of studentIds) {
-        try {
+    try {
+        const allClassesSnapshot = await getDocs(collection(firestore, "classes"));
+        const classes = allClassesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+
+        for (const studentId of studentIds) {
             const batch = writeBatch(firestore);
             const userRef = doc(firestore, 'users', studentId);
             const userSnap = await getDoc(userRef);
@@ -392,16 +395,17 @@ export async function deleteSelectedStudents(studentIds: string[]): Promise<{ me
 
             const userData = userSnap.data();
             const roles: string[] = userData.roles || [];
-            
-            // --- Shared Data Deletion ---
-            const classesQuery = query(collection(firestore, "classes"), where('enrolledStudents', 'array-contains-any', [{ studentId: studentId }]));
-            const classesSnapshot = await getDocs(classesQuery);
 
-            for (const classDoc of classesSnapshot.docs) {
-                 const updatedStudents = classDoc.data().enrolledStudents.filter((s: any) => s.studentId !== studentId);
-                 batch.update(classDoc.ref, { enrolledStudents: updatedStudents });
+            // Find all classes this student is enrolled in
+            for (const classDoc of classes) {
+                const enrolledStudents = (classDoc.enrolledStudents || []) as any[];
+                if (enrolledStudents.some(s => s.studentId === studentId)) {
+                    const updatedStudents = enrolledStudents.filter(s => s.studentId !== studentId);
+                    batch.update(doc(firestore, "classes", classDoc.id), { enrolledStudents: updatedStudents });
+                }
             }
 
+            // Delete financial and result records
             const paymentsRef = collection(firestore, 'payments');
             const paymentsQuery = query(paymentsRef, where('studentId', '==', studentId));
             const paymentsSnapshot = await getDocs(paymentsQuery);
@@ -416,18 +420,16 @@ export async function deleteSelectedStudents(studentIds: string[]): Promise<{ me
             const payablesQuery = query(payablesRef, where('studentId', '==', studentId));
             const payablesSnapshot = await getDocs(payablesQuery);
             payablesSnapshot.forEach(doc => batch.delete(doc.ref));
-            
-            // --- Conditional Deletion Logic ---
-            if (roles.length > 1) { // If user has other roles (e.g., employee)
-                // Only remove student role and data
+
+            // Conditional deletion of user role or entire user
+            if (roles.length > 1) { // User has other roles
                 batch.update(userRef, {
                     roles: arrayRemove('student'),
                     studentNumber: deleteField()
                 });
                 rolesRemovedCount++;
-            } else {
-                // If user is only a student, delete auth and document
-                const authUids: string[] = userData.authUids || [userSnap.id]; // Fallback to doc ID if authUids is missing
+            } else { // User is only a student
+                const authUids: string[] = userData.authUids || [userSnap.id];
                 for (const uid of authUids) {
                     try {
                         await auth.deleteUser(uid);
@@ -440,13 +442,13 @@ export async function deleteSelectedStudents(studentIds: string[]): Promise<{ me
                 batch.delete(userRef);
                 deletedCount++;
             }
-            
-            await batch.commit();
 
-        } catch (e: any) {
-            console.error(`Failed to process student ${studentId}:`, e);
-            errors.push(studentId);
+            await batch.commit();
         }
+
+    } catch (e: any) {
+        console.error('Failed to process students:', e);
+        return { error: `An unexpected error occurred during the deletion process. Please check the console for details.` };
     }
     
     revalidatePath('/admin/dashboard/students');
@@ -455,7 +457,7 @@ export async function deleteSelectedStudents(studentIds: string[]): Promise<{ me
 
     let message = '';
     if (deletedCount > 0) message += `Successfully deleted ${deletedCount} student account(s). `;
-    if (rolesRemovedCount > 0) message += `Successfully removed student role from ${rolesRemovedCount} employee(s). `;
+    if (rolesRemovedCount > 0) message += `Successfully removed student role from ${rolesRemovedCount} user(s). `;
     
     if (errors.length > 0) {
         return { error: `${message}Failed to process ${errors.length} student(s).` };
