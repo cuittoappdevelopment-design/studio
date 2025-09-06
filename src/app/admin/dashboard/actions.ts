@@ -372,7 +372,7 @@ export async function deleteSelectedStudents(studentIds: string[]): Promise<{ me
     if (!studentIds || studentIds.length === 0) {
         return { error: "No students selected for deletion." };
     }
-    
+
     try {
         const admin = initializeAdminApp();
         const auth = admin.auth();
@@ -380,6 +380,7 @@ export async function deleteSelectedStudents(studentIds: string[]): Promise<{ me
         let rolesRemovedCount = 0;
         const errors: string[] = [];
 
+        // Pre-fetch all classes to avoid multiple reads inside the loop
         const allClassesSnapshot = await getDocs(collection(firestore, "classes"));
         const classes = allClassesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
 
@@ -397,7 +398,7 @@ export async function deleteSelectedStudents(studentIds: string[]): Promise<{ me
                 const userData = userSnap.data();
                 const roles: string[] = userData.roles || [];
 
-                // Find all classes this student is enrolled in
+                // Find all classes this student is enrolled in and update them in the batch
                 for (const classDoc of classes) {
                     const enrolledStudents = (classDoc.enrolledStudents || []) as any[];
                     if (enrolledStudents.some(s => s.studentId === studentId)) {
@@ -405,31 +406,25 @@ export async function deleteSelectedStudents(studentIds: string[]): Promise<{ me
                         batch.update(doc(firestore, "classes", classDoc.id), { enrolledStudents: updatedStudents });
                     }
                 }
+                
+                // Batch delete related financial and result records
+                const collectionsToDelete = ['payments', 'classResults', 'accountsPayable', 'refunds'];
+                for (const collectionName of collectionsToDelete) {
+                    const q = query(collection(firestore, collectionName), where('studentId', '==', studentId));
+                    const snapshot = await getDocs(q);
+                    snapshot.forEach(doc => batch.delete(doc.ref));
+                }
+                
 
-                // Delete financial and result records
-                const paymentsRef = collection(firestore, 'payments');
-                const paymentsQuery = query(paymentsRef, where('studentId', '==', studentId));
-                const paymentsSnapshot = await getDocs(paymentsQuery);
-                paymentsSnapshot.forEach(doc => batch.delete(doc.ref));
-
-                const resultsRef = collection(firestore, 'classResults');
-                const resultsQuery = query(resultsRef, where('studentId', '==', studentId));
-                const resultsSnapshot = await getDocs(resultsQuery);
-                resultsSnapshot.forEach(doc => batch.delete(doc.ref));
-
-                const payablesRef = collection(firestore, 'accountsPayable');
-                const payablesQuery = query(payablesRef, where('studentId', '==', studentId));
-                const payablesSnapshot = await getDocs(payablesQuery);
-                payablesSnapshot.forEach(doc => batch.delete(doc.ref));
-
-                // Conditional deletion of user role or entire user
-                if (roles.length > 1 && roles.some(r => r !== 'student' && r !== 'user')) { // User has other significant roles
+                // Decide whether to delete the user or just remove the role
+                const otherRoles = roles.filter(r => r !== 'student' && r !== 'user');
+                if (otherRoles.length > 0) {
                     batch.update(userRef, {
                         roles: arrayRemove('student'),
-                        studentNumber: deleteField()
+                        studentNumber: deleteField(),
                     });
                     rolesRemovedCount++;
-                } else { // User is only a student (or student and general user)
+                } else {
                     const authUids: string[] = userData.authUids || [];
                     for (const uid of authUids) {
                         try {
