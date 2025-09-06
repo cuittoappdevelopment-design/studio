@@ -376,26 +376,28 @@ export async function deleteSelectedStudents(studentIds: string[]): Promise<{ me
     try {
         const admin = initializeAdminApp();
         const auth = admin.auth();
+        const db = admin.firestore();
+
         let deletedCount = 0;
         let rolesRemovedCount = 0;
         const errors: string[] = [];
 
         // Pre-fetch all classes to avoid multiple reads inside the loop
-        const allClassesSnapshot = await getDocs(collection(firestore, "classes"));
+        const allClassesSnapshot = await db.collection("classes").get();
         const classes = allClassesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-
+        
         for (const studentId of studentIds) {
-            const batch = writeBatch(firestore);
+            const batch = db.batch();
             try {
-                const userRef = doc(firestore, 'users', studentId);
-                const userSnap = await getDoc(userRef);
+                const userRef = db.collection('users').doc(studentId);
+                const userSnap = await userRef.get();
 
-                if (!userSnap.exists()) {
+                if (!userSnap.exists) {
                     errors.push(`User ${studentId} not found.`);
                     continue;
                 }
 
-                const userData = userSnap.data();
+                const userData = userSnap.data()!;
                 const roles: string[] = userData.roles || [];
 
                 // Find all classes this student is enrolled in and update them in the batch
@@ -403,15 +405,15 @@ export async function deleteSelectedStudents(studentIds: string[]): Promise<{ me
                     const enrolledStudents = (classDoc.enrolledStudents || []) as any[];
                     if (enrolledStudents.some(s => s.studentId === studentId)) {
                         const updatedStudents = enrolledStudents.filter(s => s.studentId !== studentId);
-                        batch.update(doc(firestore, "classes", classDoc.id), { enrolledStudents: updatedStudents });
+                        batch.update(db.collection("classes").doc(classDoc.id), { enrolledStudents: updatedStudents });
                     }
                 }
                 
                 // Batch delete related financial and result records
                 const collectionsToDelete = ['payments', 'classResults', 'accountsPayable', 'refunds'];
                 for (const collectionName of collectionsToDelete) {
-                    const q = query(collection(firestore, collectionName), where('studentId', '==', studentId));
-                    const snapshot = await getDocs(q);
+                    const q = db.collection(collectionName).where('studentId', '==', studentId);
+                    const snapshot = await q.get();
                     snapshot.forEach(doc => batch.delete(doc.ref));
                 }
                 
@@ -420,8 +422,8 @@ export async function deleteSelectedStudents(studentIds: string[]): Promise<{ me
                 const otherRoles = roles.filter(r => r !== 'student' && r !== 'user');
                 if (otherRoles.length > 0) {
                     batch.update(userRef, {
-                        roles: arrayRemove('student'),
-                        studentNumber: deleteField(),
+                        roles: admin.firestore.FieldValue.arrayRemove('student'),
+                        studentNumber: admin.firestore.FieldValue.delete(),
                     });
                     rolesRemovedCount++;
                 } else {
@@ -462,7 +464,7 @@ export async function deleteSelectedStudents(studentIds: string[]): Promise<{ me
 
     } catch (e: any) {
         console.error('An unexpected error occurred during the deletion process:', e);
-        return { error: `An unexpected error occurred during the deletion process. Details: ${e.message}` };
+        return { error: `An unexpected error occurred during the deletion process. Please check the console for details. Details: ${e.message}` };
     }
 }
 
@@ -848,5 +850,3 @@ export async function getDashboardStats(): Promise<DashboardStats> {
         };
     }
 }
-
-    
