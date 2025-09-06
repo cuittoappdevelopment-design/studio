@@ -372,20 +372,20 @@ export async function deleteSelectedStudents(studentIds: string[]): Promise<{ me
     if (!studentIds || studentIds.length === 0) {
         return { error: "No students selected for deletion." };
     }
-
-    const admin = initializeAdminApp();
-    const auth = admin.auth();
-    let deletedCount = 0;
-    let rolesRemovedCount = 0;
-    const errors: string[] = [];
-
+    
     try {
+        const admin = initializeAdminApp();
+        const auth = admin.auth();
+        let deletedCount = 0;
+        let rolesRemovedCount = 0;
+        const errors: string[] = [];
+
         const allClassesSnapshot = await getDocs(collection(firestore, "classes"));
         const classes = allClassesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
 
         for (const studentId of studentIds) {
+            const batch = writeBatch(firestore);
             try {
-                const batch = writeBatch(firestore);
                 const userRef = doc(firestore, 'users', studentId);
                 const userSnap = await getDoc(userRef);
 
@@ -423,51 +423,52 @@ export async function deleteSelectedStudents(studentIds: string[]): Promise<{ me
                 payablesSnapshot.forEach(doc => batch.delete(doc.ref));
 
                 // Conditional deletion of user role or entire user
-                if (roles.length > 1) { // User has other roles
+                if (roles.length > 1 && roles.some(r => r !== 'student' && r !== 'user')) { // User has other significant roles
                     batch.update(userRef, {
                         roles: arrayRemove('student'),
                         studentNumber: deleteField()
                     });
                     rolesRemovedCount++;
-                } else { // User is only a student
-                    const authUids: string[] = userData.authUids || [userSnap.id];
+                } else { // User is only a student (or student and general user)
+                    const authUids: string[] = userData.authUids || [];
                     for (const uid of authUids) {
                         try {
                             await auth.deleteUser(uid);
                         } catch (authError: any) {
                             if (authError.code !== 'auth/user-not-found') {
-                                throw new Error(`Failed to delete auth user ${uid}: ${authError.message}`);
+                                console.error(`Failed to delete auth user ${uid}: ${authError.message}`);
                             }
                         }
                     }
                     batch.delete(userRef);
                     deletedCount++;
                 }
-
+                
                 await batch.commit();
+
             } catch (e: any) {
                 console.error(`Failed to process student ${studentId}:`, e);
                 errors.push(studentId);
             }
         }
+         
+        let message = '';
+        if (deletedCount > 0) message += `Successfully deleted ${deletedCount} student account(s). `;
+        if (rolesRemovedCount > 0) message += `Successfully removed student role from ${rolesRemovedCount} user(s). `;
+        
+        if (errors.length > 0) {
+            return { error: `${message}Failed to process ${errors.length} student(s).` };
+        }
+
+        revalidatePath('/admin/dashboard/students');
+        revalidatePath('/admin/dashboard/users');
+        revalidatePath('/admin/dashboard/reports/accounts-payable');
+        return { message: `${message}All associated data has been removed.` };
+
     } catch (e: any) {
         console.error('An unexpected error occurred during the deletion process:', e);
-        return { error: `An unexpected error occurred during the deletion process. Please check the console for details.` };
+        return { error: `An unexpected error occurred during the deletion process. Details: ${e.message}` };
     }
-    
-    revalidatePath('/admin/dashboard/students');
-    revalidatePath('/admin/dashboard/users');
-    revalidatePath('/admin/dashboard/reports/accounts-payable');
-
-    let message = '';
-    if (deletedCount > 0) message += `Successfully deleted ${deletedCount} student account(s). `;
-    if (rolesRemovedCount > 0) message += `Successfully removed student role from ${rolesRemovedCount} user(s). `;
-    
-    if (errors.length > 0) {
-        return { error: `${message}Failed to process ${errors.length} student(s).` };
-    }
-
-    return { message: `${message}All associated data has been removed.` };
 }
 
 
