@@ -14,7 +14,7 @@ import { logAction } from '@/lib/logger';
 import * as admin from 'firebase-admin';
 
 // Helper function to initialize Firebase Admin SDK
-function initializeAdminApp() {
+export function initializeAdminApp() {
     if (admin.apps.length === 0) {
         const serviceAccountString = process.env.FIREBASE_SERVICE_ACCOUNT;
         if (!serviceAccountString) {
