@@ -3,7 +3,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { getUsers, UserData, addStudentRoleToUser, deleteGeneralUser } from '@/app/admin/dashboard/actions';
+import { getUsers, UserData, addStudentRoleToUser, deleteGeneralUser, addEmployeeRoleToUser } from '@/app/admin/dashboard/actions';
 import {
   Table,
   TableBody,
@@ -109,6 +109,54 @@ function AddStudentRoleButton({ userId, userName, onRoleAdded }: { userId: strin
         </AlertDialog>
     );
 }
+
+function AddEmployeeRoleButton({ userId, userName, onRoleAdded }: { userId: string; userName: string; onRoleAdded: () => void }) {
+    const { toast } = useToast();
+    const router = useRouter();
+    const [loading, setLoading] = useState(false);
+
+    const handleMakeEmployee = async () => {
+        setLoading(true);
+        const result = await addEmployeeRoleToUser(userId);
+        setLoading(false);
+        if (result.error) {
+            toast({ variant: 'destructive', title: 'Error', description: result.error });
+        } else {
+            toast({ title: 'Success', description: result.message });
+            onRoleAdded();
+            if (result.userId) {
+                router.push(`/admin/dashboard/employees/${result.userId}/edit`);
+            }
+        }
+    };
+
+    return (
+        <AlertDialog>
+            <AlertDialogTrigger asChild>
+                <Button variant="outline" size="sm">
+                    <PlusCircle className="mr-2 h-4 w-4" />
+                    Make Employee
+                </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        This will add the 'employee' role to "{userName}". You will be redirected to complete their employee details.
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction onClick={handleMakeEmployee} disabled={loading}>
+                        {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        Yes, make employee
+                    </AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+    );
+}
+
 
 function DeleteGeneralUserButton({ userId, userName, onUserDeleted }: { userId: string, userName: string, onUserDeleted: () => void }) {
     const { toast } = useToast();
@@ -479,6 +527,7 @@ export default function ViewUsersPage() {
                       <TableCell>
                         <div className="flex items-center gap-2">
                             <AddStudentRoleButton userId={user.docId} userName={user.name} onRoleAdded={fetchUsers} />
+                            <AddEmployeeRoleButton userId={user.docId} userName={user.name} onRoleAdded={fetchUsers} />
                             <DeleteGeneralUserButton userId={user.docId} userName={user.name} onUserDeleted={fetchUsers} />
                         </div>
                       </TableCell>

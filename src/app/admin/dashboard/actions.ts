@@ -368,13 +368,68 @@ export async function addStudentRoleToUser(userId: string): Promise<UserState> {
     }
 }
 
+export async function addEmployeeRoleToUser(userId: string): Promise<UserState> {
+    if (!userId) {
+        return { error: 'User ID is missing.' };
+    }
+
+    try {
+        const userRef = doc(firestore, 'users', userId);
+        const userSnap = await getDoc(userRef);
+
+        if (!userSnap.exists()) {
+            return { error: 'User not found.' };
+        }
+
+        const userData = userSnap.data();
+        if (userData.roles && userData.roles.includes('employee')) {
+            return { error: 'This user is already an employee.' };
+        }
+        
+        const year = new Date().getFullYear();
+        const prefix = `emp${year}`;
+        const employeesQuery = query(collection(firestore, 'users'), where('employeeNumber', '>=', `${prefix}0000`), where('employeeNumber', '<', `emp${year + 1}0000`), orderBy('employeeNumber', 'desc'), limit(1));
+        const employeesSnapshot = await getDocs(employeesQuery);
+        let newEmployeeNumber;
+        
+        if (employeesSnapshot.empty) {
+            newEmployeeNumber = `${prefix}0001`;
+        } else {
+            const lastEmployeeNumber = employeesSnapshot.docs[0].data().employeeNumber;
+            const lastSequence = parseInt(lastEmployeeNumber.substring(7), 10);
+            newEmployeeNumber = `${prefix}${(lastSequence + 1).toString().padStart(4, '0')}`;
+        }
+        
+        await updateDoc(userRef, {
+            roles: arrayUnion('employee'),
+            employeeNumber: newEmployeeNumber,
+        });
+
+        revalidatePath('/admin/dashboard/users');
+        
+         await logAction({
+            action: 'update_user_role',
+            user: { id: 'SYSTEM', name: 'System Action' },
+            details: `Added 'employee' role to user ${userData.name} (${userData.email}).`,
+        });
+
+        return { message: `Successfully added employee role to ${userData.name}. Please complete their employee details.`, userId: userId };
+    } catch (e) {
+        console.error('Error adding employee role:', e);
+        if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
+            return { error: 'Database permission denied. Please check your Firestore security rules.' };
+        }
+        return { error: 'An unexpected error occurred.' };
+    }
+}
+
 export async function deleteSelectedStudents(studentIds: string[]): Promise<{ message?: string; error?: string }> {
     if (!studentIds || studentIds.length === 0) {
         return { error: "No students selected for deletion." };
     }
+    const admin = initializeAdminApp();
 
     try {
-        const admin = initializeAdminApp();
         const auth = admin.auth();
         const db = admin.firestore();
 
