@@ -28,6 +28,8 @@ type FetchedData = {
     classData: ClassData | null;
     course: Course | null;
     companyDetails: CompanyDetails | null;
+    instructor: UserData | undefined;
+    trainingManager: UserData | undefined;
 }
 
 export default function CertificatePage() {
@@ -61,13 +63,13 @@ export default function CertificatePage() {
             }
             setStudentProfile(profile);
 
-            const { classData, course, companyDetails } = await getStudentDashboardDataForClass(profile.id, classId);
+            const { classData, course, companyDetails, instructor, trainingManager } = await getStudentDashboardDataForClass(profile.id, classId);
 
              if (!classData || !course) {
                 throw new Error('Could not load the necessary data to generate the certificate for this class.');
             }
             
-            setData({ classData, course, companyDetails });
+            setData({ classData, course, companyDetails, instructor, trainingManager });
 
         } catch (e) {
             setError(e instanceof Error ? e.message : 'An unknown error occurred.');
@@ -124,6 +126,8 @@ export default function CertificatePage() {
                 classData={data.classData!}
                 course={data.course!}
                 companyDetails={data.companyDetails}
+                instructor={data.instructor}
+                trainingManager={data.trainingManager}
             />
         </div>
     </div>

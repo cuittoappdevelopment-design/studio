@@ -4,6 +4,7 @@
 import { firestore } from '@/lib/firebase';
 import { doc, getDoc, collection, query, where, getDocs } from 'firebase/firestore';
 import { getCompanyDetails } from '@/app/admin/dashboard/company/actions';
+import { getUsers, type UserData } from '@/app/admin/dashboard/actions';
 import type { ClassData } from '@/app/admin/dashboard/classes/actions';
 import type { Course } from '@/app/admin/dashboard/courses/actions';
 import type { SavedResult } from '@/app/admin/dashboard/classes/[id]/results/actions';
@@ -120,10 +121,16 @@ export async function getStudentDashboardDataForClass(studentId: string, classId
         if (!courseSnap.exists()) throw new Error('Course not found');
         const course = { id: courseSnap.id, ...courseSnap.data() } as Course;
         
-        const allClassResults = await getResultsForClass(classId);
+        const [allClassResults, companyDetails, allUsers] = await Promise.all([
+            getResultsForClass(classId),
+            getCompanyDetails(),
+            getUsers(),
+        ]);
+        
         const studentResults = allClassResults[studentId] || null;
         
-        const companyDetails = await getCompanyDetails();
+        const instructor = allUsers.find(u => u.id === classData.instructorId);
+        const trainingManager = allUsers.find(u => u.id === classData.trainingManagerId);
         
         const finalMark = calculateStudentAverage(course.modules || [], studentResults || undefined);
         const hasPassed = finalMark !== null && finalMark >= 60;
@@ -135,6 +142,8 @@ export async function getStudentDashboardDataForClass(studentId: string, classId
             course,
             studentResults,
             companyDetails,
+            instructor,
+            trainingManager,
             hasPassed,
             classModuleAverages,
         };
@@ -146,6 +155,8 @@ export async function getStudentDashboardDataForClass(studentId: string, classId
             course: null,
             studentResults: null,
             companyDetails: null,
+            instructor: undefined,
+            trainingManager: undefined,
             hasPassed: false,
             classModuleAverages: {},
         };
