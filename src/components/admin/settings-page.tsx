@@ -97,12 +97,13 @@ function UnlockStudentDeletionCard() {
     );
 }
 
-function ActionCard({ title, description, buttonText, action, onActionSuccess }: {
+function ActionCard({ title, description, buttonText, action, onActionSuccess, disabled = false }: {
   title: string;
   description: string;
   buttonText: string;
   action: (prevState: ActionState, formData: FormData) => Promise<ActionState>;
   onActionSuccess: (message: string) => void;
+  disabled?: boolean;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [state, formAction] = useActionState(action, initialActionState);
@@ -145,7 +146,7 @@ function ActionCard({ title, description, buttonText, action, onActionSuccess }:
         <p className="text-sm text-muted-foreground">{description}</p>
       </div>
       <AlertDialog open={isOpen} onOpenChange={setIsOpen}>
-        <Button variant="destructive" onClick={() => setIsOpen(true)}>
+        <Button variant="destructive" onClick={() => setIsOpen(true)} disabled={disabled}>
           {buttonText}
         </Button>
         <AlertDialogContent>
@@ -289,6 +290,7 @@ export default function AdminSettingsPage({ isAdmin }: { isAdmin: boolean }) {
                     buttonText="Clear Students"
                     action={clearStudents}
                     onActionSuccess={handleActionSuccess}
+                    disabled={true}
                 />
                  <ActionCard
                     title="Clear All Employees"
