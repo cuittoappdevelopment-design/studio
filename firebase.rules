@@ -1,0 +1,107 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isUserAuthenticated() {
+      return request.auth != null && request.auth.token.email_verified;
+    }
+
+    function isStudent() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.roles[0] == 'student';
+    }
+    
+    function isAdmin() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.roles[0] == 'admin';
+    }
+
+    function isAdminClerk() {
+        return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.roles[0] == 'admin_clerk';
+    }
+
+    match /users/{userId} {
+      allow read, write: if request.auth.uid == userId || isAdmin();
+    }
+    
+    match /courses/{document=**} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    
+    match /coursePrices/{document=**} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    
+    match /psiraReportPrices/{document=**} {
+        allow read: if true;
+        allow write: if isAdmin();
+    }
+    
+    match /masterDeductions/{document=**} {
+        allow read: if true;
+        allow write: if isAdmin();
+    }
+    
+    match /refundDeductions/{document=**} {
+        allow read: if true;
+        allow write: if isAdmin();
+    }
+
+    match /modules/{moduleId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    
+    match /assignments/{assignmentId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    
+    match /classes/{classId} {
+        allow read: if isUserAuthenticated();
+        allow write: if isAdminClerk() || isAdmin();
+    }
+
+    match /attendance/{day} {
+      allow read, write: if isUserAuthenticated();
+    }
+    
+    match /classResults/{document=**} {
+      allow read, write: if isUserAuthenticated();
+    }
+    
+    match /settings/{document=**} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    
+    match /payments/{document=**} {
+      allow read, write: if isUserAuthenticated();
+    }
+    
+     match /refunds/{document=**} {
+      allow read, write: if isUserAuthenticated();
+    }
+    
+    match /accountsPayable/{document=**} {
+      allow read, write: if isUserAuthenticated();
+    }
+    
+    match /psiraSubmissions/{document=**} {
+        allow read, write: if isUserAuthenticated();
+    }
+    
+    match /counters/{document=**} {
+      allow read, write: if isAdmin() || isAdminClerk();
+    }
+
+    match /logs/{logId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /sampleDocuments/{docId} {
+        allow read, write: if isUserAuthenticated();
+    }
+  }
+}
