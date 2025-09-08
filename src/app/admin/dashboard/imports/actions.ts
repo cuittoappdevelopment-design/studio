@@ -14,6 +14,7 @@ import { getCourses, getCourseById } from '../courses/actions';
 import { unenrollStudent } from '../classes/actions';
 import type { ClassData, EnrolledStudent } from '../classes/actions';
 import { createUserWithEmailAndPassword } from 'firebase/auth';
+import { logAction } from '@/lib/logger';
 
 
 const importedUserSchema = z.object({
@@ -112,21 +113,24 @@ export async function importUsers(data: any[], role: 'student' | 'employee'): Pr
             errors.push(`Row ${rowNum}: ${e.message}`);
         }
     }
+    
+    const finalMessage = `Successfully imported ${successCount} user records.`;
+    
+    await logAction({
+        action: 'import_data',
+        user: { id: '', name: 'Admin Action', email: '' },
+        details: `User Import: ${finalMessage}. Errors: ${errorCount > 0 ? errors.slice(0,5).join(', ') : 'None'}. Skipped: ${skipped.length}.`,
+    });
 
     revalidatePath('/admin/dashboard/users');
     revalidatePath('/admin/dashboard/students');
-
-    let finalMessage = `Successfully imported ${successCount} user records.`;
-    if (skipped.length > 0) {
-        finalMessage += ` ${skipped.length} record(s) were skipped because the user already had the specified role: ${skipped.slice(0,5).join(', ')}.`;
-    }
 
     if (errorCount > 0) {
         const errorDetails = `Import finished with issues. ${successCount} records imported, ${skipped.length} skipped, and ${errorCount} failed.\n\nErrors:\n- ${errors.slice(0,5).join('\n- ')}`;
         return { error: errorDetails };
     }
     
-    return { message: finalMessage };
+    return { message: `${finalMessage} ${skipped.length > 0 ? `${skipped.length} record(s) were skipped.` : ''}` };
 }
 
 const ImportedOldUserSchema = z.object({
@@ -221,7 +225,12 @@ export async function importOldUsers(data: any[]): Promise<{message?: string; er
         }
     }
     
-    if (successCount > 0) {
+     if (successCount > 0) {
+        await logAction({
+            action: 'import_data',
+            user: { id: '', name: 'Admin Action', email: '' },
+            details: `Imported ${successCount} old student records. Errors: ${errorCount}`,
+        });
         revalidatePath('/admin/dashboard/users');
         revalidatePath('/admin/dashboard/students');
     }
@@ -335,6 +344,12 @@ export async function importResults(classId: string, courseModules: { id: string
 
         await batch.commit();
 
+        await logAction({
+            action: 'import_data',
+            user: { id: '', name: 'Admin Action', email: '' },
+            details: `Imported results for class ${classDoc.data().courseName} (${classDoc.data().classCode}).`,
+        });
+        
         revalidatePath(`/admin/dashboard/classes/${classId}/results`);
         return { message: 'Results imported successfully.' };
     } catch (e) {
@@ -450,6 +465,11 @@ export async function importPayments(data: any[]): Promise<PaymentsImportState> 
 
     if (successCount > 0) {
         await batch.commit();
+         await logAction({
+            action: 'import_data',
+            user: { id: '', name: 'Admin Action', email: '' },
+            details: `Imported ${successCount} payment records. Errors: ${errorCount}`,
+        });
     }
     
     revalidatePath('/admin/dashboard/finance');
@@ -529,6 +549,11 @@ export async function importCourses(data: any[]): Promise<{ message?: string; er
     
     if (successCount > 0) {
         await batch.commit();
+        await logAction({
+            action: 'import_data',
+            user: { id: '', name: 'Admin Action', email: '' },
+            details: `Imported ${successCount} course records. Errors: ${errorCount}`,
+        });
     }
 
     revalidatePath('/admin/dashboard/courses');
@@ -662,6 +687,11 @@ export async function importClasses(data: any[]): Promise<{ message?: string; er
     
     if (successCount > 0) {
         await batch.commit();
+        await logAction({
+            action: 'import_data',
+            user: { id: '', name: 'Admin Action', email: '' },
+            details: `Imported ${successCount} class records. Errors: ${errorCount}`,
+        });
     }
 
     revalidatePath('/admin/dashboard/classes');
@@ -728,6 +758,11 @@ export async function importCoursePrices(data: any[]): Promise<{ message?: strin
     
     if (successCount > 0) {
         await batch.commit();
+        await logAction({
+            action: 'import_data',
+            user: { id: '', name: 'Admin Action', email: '' },
+            details: `Imported ${successCount} course price records. Errors: ${errorCount}`,
+        });
     }
 
     revalidatePath('/admin/dashboard/prices');
@@ -793,6 +828,11 @@ export async function importPsiraPrices(data: any[]): Promise<{ message?: string
     
     if (successCount > 0) {
         await batch.commit();
+        await logAction({
+            action: 'import_data',
+            user: { id: '', name: 'Admin Action', email: '' },
+            details: `Imported ${successCount} PSIRA report prices. Errors: ${errorCount}`,
+        });
     }
 
     revalidatePath('/admin/dashboard/psira-prices');
@@ -956,6 +996,11 @@ export async function importAndAllocatePayments(data: any[]): Promise<{ message?
     
     if (successCount > 0) {
         await batch.commit();
+        await logAction({
+            action: 'import_data',
+            user: { id: '', name: 'Admin Action', email: '' },
+            details: `Imported and processed ${successCount} allocation/enrollment records. Errors: ${errorCount}`,
+        });
     }
     
     if (errorCount > 0) {
@@ -1074,6 +1119,12 @@ export async function importGradeResults(prevState: ResultsImportState, formData
 
         await batch.commit();
 
+        await logAction({
+            action: 'import_data',
+            user: { id: '', name: 'Admin Action', email: '' },
+            details: `Imported grade results for ${classIds.length} classes.`,
+        });
+
         revalidatePath(`/admin/dashboard/classes`);
         return { message: 'Results imported successfully for the selected classes.' };
     } catch (e) {
@@ -1084,7 +1135,3 @@ export async function importGradeResults(prevState: ResultsImportState, formData
         return { error: 'An unexpected error occurred.' };
     }
 }
-
-    
-
-    

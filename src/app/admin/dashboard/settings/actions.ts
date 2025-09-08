@@ -116,9 +116,12 @@ const defaultPermissions = [
 const availableLogActions = [
     { action: 'user_login', description: 'When a user or admin logs in.' },
     { action: 'user_logout', description: 'When a user or admin logs out.' },
-    { action: 'create_user', description: 'When a new user is created.' },
+    { action: 'user_signup', description: 'When a new user signs up through the public form.' },
+    { action: 'create_user', description: 'When an admin creates a new user/student/employee.' },
+    { action: 'update_user', description: 'When an admin updates a user\'s profile.' },
     { action: 'update_user_role', description: 'When a role is added to a user (e.g., made a student).' },
     { action: 'delete_user', description: 'When a general user account is deleted.' },
+    { action: 'import_data', description: 'When data is imported from a file.' },
     { action: 'clear_data', description: 'When data is cleared from the Danger Zone.' },
     { action: 'data_migration', description: 'When a data migration, like for payment numbers, is performed.' },
 ];
@@ -431,6 +434,7 @@ export async function clearStudents(prevState: ActionState, formData: FormData):
     const actorEmail = formData.get('actorEmail') as string | null;
     const actorName = formData.get('actorName') as string | null;
     const actorId = formData.get('actorId') as string | null;
+    
     const admin = initializeAdminApp();
     const auth = admin.auth();
 
@@ -478,7 +482,6 @@ export async function clearStudents(prevState: ActionState, formData: FormData):
             } catch (authError: any) {
                 if (authError.code !== 'auth/user-not-found') {
                     console.error(`Failed to delete auth user ${uid}:`, authError.message);
-                    // Decide if you want to stop the whole batch or just log the error
                 }
             }
         }
@@ -519,7 +522,7 @@ export async function clearStudents(prevState: ActionState, formData: FormData):
 
     } catch (e) {
         console.error('Error clearing students:', e);
-        return { error: 'An unexpected error occurred while clearing students.' };
+        return { error: `An unexpected error occurred while clearing students: ${e instanceof Error ? e.message : String(e)}` };
     }
 }
 

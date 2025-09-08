@@ -1,4 +1,5 @@
 
+
 'use server';
 
 import { z } from 'zod';
@@ -6,6 +7,7 @@ import { firestore } from '@/lib/firebase';
 import { doc, getDoc, updateDoc, collection, query, where, getDocs } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
 import type { UserData } from '@/app/admin/dashboard/actions';
+import { logAction } from '@/lib/logger';
 
 const StudentUpdateSchema = z.object({
   id: z.string(),
@@ -120,6 +122,12 @@ export async function updateStudent(prevState: StudentUpdateState, formData: For
             address,
             cellNumber,
             psiraNumber: psiraNumber || '',
+        });
+
+        await logAction({
+            action: 'update_user',
+            user: { id: '', name: 'Admin Action' },
+            details: `Updated student profile for ${name} (${email}).`,
         });
 
         revalidatePath('/admin/dashboard/users');

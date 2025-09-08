@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { firestore, auth } from '@/lib/firebase';
 import { createUserWithEmailAndPassword, sendEmailVerification } from 'firebase/auth';
 import { collection, query, where, getDocs, addDoc, orderBy, limit, doc, setDoc, updateDoc, arrayUnion } from 'firebase/firestore';
+import { logAction } from '@/lib/logger';
 
 const SignupSchema = z.object({
   firstName: z.string().min(2, { message: 'First name must be at least 2 characters.' }),
@@ -94,6 +95,12 @@ export async function signup(prevState: State, formData: FormData): Promise<Stat
         email: email
       });
       
+      await logAction({
+        action: 'user_signup',
+        user: { id: firebaseUser.uid, email: email, name: name },
+        details: `Existing student ${studentData.name} linked new account.`,
+      });
+      
       return {
         success: true,
         message: 'Account created! Your new login has been linked to your existing student profile. Please check your email to verify your address.'
@@ -138,6 +145,12 @@ export async function signup(prevState: State, formData: FormData): Promise<Stat
     userData.createdAt = new Date().toISOString();
     
     await setDoc(doc(firestore, "users", firebaseUser.uid), userData);
+
+    await logAction({
+        action: 'user_signup',
+        user: { id: firebaseUser.uid, email: email, name: name },
+        details: `New user signed up. ${isNewUserAdmin ? 'First user, assigned admin role.' : ''}`,
+    });
 
     return { 
         success: true,
