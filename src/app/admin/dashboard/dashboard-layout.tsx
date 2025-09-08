@@ -68,7 +68,6 @@ function DashboardNav({ companyDetails, role }: { companyDetails: CompanyDetails
     { href: '/admin/dashboard/courses', icon: <BookCopy />, label: 'Course Management', roles: ['admin', 'supervisor'] },
     { href: '/admin/dashboard/classes', icon: <Presentation />, label: 'Class Management', roles: ['admin', 'supervisor', 'admin_clerk'] },
     { href: '/admin/dashboard/enrollment', icon: <UserPlus />, label: 'Student Enrollment', roles: ['admin', 'supervisor', 'admin_clerk'] },
-    { href: '/admin/dashboard/roll-call', icon: <ClipboardCheck />, label: 'Roll Call', roles: ['admin', 'supervisor', 'admin_clerk'] },
     { href: '/admin/dashboard/finance', icon: <Landmark />, label: 'Finance Management', roles: ['admin'] },
     { href: '/admin/dashboard/reports', icon: <FileText />, label: 'Reports', roles: ['admin', 'supervisor'] },
     { href: '/admin/dashboard/imports', icon: <Upload />, label: 'Imports', roles: ['admin', 'supervisor'] },
