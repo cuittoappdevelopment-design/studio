@@ -5,6 +5,8 @@ import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
+import { isWithinInterval, parseISO, startOfDay, endOfDay } from 'date-fns';
+import { getClassById } from '../../actions';
 
 const AttendanceRecordSchema = z.object({
   status: z.enum(['present', 'absent', 'late']),
@@ -47,6 +49,19 @@ export async function saveRollCall(
     if (!validatedFields.success) {
         console.error("Validation Error: ", validatedFields.error.flatten().fieldErrors);
         return { error: 'Invalid attendance data submitted.' };
+    }
+    
+    const classData = await getClassById(classId);
+    if (!classData) {
+        return { error: 'Class not found.' };
+    }
+    
+    const classStartDate = startOfDay(parseISO(classData.startDate));
+    const classEndDate = endOfDay(parseISO(classData.endDate));
+    const attendanceDate = startOfDay(parseISO(date));
+
+    if (!isWithinInterval(attendanceDate, { start: classStartDate, end: classEndDate })) {
+        return { error: 'Cannot save attendance for a date outside of the class duration.' };
     }
 
     try {
