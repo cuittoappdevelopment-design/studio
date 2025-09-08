@@ -5,7 +5,7 @@ import { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
 import { getClassById, type ClassData } from '../../actions';
 import { getRollCallForDate, type RollCallData } from './actions';
-import { Card, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, UserCheck, AlertCircle } from 'lucide-react';
 import { format, parseISO, isWithinInterval, startOfDay } from 'date-fns';
