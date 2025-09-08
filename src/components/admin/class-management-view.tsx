@@ -93,6 +93,16 @@ export default function ClassManagementView({
                     Manage Student Enrollment
                 </Button>
                  <Link
+                    href={`/admin/dashboard/classes/${classData.id}/roll-call`}
+                    className={cn(
+                        buttonVariants({ variant: 'outline' }),
+                        'h-20 text-lg'
+                    )}
+                >
+                    <UserCheck className="mr-4 h-6 w-6" />
+                    Roll Call
+                </Link>
+                 <Link
                     href={`/admin/dashboard/classes/${classData.id}/results`}
                     aria-disabled={!isCompleted}
                     tabIndex={!isCompleted ? -1 : undefined}
