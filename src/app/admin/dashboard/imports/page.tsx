@@ -33,7 +33,7 @@ export default function ImportsPage() {
                                 </div>
                             </div>
                             <div className="flex items-center gap-2 flex-shrink-0">
-                                <Button asChild variant="outline" size="sm">
+                                <Button asChild variant="outline" size="sm" disabled>
                                     <Link href="/admin/dashboard/imports/students">
                                         Import Students <ArrowRight className="ml-2 h-4 w-4" />
                                     </Link>
