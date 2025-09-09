@@ -41,7 +41,6 @@ function getRoleBadgeVariant(role: string) {
         case 'admin':
             return 'default';
         case 'supervisor':
-            return 'secondary';
         case 'admin_clerk':
             return 'secondary';
         case 'employee':

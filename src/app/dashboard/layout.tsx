@@ -17,7 +17,7 @@ import {
   SidebarTrigger,
   useSidebar,
 } from '@/components/ui/sidebar';
-import { BotMessageSquare, User, Settings, LogOut, Wallet, ClipboardList, MessageSquare } from 'lucide-react';
+import { BotMessageSquare, User, Settings, LogOut, Wallet, ClipboardList, MessageSquare, Star } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { logAction } from "@/lib/logger";
 import { getUserProfileByEmail } from "./profile/actions";
@@ -83,6 +83,12 @@ function DashboardNav() {
               <SidebarMenuButton onClick={() => handleLinkClick('/dashboard/class-history')} isActive={pathname === '/dashboard/class-history'} tooltip="Financial History">
                     <Wallet />
                     <span>Financial History</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem>
+              <SidebarMenuButton onClick={() => handleLinkClick('/dashboard/rate-app')} isActive={pathname === '/dashboard/rate-app'} tooltip="Rate the App">
+                  <Star />
+                  <span>Rate the App</span>
               </SidebarMenuButton>
             </SidebarMenuItem>
             <SidebarMenuItem>

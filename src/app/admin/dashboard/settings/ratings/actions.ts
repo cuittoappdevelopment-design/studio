@@ -1,9 +1,8 @@
-
 'use server';
 
 import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
-import { collection, addDoc, getDocs, doc, getDoc, updateDoc, deleteDoc, query, where, writeBatch, serverTimestamp, orderBy } from 'firebase/firestore';
+import { collection, addDoc, getDocs, doc, deleteDoc, query, where, writeBatch, serverTimestamp, orderBy, runTransaction } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
 import { logAction } from '@/lib/logger';
 
@@ -87,8 +86,7 @@ export async function getRatingCriteria(): Promise<MasterRatingCriterion[]> {
 
 export async function deleteRatingCriterion(id: string): Promise<{ error?: string, message?: string }> {
   try {
-    // Also delete all ratings associated with this criterion
-    const ratingsQuery = query(collection(firestore, 'userRatings'), where('criterionId', '==', id));
+    const ratingsQuery = query(collection(firestore, 'appRatings'), where('criterionId', '==', id));
     const ratingsSnapshot = await getDocs(ratingsQuery);
     
     const batch = writeBatch(firestore);
@@ -107,6 +105,7 @@ export async function deleteRatingCriterion(id: string): Promise<{ error?: strin
     });
 
     revalidatePath('/admin/dashboard/settings/ratings');
+    revalidatePath('/admin/dashboard/reports/app-ratings');
     return { message: "Criterion and all its ratings deleted successfully." };
   } catch (e: any) {
     console.error("Error deleting rating criterion:", e);
@@ -115,36 +114,29 @@ export async function deleteRatingCriterion(id: string): Promise<{ error?: strin
 }
 
 
-// --- User Ratings ---
+// --- App Ratings ---
 
-const UserRatingSchema = z.object({
-  studentId: z.string().min(1),
+const AppRatingSchema = z.object({
+  userId: z.string().min(1),
   criterionId: z.string().min(1),
   rating: z.coerce.number().min(1).max(5),
-  ratedById: z.string().min(1),
-  ratedByName: z.string().min(1),
 });
 
-export type UserRating = {
+export type AppRating = {
     id: string;
-    studentId: string;
+    userId: string;
     criterionId: string;
     rating: number;
-    ratedById: string;
-    ratedByName: string;
     createdAt: string;
 }
 
-export type UserRatingState = {
+export type AppRatingState = {
   message?: string | null;
   error?: string | null;
 };
 
-export async function saveUserRatings(prevState: UserRatingState, formData: FormData): Promise<UserRatingState> {
-    const studentId = formData.get('studentId') as string;
-    const ratedById = formData.get('ratedById') as string;
-    const ratedByName = formData.get('ratedByName') as string;
-
+export async function saveAppRatings(prevState: AppRatingState, formData: FormData): Promise<AppRatingState> {
+    const userId = formData.get('userId') as string;
     const ratingsToSave: { criterionId: string; rating: number }[] = [];
     
     for (const [key, value] of formData.entries()) {
@@ -162,46 +154,63 @@ export async function saveUserRatings(prevState: UserRatingState, formData: Form
     }
 
     try {
-        const batch = writeBatch(firestore);
-        
-        for (const ratingData of ratingsToSave) {
-            const validatedFields = UserRatingSchema.safeParse({
-                studentId,
-                ratedById,
-                ratedByName,
-                ...ratingData,
-            });
+        await runTransaction(firestore, async (transaction) => {
+            for (const ratingData of ratingsToSave) {
+                 const validatedFields = AppRatingSchema.safeParse({ userId, ...ratingData });
 
-            if (!validatedFields.success) {
-                console.error(validatedFields.error.flatten());
-                throw new Error('Invalid rating data detected.');
+                if (!validatedFields.success) {
+                    console.error(validatedFields.error.flatten());
+                    throw new Error('Invalid rating data detected.');
+                }
+                
+                const ratingsRef = collection(firestore, 'appRatings');
+                const existingRatingQuery = query(ratingsRef, where('userId', '==', userId), where('criterionId', '==', ratingData.criterionId));
+                const existingSnapshot = await transaction.get(existingRatingQuery);
+
+                if (existingSnapshot.empty) {
+                    const docRef = doc(collection(firestore, 'appRatings'));
+                    transaction.set(docRef, { ...validatedFields.data, createdAt: serverTimestamp() });
+                } else {
+                    const docRef = existingSnapshot.docs[0].ref;
+                    transaction.update(docRef, { rating: validatedFields.data.rating, updatedAt: serverTimestamp() });
+                }
             }
-            
-            const docRef = doc(collection(firestore, 'userRatings'));
-            batch.set(docRef, { ...validatedFields.data, createdAt: serverTimestamp() });
-        }
-
-        await batch.commit();
-
-        await logAction({
-            action: 'save_user_rating',
-            user: { id: ratedById, name: ratedByName },
-            details: `Saved ${ratingsToSave.length} rating(s) for student ID: ${studentId}`,
         });
 
-        revalidatePath(`/admin/dashboard/students/${studentId}/view`);
-        return { message: "Ratings saved successfully." };
+        await logAction({
+            action: 'save_app_rating',
+            user: { id: userId },
+            details: `Saved ${ratingsToSave.length} app rating(s).`,
+        });
+
+        revalidatePath('/dashboard/rate-app');
+        return { message: "Thank you! Your ratings have been submitted successfully." };
     } catch (e: any) {
-        console.error("Error saving user ratings:", e);
-        return { error: "An unexpected error occurred while saving ratings." };
+        console.error("Error saving app ratings:", e);
+        return { error: "An unexpected error occurred while submitting your ratings." };
     }
 }
 
+export async function getAppRatingsGroupedByCriterion(): Promise<Record<string, { total: number, count: number }>> {
+    const ratingsSnapshot = await getDocs(collection(firestore, 'appRatings'));
+    const ratingsByCriterion: Record<string, { total: number, count: number }> = {};
+    
+    ratingsSnapshot.forEach(doc => {
+        const rating = doc.data() as Omit<AppRating, 'id' | 'createdAt'>;
+        if (!ratingsByCriterion[rating.criterionId]) {
+            ratingsByCriterion[rating.criterionId] = { total: 0, count: 0 };
+        }
+        ratingsByCriterion[rating.criterionId].total += rating.rating;
+        ratingsByCriterion[rating.criterionId].count += 1;
+    });
 
-export async function getRatingsForStudent(studentId: string): Promise<UserRating[]> {
-    if (!studentId) return [];
+    return ratingsByCriterion;
+}
+
+export async function getRatingsForUser(userId: string): Promise<AppRating[]> {
+    if (!userId) return [];
     try {
-        const q = query(collection(firestore, 'userRatings'), where('studentId', '==', studentId));
+        const q = query(collection(firestore, 'appRatings'), where('userId', '==', userId));
         const snapshot = await getDocs(q);
         return snapshot.docs.map(doc => {
              const data = doc.data();
@@ -209,10 +218,10 @@ export async function getRatingsForStudent(studentId: string): Promise<UserRatin
                 id: doc.id,
                 ...data,
                 createdAt: data.createdAt?.toDate().toISOString() || new Date().toISOString(),
-             } as UserRating;
+             } as AppRating;
         });
     } catch (e) {
-        console.error(`Error fetching ratings for student ${studentId}:`, e);
+        console.error(`Error fetching ratings for user ${userId}:`, e);
         return [];
     }
 }

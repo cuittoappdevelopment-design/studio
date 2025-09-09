@@ -15,8 +15,6 @@ import { getClassesForStudent, type ClassData } from '@/app/admin/dashboard/clas
 import { getAllClassResults, type AllClassResults } from '@/app/admin/dashboard/classes/[id]/results/actions';
 import { getCoursesWithCurrentPrices, type CourseWithPrice } from '@/app/admin/dashboard/prices/actions';
 import { Skeleton } from '@/components/ui/skeleton';
-import { getRatingCriteria } from '../../../settings/ratings/actions';
-import type { MasterRatingCriterion } from '../../../settings/ratings/actions';
 
 function PageSkeleton() {
     return (
@@ -34,7 +32,6 @@ type PageData = {
     allResults: AllClassResults;
     coursesWithPrices: CourseWithPrice[];
     payableHistory: Payable[];
-    ratingCriteria: MasterRatingCriterion[];
 }
 
 export default function ViewStudentPage() {
@@ -57,13 +54,12 @@ export default function ViewStudentPage() {
             const student = await getStudentById(id);
             if (student) {
                 // Fetch all payables and then filter, mimicking the working report page logic.
-                const [paymentHistory, classHistory, allResults, coursesWithPrices, allPayables, ratingCriteria] = await Promise.all([
+                const [paymentHistory, classHistory, allResults, coursesWithPrices, allPayables] = await Promise.all([
                     getPaymentsForStudent(student.id),
                     getClassesForStudent(student.id),
                     getAllClassResults(),
                     getCoursesWithCurrentPrices(),
                     getAccountsPayable(), 
-                    getRatingCriteria(),
                 ]);
 
                 const studentPayableHistory = allPayables.filter(p => p.studentNumber === student.studentNumber);
@@ -75,7 +71,6 @@ export default function ViewStudentPage() {
                     allResults,
                     coursesWithPrices,
                     payableHistory: studentPayableHistory,
-                    ratingCriteria,
                 });
             }
         }
@@ -117,7 +112,7 @@ export default function ViewStudentPage() {
     );
   }
 
-  const { student, paymentHistory, classHistory, allResults, coursesWithPrices, payableHistory, ratingCriteria } = pageData;
+  const { student, paymentHistory, classHistory, allResults, coursesWithPrices, payableHistory } = pageData;
 
   return (
     <div className="p-4 md:p-8">
@@ -135,7 +130,6 @@ export default function ViewStudentPage() {
             allResults={allResults}
             coursesWithPrices={coursesWithPrices}
             payableHistory={payableHistory}
-            ratingCriteria={ratingCriteria}
             viewMode="admin"
         />
       </div>
