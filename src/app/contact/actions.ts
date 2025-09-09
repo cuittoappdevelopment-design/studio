@@ -30,11 +30,27 @@ export async function sendContactMessage(prevState: ContactState, formData: Form
   }
 
   try {
+    // 1. Save the message to Firestore
     await addDoc(collection(firestore, 'contactMessages'), {
       ...validatedFields.data,
       createdAt: serverTimestamp(),
       read: false,
     });
+    
+    // 2. Send an automated email response (placeholder)
+    // In a real application, you would integrate an email service here.
+    // For example, using a service like Resend:
+    //
+    // import { Resend } from 'resend';
+    // const resend = new Resend(process.env.RESEND_API_KEY);
+    //
+    // await resend.emails.send({
+    //   from: 'Your App <no-reply@yourdomain.com>',
+    //   to: validatedFields.data.email,
+    //   subject: 'Thank you for your message!',
+    //   html: `<p>Hi ${validatedFields.data.firstName},</p><p>We have received your message and will get back to you shortly.</p>`,
+    // });
+
     return { message: 'Thank you for your message! We have received it and will get back to you shortly.' };
   } catch (e) {
     console.error("Error saving contact message:", e);
