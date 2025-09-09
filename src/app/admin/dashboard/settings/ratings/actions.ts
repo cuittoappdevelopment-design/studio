@@ -1,4 +1,5 @@
 
+
 'use server';
 
 import { z } from 'zod';
@@ -138,6 +139,10 @@ export type AppRatingState = {
 
 export async function saveAppRatings(prevState: AppRatingState, formData: FormData): Promise<AppRatingState> {
     const userId = formData.get('userId') as string;
+    if (!userId) {
+        return { error: "User not found. Please make sure you are logged in." };
+    }
+
     const ratingsToSave: { criterionId: string; rating: number }[] = [];
     
     for (const [key, value] of formData.entries()) {
@@ -145,38 +150,45 @@ export async function saveAppRatings(prevState: AppRatingState, formData: FormDa
             const criterionId = key.replace('rating-', '');
             const rating = Number(value);
             if (rating > 0) {
-                ratingsToSave.push({ criterionId, rating });
+                const validatedFields = AppRatingSchema.safeParse({ userId, criterionId, rating });
+                if (validatedFields.success) {
+                    ratingsToSave.push(validatedFields.data);
+                } else {
+                    console.warn("Skipping invalid rating data:", validatedFields.error);
+                }
             }
         }
     }
     
     if (ratingsToSave.length === 0) {
-        return { error: "No ratings were submitted." };
+        return { error: "No valid ratings were submitted." };
     }
 
     try {
-        await runTransaction(firestore, async (transaction) => {
-            for (const ratingData of ratingsToSave) {
-                 const validatedFields = AppRatingSchema.safeParse({ userId, ...ratingData });
+        const batch = writeBatch(firestore);
+        const ratingsRef = collection(firestore, 'appRatings');
 
-                if (!validatedFields.success) {
-                    console.error(validatedFields.error.flatten());
-                    throw new Error('Invalid rating data detected.');
-                }
-                
-                const ratingsRef = collection(firestore, 'appRatings');
-                const existingRatingQuery = query(ratingsRef, where('userId', '==', userId), where('criterionId', '==', ratingData.criterionId));
-                const existingSnapshot = await transaction.get(existingRatingQuery);
+        for (const ratingData of ratingsToSave) {
+            // Check if a rating from this user for this criterion already exists
+            const existingRatingQuery = query(
+                ratingsRef, 
+                where('userId', '==', userId), 
+                where('criterionId', '==', ratingData.criterionId)
+            );
+            const existingSnapshot = await getDocs(existingRatingQuery);
 
-                if (existingSnapshot.empty) {
-                    const docRef = doc(collection(firestore, 'appRatings'));
-                    transaction.set(docRef, { ...validatedFields.data, createdAt: new Date().toISOString() });
-                } else {
-                    const docRef = existingSnapshot.docs[0].ref;
-                    transaction.update(docRef, { rating: validatedFields.data.rating, updatedAt: new Date().toISOString() });
-                }
+            if (existingSnapshot.empty) {
+                // Create new rating document
+                const docRef = doc(ratingsRef);
+                batch.set(docRef, { ...ratingData, createdAt: new Date().toISOString() });
+            } else {
+                // Update existing rating document
+                const docRef = existingSnapshot.docs[0].ref;
+                batch.update(docRef, { rating: ratingData.rating, updatedAt: new Date().toISOString() });
             }
-        });
+        }
+        
+        await batch.commit();
 
         await logAction({
             action: 'save_app_rating',
