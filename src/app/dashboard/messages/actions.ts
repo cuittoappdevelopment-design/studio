@@ -3,7 +3,7 @@
 
 import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
-import { collection, getDocs, doc, query, where, Timestamp, updateDoc, arrayUnion } from 'firebase/firestore';
+import { collection, getDocs, doc, query, where, Timestamp, updateDoc, arrayUnion, getDoc, addDoc, serverTimestamp } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
 
 export type Message = {
@@ -116,4 +116,51 @@ export async function addReplyToThread(threadId: string, prevState: any, formDat
         console.error("Error adding reply:", e);
         return { error: 'Failed to send reply.' };
     }
+}
+
+const NewMessageSchema = z.object({
+  subject: z.string().min(1, 'Subject is required.'),
+  message: z.string().min(1, 'Message is required.'),
+  userId: z.string().min(1),
+  userName: z.string().min(1),
+});
+
+export async function createMessageThread(prevState: any, formData: FormData) {
+  const validatedFields = NewMessageSchema.safeParse(Object.fromEntries(formData.entries()));
+
+  if (!validatedFields.success) {
+    return { error: 'Invalid message data. Subject and message are required.' };
+  }
+
+  const { subject, message, userId, userName } = validatedFields.data;
+
+  try {
+    const newThread = {
+      participantIds: [userId, 'admin_support'],
+      participantNames: {
+        [userId]: userName,
+        'admin_support': 'Admin Support',
+      },
+      subject: subject,
+      messages: [
+        {
+          senderId: userId,
+          senderName: userName,
+          text: message,
+          createdAt: new Date().toISOString(),
+        },
+      ],
+      createdAt: serverTimestamp(),
+      lastReplyAt: serverTimestamp(),
+      isRead: false,
+    };
+
+    await addDoc(collection(firestore, 'contactMessages'), newThread);
+    
+    revalidatePath('/dashboard/messages');
+    return { message: 'Your message has been sent successfully.' };
+  } catch (e) {
+    console.error('Error creating new message thread:', e);
+    return { error: 'An unexpected error occurred while sending your message.' };
+  }
 }

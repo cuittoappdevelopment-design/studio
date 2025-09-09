@@ -1,11 +1,10 @@
 
-
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useActionState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { getMessageThreadsForUser, type MessageThread } from './actions';
+import { getMessageThreadsForUser, type MessageThread, createMessageThread } from './actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
   Table,
@@ -15,34 +14,91 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { MessageSquare, ArrowRight } from 'lucide-react';
+import { MessageSquare, ArrowRight, PlusCircle, AlertCircle, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { formatDistanceToNow } from 'date-fns';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { getUserProfileByEmail } from '../profile/actions';
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { useToast } from '@/hooks/use-toast';
+import { useFormStatus } from 'react-dom';
+import { Alert, AlertTitle } from '@/components/ui/alert';
+
+function NewMessageForm({
+  user,
+  onSuccess,
+}: {
+  user: { id: string; name: string };
+  onSuccess: () => void;
+}) {
+  const { toast } = useToast();
+  const [state, formAction] = useActionState(createMessageThread, { error: null });
+
+  useEffect(() => {
+    if (state.message) {
+      toast({ title: "Success", description: state.message });
+      onSuccess();
+    }
+    if (state.error) {
+      toast({ variant: "destructive", title: "Error", description: state.error });
+    }
+  }, [state, toast, onSuccess]);
+
+  const { pending } = useFormStatus();
+
+  return (
+    <form action={formAction} className="space-y-4">
+      {state.error && <Alert variant="destructive"><AlertCircle className="h-4 w-4" /><AlertTitle>{state.error}</AlertTitle></Alert>}
+      <input type="hidden" name="userId" value={user.id} />
+      <input type="hidden" name="userName" value={user.name} />
+      <div className="space-y-2">
+        <Label htmlFor="subject">Subject</Label>
+        <Input id="subject" name="subject" required placeholder="e.g., Question about my results" />
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="message">Message</Label>
+        <Textarea id="message" name="message" required rows={5} placeholder="Type your message here..." />
+      </div>
+      <DialogFooter>
+        <DialogClose asChild>
+          <Button type="button" variant="secondary">Cancel</Button>
+        </DialogClose>
+        <Button type="submit" disabled={pending}>
+          {pending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          Send Message
+        </Button>
+      </DialogFooter>
+    </form>
+  );
+}
 
 export default function StudentMessagesPage() {
   const [threads, setThreads] = useState<MessageThread[]>([]);
   const [loading, setLoading] = useState(true);
-  const router = useRouter();
+  const [user, setUser] = useState<{ id: string, name: string } | null>(null);
+  const [isNewMessageOpen, setIsNewMessageOpen] = useState(false);
 
-  useEffect(() => {
-    async function fetchData() {
-        const email = localStorage.getItem('loggedInUserEmail');
-        if (!email) {
-            setLoading(false);
-            return;
-        }
-
-        const profile = await getUserProfileByEmail(email);
-        if (profile) {
-            const fetchedThreads = await getMessageThreadsForUser(profile.id);
-            setThreads(fetchedThreads);
-        }
-        setLoading(false);
+  const fetchMessages = async () => {
+    const email = localStorage.getItem('loggedInUserEmail');
+    if (!email) {
+      setLoading(false);
+      return;
     }
-    fetchData();
+    const profile = await getUserProfileByEmail(email);
+    if (profile) {
+      setUser({ id: profile.id, name: profile.name });
+      const fetchedThreads = await getMessageThreadsForUser(profile.id);
+      setThreads(fetchedThreads);
+    }
+    setLoading(false);
+  };
+  
+  useEffect(() => {
+    fetchMessages();
   }, []);
   
   if (loading) {
@@ -66,6 +122,26 @@ export default function StudentMessagesPage() {
                     Your conversation history with our team.
                 </p>
             </div>
+            <Dialog open={isNewMessageOpen} onOpenChange={setIsNewMessageOpen}>
+              <DialogTrigger asChild>
+                <Button>
+                  <PlusCircle className="mr-2 h-4 w-4" />
+                  New Message
+                </Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Send a New Message</DialogTitle>
+                  <DialogDescription>
+                    Your message will be sent to the administration team.
+                  </DialogDescription>
+                </DialogHeader>
+                {user && <NewMessageForm user={user} onSuccess={() => {
+                  setIsNewMessageOpen(false);
+                  fetchMessages();
+                }} />}
+              </DialogContent>
+            </Dialog>
         </div>
 
         <Card>
@@ -110,7 +186,7 @@ export default function StudentMessagesPage() {
                         ) : (
                              <TableRow>
                                 <TableCell colSpan={4} className="h-24 text-center">
-                                    You have no messages.
+                                    You have no messages. Click "New Message" to start a conversation.
                                 </TableCell>
                             </TableRow>
                         )}
