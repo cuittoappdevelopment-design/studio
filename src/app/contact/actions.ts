@@ -1,3 +1,4 @@
+
 'use server';
 
 import { z } from 'zod';
@@ -32,5 +33,5 @@ export async function sendContactMessage(prevState: ContactState, formData: Form
   console.log('Received contact form submission:');
   console.log(validatedFields.data);
 
-  return { message: 'Thank you for your message! We will get back to you soon.' };
+  return { message: 'Thank you for your message! It has been logged to the console.' };
 }
