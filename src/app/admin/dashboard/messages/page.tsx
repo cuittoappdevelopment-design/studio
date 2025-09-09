@@ -2,8 +2,9 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { getContactMessages, deleteContactMessage, type ContactMessage } from './actions';
+import { getMessageThreads, type MessageThread } from './actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
   Table,
@@ -13,57 +14,27 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { MessageSquare, Trash2, ArrowLeft } from 'lucide-react';
-import { Button, buttonVariants } from '@/components/ui/button';
-import { format, parseISO } from 'date-fns';
+import { MessageSquare, ArrowRight } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { format, formatDistanceToNow } from 'date-fns';
 import { Skeleton } from '@/components/ui/skeleton';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 
 export default function MessagesPage() {
-  const [messages, setMessages] = useState<ContactMessage[]>([]);
+  const [threads, setThreads] = useState<MessageThread[]>([]);
   const [loading, setLoading] = useState(true);
-  const { toast } = useToast();
   const router = useRouter();
 
   useEffect(() => {
     async function fetchData() {
-      const fetchedMessages = await getContactMessages();
-      setMessages(fetchedMessages);
+      const fetchedThreads = await getMessageThreads();
+      setThreads(fetchedThreads);
       setLoading(false);
     }
     fetchData();
   }, []);
-
-  const handleDelete = async (messageId: string) => {
-    const result = await deleteContactMessage(messageId);
-
-    if (result.error) {
-      toast({
-        variant: 'destructive',
-        title: 'Deletion Failed',
-        description: result.error,
-      });
-    } else {
-      toast({
-        title: 'Success',
-        description: result.message,
-      });
-      setMessages(current => current.filter(msg => msg.id !== messageId));
-    }
-  };
   
   if (loading) {
       return (
@@ -102,50 +73,32 @@ export default function MessagesPage() {
                 <Table>
                     <TableHeader>
                         <TableRow>
-                            <TableHead>From</TableHead>
-                            <TableHead>Message</TableHead>
-                            <TableHead>Received</TableHead>
+                            <TableHead>Subject</TableHead>
+                            <TableHead>Last Message</TableHead>
+                            <TableHead>Date</TableHead>
                             <TableHead className="text-right">Actions</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {messages.length > 0 ? (
-                            messages.map(msg => (
-                            <TableRow key={msg.id}>
+                        {threads.length > 0 ? (
+                            threads.map(thread => (
+                            <TableRow key={thread.id} className={cn(!thread.isRead && 'font-bold bg-muted/50')}>
                                 <TableCell>
-                                    <p className="font-medium">{msg.firstName} {msg.lastName}</p>
-                                    <a href={`mailto:${msg.email}`} className="text-sm text-muted-foreground hover:underline">{msg.email}</a>
+                                    <p>{thread.subject}</p>
+                                    <p className="text-sm font-normal text-muted-foreground">{Object.values(thread.participantNames).join(', ')}</p>
                                 </TableCell>
                                 <TableCell className="max-w-sm">
-                                    <p className="truncate">{msg.message}</p>
+                                    <p className="truncate font-normal text-muted-foreground">{thread.messages[thread.messages.length - 1]?.text}</p>
                                 </TableCell>
-                                <TableCell>{msg.createdAt ? format(parseISO(msg.createdAt), 'dd MMM yyyy, HH:mm') : 'N/A'}</TableCell>
+                                <TableCell>
+                                    {formatDistanceToNow(new Date(thread.lastReplyAt), { addSuffix: true })}
+                                </TableCell>
                                 <TableCell className="text-right">
-                                    <AlertDialog>
-                                        <AlertDialogTrigger asChild>
-                                            <Button variant="outline" size="icon">
-                                                <Trash2 className="h-4 w-4" />
-                                                <span className="sr-only">Delete Message</span>
-                                            </Button>
-                                        </AlertDialogTrigger>
-                                        <AlertDialogContent>
-                                            <AlertDialogHeader>
-                                            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                                            <AlertDialogDescription>
-                                                This action cannot be undone. This will permanently delete this message.
-                                            </AlertDialogDescription>
-                                            </AlertDialogHeader>
-                                            <AlertDialogFooter>
-                                            <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                            <AlertDialogAction
-                                                onClick={() => handleDelete(msg.id)}
-                                                className={cn(buttonVariants({ variant: "destructive" }))}
-                                            >
-                                                Delete
-                                            </AlertDialogAction>
-                                            </AlertDialogFooter>
-                                        </AlertDialogContent>
-                                    </AlertDialog>
+                                    <Button asChild variant="outline" size="sm">
+                                        <Link href={`/admin/dashboard/messages/${thread.id}`}>
+                                            View Thread <ArrowRight className="ml-2 h-4 w-4" />
+                                        </Link>
+                                    </Button>
                                 </TableCell>
                             </TableRow>
                             ))
