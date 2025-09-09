@@ -3,117 +3,114 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper functions
     function isSignedIn() {
       return request.auth != null;
     }
-    
+
     function isVerified() {
-        return request.auth.token.email_verified;
+      return request.auth.token.email_verified;
     }
 
     function isOwner(userId) {
       return request.auth.uid == userId;
     }
-    
-    function getRole(role) {
-        return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.roles.hasAny([role]);
+
+    function getRoles() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.roles;
+    }
+
+    function hasAnyRole(roles) {
+      return isSignedIn() && getRoles().hasAny(roles);
     }
     
+    function isStudent() {
+      return hasAnyRole(['student']);
+    }
+
     function isAdmin() {
-        return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.roles.hasAny(['admin']);
+      return hasAnyRole(['admin', 'supervisor', 'admin_clerk']);
     }
     
-    function isSupervisor() {
-        return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.roles.hasAny(['supervisor']);
-    }
-
-    function isAdminClerk() {
-        return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.roles.hasAny(['admin_clerk']);
-    }
-
-    // Collection rules
     match /users/{userId} {
-      allow read, write: if isOwner(userId);
-      allow list: if isAdmin() || isSupervisor() || isAdminClerk();
+      allow read, write: if isOwner(userId) || isAdmin();
     }
     
     match /courses/{courseId} {
-        allow read: if true;
-        allow write: if isAdmin() || isSupervisor();
+      allow read: if true;
+      allow write: if isSignedIn() && isVerified() && isAdmin();
     }
     
     match /coursePrices/{priceId} {
         allow read: if true;
-        allow write: if isAdmin();
-    }
-    
-    match /psiraReportPrices/{priceId} {
-        allow read: if true;
-        allow write: if isAdmin();
+        allow write: if isSignedIn() && isVerified() && isAdmin();
     }
 
-    match /classes/{classId} {
-        allow read: if isSignedIn();
-        allow write: if isAdmin() || isSupervisor();
+    match /psiraReportPrices/{priceId} {
+        allow read: if true;
+        allow write: if isSignedIn() && isVerified() && isAdmin();
     }
     
-    match /modules/{moduleId} {
+    match /classes/{classId} {
         allow read: if true;
-        allow write: if isAdmin() || isSupervisor();
+        allow write: if isSignedIn() && isVerified() && isAdmin();
     }
     
     match /assignments/{assignmentId} {
-        allow read: if true;
-        allow write: if isAdmin() || isSupervisor();
+      allow read: if true;
+      allow write: if isSignedIn() && isVerified() && isAdmin();
     }
     
-    match /payments/{paymentId} {
-        allow read, write: if isAdmin();
-    }
-    
-    match /refunds/{refundId} {
-        allow read, write: if isAdmin();
-    }
-    
-    match /accountsPayable/{payableId} {
-        allow read, write: if isAdmin();
+    match /modules/{moduleId} {
+      allow read: if true;
+      allow write: if isSignedIn() && isVerified() && isAdmin();
     }
 
-    match /psiraSubmissions/{submissionId} {
-        allow read, write: if isAdmin() || isSupervisor();
-    }
-    
     match /classResults/{resultId} {
-        allow read: if isSignedIn();
-        allow write: if isAdmin() || isSupervisor();
-    }
-    
-    match /attendance/{day} {
       allow read, write: if isSignedIn() && isVerified();
     }
 
-    match /settings/{settingId} {
-      allow read, write: if isAdmin();
-    }
-    
-    match /logs/{logId} {
-        allow read: if isAdmin();
-        allow create: if true;
-    }
-    
-    match /contactMessages/{messageId} {
-      allow create: if true;
-      allow read, delete: if isAdmin() || isSupervisor() || isAdminClerk();
-    }
-    
-    match /sampleDocuments/{documentId} {
-        allow read, write, delete: if isAdmin() || isSupervisor();
+    match /attendance/{attendanceId} {
+      allow read, write: if isSignedIn() && isVerified();
     }
 
-    // Default deny
-    match /{document=**} {
-      allow read, write: if false;
+    match /payments/{paymentId} {
+        allow read, write: if isSignedIn() && isVerified() && isAdmin();
+    }
+    
+    match /accountsPayable/{payableId} {
+      allow read, write: if isSignedIn() && isVerified() && isAdmin();
+    }
+
+    match /refunds/{refundId} {
+       allow read, write: if isSignedIn() && isVerified() && isAdmin();
+    }
+    
+    match /psiraSubmissions/{submissionId} {
+       allow read, write: if isSignedIn() && isVerified() && isAdmin();
+    }
+
+    match /counters/{counterId} {
+        allow read, write: if isSignedIn() && isVerified() && isAdmin();
+    }
+    
+    match /settings/{settingId} {
+      allow read, write: if isSignedIn() && isVerified() && isAdmin();
+    }
+
+    match /logs/{logId} {
+      // Allow only admins to read logs. Disallow client-side creation, update, delete.
+      allow read: if isSignedIn() && isVerified() && isAdmin();
+      allow create, update, delete: if false; 
+    }
+
+    match /sampleDocuments/{docId} {
+       allow read, write, delete: if isSignedIn() && isVerified() && isAdmin();
+    }
+    
+    match /contactMessages/{threadId} {
+        allow create: if true;
+        allow read, delete: if isSignedIn() && hasAnyRole(['admin', 'supervisor', 'admin_clerk']);
+        allow update: if isSignedIn() && (hasAnyRole(['admin', 'supervisor', 'admin_clerk']) || request.auth.uid in resource.data.participantIds);
     }
   }
 }
