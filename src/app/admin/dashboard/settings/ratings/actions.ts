@@ -52,7 +52,7 @@ export async function addRatingCriterion(prevState: RatingCriterionActionState, 
 
     const docRef = await addDoc(collection(firestore, 'ratingCriteria'), {
       ...validatedFields.data,
-      createdAt: serverTimestamp(),
+      createdAt: new Date().toISOString(),
     });
 
     await logAction({
@@ -77,7 +77,7 @@ export async function getRatingCriteria(): Promise<MasterRatingCriterion[]> {
             id: doc.id,
             name: doc.data().name,
             description: doc.data().description,
-            createdAt: doc.data().createdAt?.toDate().toISOString() || new Date().toISOString(),
+            createdAt: doc.data().createdAt?.toDate ? doc.data().createdAt.toDate().toISOString() : new Date().toISOString(),
         }));
     } catch (e) {
         console.error("Error fetching rating criteria:", e);
@@ -170,10 +170,10 @@ export async function saveAppRatings(prevState: AppRatingState, formData: FormDa
 
                 if (existingSnapshot.empty) {
                     const docRef = doc(collection(firestore, 'appRatings'));
-                    transaction.set(docRef, { ...validatedFields.data, createdAt: serverTimestamp() });
+                    transaction.set(docRef, { ...validatedFields.data, createdAt: new Date().toISOString() });
                 } else {
                     const docRef = existingSnapshot.docs[0].ref;
-                    transaction.update(docRef, { rating: validatedFields.data.rating, updatedAt: serverTimestamp() });
+                    transaction.update(docRef, { rating: validatedFields.data.rating, updatedAt: new Date().toISOString() });
                 }
             }
         });
@@ -218,7 +218,7 @@ export async function getRatingsForUser(userId: string): Promise<AppRating[]> {
              return {
                 id: doc.id,
                 ...data,
-                createdAt: data.createdAt?.toDate().toISOString() || new Date().toISOString(),
+                createdAt: data.createdAt?.toDate ? data.createdAt.toDate().toISOString() : new Date().toISOString(),
              } as AppRating;
         });
     } catch (e) {
