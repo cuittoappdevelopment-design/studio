@@ -2,6 +2,8 @@
 'use server';
 
 import { z } from 'zod';
+import { firestore } from '@/lib/firebase';
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 
 const ContactSchema = z.object({
   firstName: z.string().min(1, 'First name is required.'),
@@ -27,11 +29,15 @@ export async function sendContactMessage(prevState: ContactState, formData: Form
     return { error: 'Invalid data. Please check your input.' };
   }
 
-  // In a real application, you would integrate an email sending service here
-  // like Nodemailer, Resend, or SendGrid.
-  // For this example, we will just simulate a successful submission.
-  console.log('Received contact form submission:');
-  console.log(validatedFields.data);
-
-  return { message: 'Thank you for your message! It has been logged to the console.' };
+  try {
+    await addDoc(collection(firestore, 'contactMessages'), {
+      ...validatedFields.data,
+      createdAt: serverTimestamp(),
+      read: false,
+    });
+    return { message: 'Thank you for your message! We have received it and will get back to you shortly.' };
+  } catch (e) {
+    console.error("Error saving contact message:", e);
+    return { error: "We're sorry, but there was an error sending your message. Please try again later." };
+  }
 }

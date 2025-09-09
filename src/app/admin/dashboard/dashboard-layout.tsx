@@ -18,7 +18,7 @@ import {
   SidebarTrigger,
   useSidebar,
 } from '@/components/ui/sidebar';
-import { User, Building, LogOut, Users, Settings, Briefcase, BookCopy, Presentation, Landmark, LayoutDashboard, UserPlus, FileText, Wallet, History, Upload, ClipboardCheck } from 'lucide-react';
+import { User, Building, LogOut, Users, Settings, Briefcase, BookCopy, Presentation, Landmark, LayoutDashboard, UserPlus, FileText, Wallet, History, Upload, ClipboardCheck, MessageSquare } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { logout } from './actions';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -62,6 +62,7 @@ function DashboardNav({ companyDetails, role }: { companyDetails: CompanyDetails
 
   const menuItems = [
     { href: '/admin/dashboard', icon: <LayoutDashboard />, label: 'Dashboard', roles: ['admin', 'supervisor', 'admin_clerk'] },
+    { href: '/admin/dashboard/messages', icon: <MessageSquare />, label: 'Messages', roles: ['admin', 'supervisor', 'admin_clerk'] },
     { href: '/admin/dashboard/users', icon: <Users />, label: 'All Users', roles: ['admin', 'supervisor', 'admin_clerk'] },
     { href: '/admin/dashboard/students', icon: <User />, label: 'Students', roles: ['admin', 'supervisor', 'admin_clerk'] },
     { href: '/admin/dashboard/employees', icon: <Building />, label: 'Employees', roles: ['admin'] },

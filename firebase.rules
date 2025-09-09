@@ -1,107 +1,125 @@
+
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function isUserAuthenticated() {
-      return request.auth != null && request.auth.token.email_verified;
-    }
-
-    function isStudent() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.roles[0] == 'student';
-    }
-    
     function isAdmin() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.roles[0] == 'admin';
     }
 
-    function isAdminClerk() {
-        return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.roles[0] == 'admin_clerk';
+     function isAdminClerk() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.roles[2] == 'admin_clerk';
     }
 
+    function isSupervisor() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.roles[1] == 'supervisor';
+    }
+    
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return request.auth.token.email_verified;
+    }
+
+    // Rules for 'users' collection
     match /users/{userId} {
-      allow read, write: if request.auth.uid == userId || isAdmin();
-    }
-    
-    match /courses/{document=**} {
-      allow read: if true;
-      allow write: if isAdmin();
-    }
-    
-    match /coursePrices/{document=**} {
-      allow read: if true;
-      allow write: if isAdmin();
-    }
-    
-    match /psiraReportPrices/{document=**} {
-        allow read: if true;
-        allow write: if isAdmin();
-    }
-    
-    match /masterDeductions/{document=**} {
-        allow read: if true;
-        allow write: if isAdmin();
-    }
-    
-    match /refundDeductions/{document=**} {
-        allow read: if true;
-        allow write: if isAdmin();
+      allow read: if isSignedIn() && isVerified();
+      allow create; // Allow user creation via signup
+      allow write: if isAdmin() || request.auth.uid == userId; // Admins or the user themselves can write
     }
 
+    match /courses/{courseId} {
+      allow read: if true;
+      allow write: if isSupervisor() || isAdmin();
+    }
+    
+    match /coursePrices/{priceId} {
+      allow read: if true;
+      allow write: if isSupervisor() || isAdmin();
+    }
+    
     match /modules/{moduleId} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow write: if isSupervisor() || isAdmin();
     }
-    
+
     match /assignments/{assignmentId} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow write: if isSupervisor() || isAdmin();
     }
     
     match /classes/{classId} {
-        allow read: if isUserAuthenticated();
-        allow write: if isAdminClerk() || isAdmin();
-    }
-
-    match /attendance/{day} {
-      allow read, write: if isUserAuthenticated();
-    }
-    
-    match /classResults/{document=**} {
-      allow read, write: if isUserAuthenticated();
-    }
-    
-    match /settings/{document=**} {
       allow read: if true;
+      allow write: if isSupervisor() || isAdmin();
+    }
+    
+    match /payments/{paymentId} {
+      allow read: if isAdmin();
       allow write: if isAdmin();
     }
     
-    match /payments/{document=**} {
-      allow read, write: if isUserAuthenticated();
+    match /refunds/{refundId} {
+      allow read: if isAdmin();
+      allow write: if isAdmin();
     }
     
-     match /refunds/{document=**} {
-      allow read, write: if isUserAuthenticated();
+     match /psiraSubmissions/{submissionId} {
+      allow read: if isAdmin() || isSupervisor();
+      allow write: if isAdmin() || isSupervisor();
+    }
+
+    match /accountsPayable/{payableId} {
+      allow read: if isAdmin();
+      allow write: if isAdmin();
     }
     
-    match /accountsPayable/{document=**} {
-      allow read, write: if isUserAuthenticated();
+    match /classResults/{resultId} {
+      allow read: if isSignedIn() && isVerified();
+      allow write: if isSupervisor() || isAdmin();
     }
     
-    match /psiraSubmissions/{document=**} {
-        allow read, write: if isUserAuthenticated();
+    match /attendance/{day} {
+      allow read: if isSignedIn() && isVerified();
+      allow write: if isSignedIn() && isVerified();
     }
-    
-    match /counters/{document=**} {
-      allow read, write: if isAdmin() || isAdminClerk();
+
+    match /settings/{settingId} {
+      allow read: if true; // Some settings like company details might be public
+      allow write: if isAdmin();
     }
 
     match /logs/{logId} {
-      allow read, write: if isAdmin();
+        allow read: if isAdmin();
+        allow create: if true; // Allow logging from server-side actions
+    }
+    
+    match /counters/{counterId} {
+        allow read, write: if isAdmin() || isSupervisor();
+    }
+    
+    match /sampleDocuments/{docId} {
+      allow read, write, delete: if isSupervisor() || isAdmin();
+    }
+    
+    match /refundDeductions/{deductionId} {
+       allow read, write, delete: if isAdmin();
     }
 
-    match /sampleDocuments/{docId} {
-        allow read, write: if isUserAuthenticated();
+    match /masterDeductions/{deductionId} {
+       allow read, write, delete: if isAdmin();
     }
+    
+    match /psiraReportPrices/{priceId} {
+       allow read, write, delete: if isAdmin();
+    }
+    
+    match /contactMessages/{messageId} {
+      allow create: if true;
+      allow read, delete: if isAdmin() || isSupervisor() || isAdminClerk();
+    }
+
   }
 }
