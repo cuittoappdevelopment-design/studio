@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useActionState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { getUsers, UserData, addStudentRoleToUser, deleteGeneralUser, addEmployeeRoleToUser } from '@/app/admin/dashboard/actions';
 import {
@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/table";
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
-import { User, Building, Users, Pencil, PlusCircle, Loader2, Trash2, Eye, Search, ChevronLeft, ChevronRight } from 'lucide-react';
+import { User, Building, Users, Pencil, PlusCircle, Loader2, Trash2, Eye, Search, ChevronLeft, ChevronRight, MessageSquare } from 'lucide-react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import Link from 'next/link';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -33,6 +33,11 @@ import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
+import { Dialog, DialogHeader, DialogTitle, DialogDescription, DialogContent, DialogFooter, DialogClose } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { createMessageThread } from '../messages/actions';
+import { getUserProfileByEmail } from '@/app/dashboard/profile/actions';
 
 type DisplayUser = {
     id: string; // react key
@@ -205,10 +210,69 @@ function DeleteGeneralUserButton({ userId, userName, onUserDeleted }: { userId: 
     );
 }
 
+function NewMessageButton({ student, admin }: { student: DisplayUser, admin: UserData | null }) {
+    const router = useRouter();
+    const { toast } = useToast();
+    const [isOpen, setIsOpen] = useState(false);
+    const formRef = useRef<HTMLFormElement>(null);
+    const [state, formAction] = useActionState(createMessageThread, { error: null });
+
+    useEffect(() => {
+        if (state.message) {
+            setIsOpen(false);
+            toast({ title: 'Success', description: state.message });
+            router.push(`/admin/dashboard/messages/${state.threadId}`);
+        }
+        if (state.error) {
+            toast({ variant: 'destructive', title: 'Error', description: state.error });
+        }
+    }, [state, toast, router]);
+
+    return (
+        <Dialog open={isOpen} onOpenChange={setIsOpen}>
+            <DialogTrigger asChild>
+                <Button variant="outline" size="icon">
+                    <MessageSquare className="h-4 w-4" />
+                    <span className="sr-only">Message Student</span>
+                </Button>
+            </DialogTrigger>
+            <DialogContent>
+                <form ref={formRef} action={formAction}>
+                    <DialogHeader>
+                        <DialogTitle>Send Message to {student.name}</DialogTitle>
+                        <DialogDescription>
+                            This will start a new message thread that the student can view and reply to from their dashboard.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="py-4 space-y-4">
+                        <input type="hidden" name="studentId" value={student.docId} />
+                        <input type="hidden" name="studentName" value={student.name} />
+                        <input type="hidden" name="adminId" value={admin?.id || 'admin'} />
+                        <input type="hidden" name="adminName" value={admin?.name || 'Admin Support'} />
+                        <div className="space-y-2">
+                            <Label htmlFor="subject">Subject</Label>
+                            <Input id="subject" name="subject" required />
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="message">Message</Label>
+                            <Textarea id="message" name="message" required />
+                        </div>
+                    </div>
+                    <DialogFooter>
+                        <DialogClose asChild><Button type="button" variant="secondary">Cancel</Button></DialogClose>
+                        <Button type="submit">Send Message</Button>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
 
 export default function ViewUsersPage() {
   const [users, setUsers] = useState<UserData[]>([]);
   const [loading, setLoading] = useState(true);
+  const [adminUser, setAdminUser] = useState<UserData | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
 
   // Pagination state for each table
@@ -227,6 +291,14 @@ export default function ViewUsersPage() {
 
   useEffect(() => {
     fetchUsers();
+    async function fetchAdmin() {
+        const email = localStorage.getItem('loggedInUserEmail');
+        if (email) {
+            const admin = await getUserProfileByEmail(email);
+            setAdminUser(admin);
+        }
+    }
+    fetchAdmin();
   }, []);
   
   const filteredUsers = useMemo(() => {
@@ -380,6 +452,7 @@ export default function ViewUsersPage() {
                                     <span className="sr-only">Edit Student</span>
                                 </Link>
                             </Button>
+                            <NewMessageButton student={user} admin={adminUser} />
                         </div>
                       </TableCell>
                     </TableRow>

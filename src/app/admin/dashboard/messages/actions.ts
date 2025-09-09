@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
 import { collection, getDocs, doc, deleteDoc, query, orderBy, Timestamp, addDoc, updateDoc, arrayUnion } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
+import type { UserData } from '../actions';
 
 export type Message = {
     senderId: string; // 'guest' or user ID
@@ -32,13 +33,13 @@ export async function getMessageThreads(): Promise<MessageThread[]> {
 
     return threadsSnapshot.docs.map(doc => {
       const data = doc.data();
-      const createdAt = data.createdAt as Timestamp;
-      const lastReplyAt = data.lastReplyAt as Timestamp;
+      const createdAt = data.createdAt instanceof Timestamp ? data.createdAt.toDate().toISOString() : new Date().toISOString();
+      const lastReplyAt = data.lastReplyAt instanceof Timestamp ? data.lastReplyAt.toDate().toISOString() : new Date().toISOString();
       return {
         id: doc.id,
         ...data,
-        createdAt: createdAt.toDate().toISOString(),
-        lastReplyAt: lastReplyAt.toDate().toISOString(),
+        createdAt,
+        lastReplyAt,
       } as MessageThread;
     });
   } catch (e) {
@@ -55,14 +56,14 @@ export async function getMessageThreadById(threadId: string): Promise<MessageThr
             return null;
         }
         const data = threadSnap.data();
-        const createdAt = data.createdAt as Timestamp;
-        const lastReplyAt = data.lastReplyAt as Timestamp;
+        const createdAt = data.createdAt instanceof Timestamp ? data.createdAt.toDate().toISOString() : new Date().toISOString();
+        const lastReplyAt = data.lastReplyAt instanceof Timestamp ? data.lastReplyAt.toDate().toISOString() : new Date().toISOString();
 
         return {
             id: threadSnap.id,
             ...data,
-            createdAt: createdAt.toDate().toISOString(),
-            lastReplyAt: lastReplyAt.toDate().toISOString(),
+            createdAt,
+            lastReplyAt,
         } as MessageThread;
 
     } catch (e) {
@@ -106,14 +107,15 @@ export async function addReplyToThread(threadId: string, prevState: any, formDat
 
     try {
         const threadRef = doc(firestore, 'contactMessages', threadId);
-        const newReply: Omit<Message, 'createdAt'> = {
+        const newReply: Message = {
             senderId: validatedFields.data.senderId,
             senderName: validatedFields.data.senderName,
             text: validatedFields.data.replyText,
+            createdAt: new Date().toISOString(),
         };
 
         await updateDoc(threadRef, {
-            messages: arrayUnion({ ...newReply, createdAt: new Date().toISOString() }),
+            messages: arrayUnion(newReply),
             lastReplyAt: new Date().toISOString(),
             isRead: true, // Mark as read since admin is replying
         });
@@ -125,4 +127,53 @@ export async function addReplyToThread(threadId: string, prevState: any, formDat
         console.error("Error adding reply:", e);
         return { error: 'Failed to send reply.' };
     }
+}
+
+const NewThreadSchema = z.object({
+  subject: z.string().min(1, 'Subject is required.'),
+  message: z.string().min(1, 'Message is required.'),
+  studentId: z.string(),
+  studentName: z.string(),
+  adminId: z.string(),
+  adminName: z.string(),
+});
+
+export async function createMessageThread(prevState: any, formData: FormData) {
+  const validatedFields = NewThreadSchema.safeParse(Object.fromEntries(formData.entries()));
+
+  if (!validatedFields.success) {
+    return { error: 'Invalid message data.', errors: validatedFields.error.flatten().fieldErrors };
+  }
+  
+  const { subject, message, studentId, studentName, adminId, adminName } = validatedFields.data;
+
+  try {
+    const newThread = {
+      participantIds: [studentId, adminId],
+      participantNames: {
+        [studentId]: studentName,
+        [adminId]: adminName,
+      },
+      subject: subject,
+      messages: [
+        {
+          senderId: adminId,
+          senderName: adminName,
+          text: message,
+          createdAt: new Date().toISOString(),
+        },
+      ],
+      createdAt: new Date().toISOString(),
+      lastReplyAt: new Date().toISOString(),
+      isRead: false,
+    };
+
+    const docRef = await addDoc(collection(firestore, 'contactMessages'), newThread);
+
+    revalidatePath('/admin/dashboard/messages');
+    return { message: 'Message sent successfully.', threadId: docRef.id };
+  } catch (e) {
+    console.error('Error creating new message thread:', e);
+    return { error: 'An unexpected error occurred.' };
+  }
 }
