@@ -17,7 +17,7 @@ import {
   SidebarTrigger,
   useSidebar,
 } from '@/components/ui/sidebar';
-import { BotMessageSquare, User, Settings, LogOut, Wallet, ClipboardList } from 'lucide-react';
+import { BotMessageSquare, User, Settings, LogOut, Wallet, ClipboardList, MessageSquare } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { logAction } from "@/lib/logger";
 import { getUserProfileByEmail } from "./profile/actions";
@@ -65,6 +65,12 @@ function DashboardNav() {
               <SidebarMenuButton onClick={() => handleLinkClick('/dashboard/profile')} isActive={pathname === '/dashboard/profile'} tooltip="Personal Information">
                     <User />
                     <span>Personal Information</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+             <SidebarMenuItem>
+              <SidebarMenuButton onClick={() => handleLinkClick('/dashboard/messages')} isActive={pathname.startsWith('/dashboard/messages')} tooltip="Messages">
+                    <MessageSquare />
+                    <span>Messages</span>
               </SidebarMenuButton>
             </SidebarMenuItem>
             <SidebarMenuItem>

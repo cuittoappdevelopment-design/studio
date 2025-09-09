@@ -5,13 +5,13 @@ import { useState, useEffect, useRef, useActionState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { getMessageThreadById, addReplyToThread, type MessageThread } from '../actions';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Send, AlertCircle, CheckCircle } from 'lucide-react';
+import { ArrowLeft, Send, AlertCircle } from 'lucide-react';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { useFormStatus } from 'react-dom';
@@ -102,16 +102,17 @@ export default function MessageThreadPage() {
                 <CardHeader>
                     <CardTitle>{thread.subject}</CardTitle>
                     <CardDescription>
-                        Conversation with: {Object.values(thread.participantNames).filter(name => name !== 'Admin Support').join(', ')}
+                        Conversation with: {Object.values(thread.participantNames).filter(name => name !== adminUser?.name).join(', ')}
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
                     <div className="space-y-4 max-h-[50vh] overflow-y-auto p-4 border rounded-md">
                         {thread.messages.map((message, index) => {
-                            const isAdmin = message.senderId === adminUser?.id || message.senderName === 'Admin Support';
+                            const isAdmin = message.senderId === adminUser?.id;
+                            const senderInitial = message.senderName ? message.senderName.charAt(0) : 'A';
                             return (
                                 <div key={index} className={cn("flex items-end gap-2", isAdmin ? "justify-end" : "justify-start")}>
-                                    {!isAdmin && <Avatar className="h-8 w-8"><AvatarFallback>{message.senderName.charAt(0)}</AvatarFallback></Avatar>}
+                                    {!isAdmin && <Avatar className="h-8 w-8"><AvatarFallback>{senderInitial}</AvatarFallback></Avatar>}
                                     <div className={cn(
                                         "max-w-xs md:max-w-md rounded-lg p-3",
                                         isAdmin ? "bg-primary text-primary-foreground" : "bg-muted"
@@ -121,7 +122,7 @@ export default function MessageThreadPage() {
                                             {format(new Date(message.createdAt), 'dd MMM yyyy, HH:mm')}
                                         </p>
                                     </div>
-                                    {isAdmin && <Avatar className="h-8 w-8"><AvatarFallback>A</AvatarFallback></Avatar>}
+                                    {isAdmin && <Avatar className="h-8 w-8"><AvatarFallback>{senderInitial}</AvatarFallback></Avatar>}
                                 </div>
                             );
                         })}

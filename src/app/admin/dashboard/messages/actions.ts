@@ -3,7 +3,7 @@
 
 import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
-import { collection, getDocs, doc, deleteDoc, query, orderBy, Timestamp, addDoc, updateDoc, arrayUnion } from 'firebase/firestore';
+import { collection, getDocs, doc, deleteDoc, query, orderBy, Timestamp, addDoc, updateDoc, arrayUnion, getDoc } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
 import type { UserData } from '../actions';
 
@@ -55,13 +55,20 @@ export async function getMessageThreadById(threadId: string): Promise<MessageThr
         if (!threadSnap.exists()) {
             return null;
         }
+        
         const data = threadSnap.data();
         const createdAt = data.createdAt instanceof Timestamp ? data.createdAt.toDate().toISOString() : new Date().toISOString();
         const lastReplyAt = data.lastReplyAt instanceof Timestamp ? data.lastReplyAt.toDate().toISOString() : new Date().toISOString();
 
+        // Mark as read when an admin views it.
+        if (data.isRead === false) {
+          await updateDoc(threadRef, { isRead: true });
+        }
+
         return {
             id: threadSnap.id,
             ...data,
+            isRead: true, // Optimistically update
             createdAt,
             lastReplyAt,
         } as MessageThread;
@@ -138,7 +145,7 @@ const NewThreadSchema = z.object({
   adminName: z.string(),
 });
 
-export async function createMessageThread(prevState: any, formData: FormData) {
+export async function createMessageThread(prevState: any, formData: FormData): Promise<{message?: string; error?: string; threadId?: string;}> {
   const validatedFields = NewThreadSchema.safeParse(Object.fromEntries(formData.entries()));
 
   if (!validatedFields.success) {
@@ -171,6 +178,7 @@ export async function createMessageThread(prevState: any, formData: FormData) {
     const docRef = await addDoc(collection(firestore, 'contactMessages'), newThread);
 
     revalidatePath('/admin/dashboard/messages');
+    revalidatePath('/dashboard/messages');
     return { message: 'Message sent successfully.', threadId: docRef.id };
   } catch (e) {
     console.error('Error creating new message thread:', e);
