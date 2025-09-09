@@ -3,106 +3,123 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-  
-    function isSignedIn() {
-      return request.auth != null;
-    }
-    
-    function isVerified() {
-      return request.auth.token.email_verified;
+
+    // Helper function to check for admin roles
+    function isAdmin() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.roles.hasAny(['admin', 'supervisor', 'admin_clerk']);
     }
 
-    function getUserRoles() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.roles;
+    // Helper function to check if the user is a full admin
+    function isFullAdmin() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.roles.hasAny(['admin']);
     }
     
-    function isRole(role) {
-      return isSignedIn() && role in getUserRoles();
-    }
-    
-    function isAnyRole(roles) {
-      return isSignedIn() && getUserRoles().hasAny(roles);
-    }
-
+    // User Profiles
     match /users/{userId} {
-      allow read: if isSignedIn() && isVerified();
-      allow write: if isAnyRole(['admin', 'supervisor']);
-    }
-    
-    match /courses/{courseId} {
-      allow read: if true;
-      allow write: if isAnyRole(['admin', 'supervisor']);
+      allow read: if request.auth != null;
+      allow create: if request.auth != null;
+      allow update: if request.auth.uid == userId || isAdmin();
+      allow delete: if isAdmin();
     }
 
-    match /coursePrices/{priceId} {
-      allow read: if true;
-      allow write: if isAnyRole(['admin']);
-    }
-    
-    match /psiraReportPrices/{priceId} {
-      allow read: if true;
-      allow write: if isAnyRole(['admin']);
-    }
-
-    match /modules/{moduleId} {
-        allow read, write: if isAnyRole(['admin', 'supervisor']);
-    }
-
-    match /assignments/{assignmentId} {
-        allow read, write: if isAnyRole(['admin', 'supervisor']);
-    }
-
-    match /classes/{classId} {
-        allow read: if isSignedIn();
-        allow write: if isAnyRole(['admin', 'supervisor', 'admin_clerk']);
-    }
-
-    match /attendance/{attendanceId} {
-      allow read, write: if isAnyRole(['admin', 'supervisor', 'admin_clerk']);
-    }
-
-    match /classResults/{resultId} {
-      allow read, write: if isAnyRole(['admin', 'supervisor', 'admin_clerk']);
-    }
-    
-    match /payments/{paymentId} {
-        allow read, write: if isAnyRole(['admin']);
-    }
-    
-    match /accountsPayable/{payableId} {
-        allow read, write: if isAnyRole(['admin']);
-    }
-
-    match /refunds/{refundId} {
-        allow read, write: if isAnyRole(['admin']);
-    }
-    
-     match /psiraSubmissions/{submissionId} {
-      allow read, write: if isAnyRole(['admin', 'supervisor', 'admin_clerk']);
-    }
-
+    // Settings
     match /settings/{settingId} {
-        allow read, write: if isAnyRole(['admin']);
-    }
-
-    match /logs/{logId} {
-        allow read: if isAnyRole(['admin']);
-        allow create: if true; // Allow any process to create logs
+        allow read: if request.auth != null;
+        allow write: if isFullAdmin();
     }
     
-    match /sampleDocuments/{docId} {
-        allow read, write: if isAnyRole(['admin', 'supervisor']);
-    }
-
-    match /contactMessages/{threadId} {
-      allow create: if true; // Let anyone send a contact message
-      allow read: if isSignedIn() && (isAnyRole(['admin', 'supervisor', 'admin_clerk']) || request.auth.uid in resource.data.participantIds);
-      allow delete: if isAnyRole(['admin', 'supervisor', 'admin_clerk']);
-      allow update: if isSignedIn() && (isAnyRole(['admin', 'supervisor', 'admin_clerk']) || request.auth.uid in resource.data.participantIds);
-    }
-
+    // Counters
     match /counters/{counterId} {
-        allow read, write: if isSignedIn();
+        allow read, write: if isAdmin();
     }
+
+    // Master Modules & Assignments
+    match /modules/{moduleId} {
+        allow read: if request.auth != null;
+        allow write: if isAdmin();
+    }
+    match /assignments/{assignmentId} {
+        allow read: if request.auth != null;
+        allow write: if isAdmin();
+    }
+    
+    // Courses & Prices
+    match /courses/{courseId} {
+        allow read;
+        allow write: if isAdmin();
+    }
+    match /coursePrices/{priceId} {
+        allow read;
+        allow write: if isAdmin();
+    }
+    match /psiraReportPrices/{priceId} {
+        allow read;
+        allow write: if isFullAdmin();
+    }
+     match /refundDeductions/{deductionId} {
+        allow read;
+        allow write: if isFullAdmin();
+    }
+    match /masterDeductions/{deductionId} {
+        allow read;
+        allow write: if isFullAdmin();
+    }
+    
+    // Classes & Related Data
+    match /classes/{classId} {
+        allow read: if request.auth != null;
+        allow write: if isAdmin();
+    }
+    match /classResults/{resultId} {
+        allow read, write: if request.auth != null;
+    }
+     match /attendance/{attendanceId} {
+        allow read, write: if isAdmin();
+    }
+
+    // Finance
+    match /payments/{paymentId} {
+        allow read, write: if isFullAdmin();
+    }
+     match /refunds/{refundId} {
+        allow read, write: if isFullAdmin();
+    }
+    match /accountsPayable/{payableId} {
+        allow read: if isFullAdmin();
+        allow write: if isAdmin(); // Allow broader admin group to create on enrollment
+    }
+     match /psiraSubmissions/{submissionId} {
+        allow read, write: if isAdmin();
+    }
+
+    // Contact Messages & Threads
+    match /contactMessages/{threadId} {
+        allow create;
+        allow read, delete: if isAdmin();
+        allow update: if isAdmin() || request.auth.uid in resource.data.participantIds;
+    }
+    
+    // App Ratings
+    match /ratingCriteria/{criterionId} {
+      allow read: if request.auth != null;
+      allow write: if isFullAdmin();
+    }
+
+    match /appRatings/{ratingId} {
+      allow read: if request.auth.uid == resource.data.userId || isFullAdmin();
+      allow create: if request.auth.uid == request.resource.data.userId;
+      allow update: if request.auth.uid == resource.data.userId;
+      allow delete: if isFullAdmin();
+      allow list: if isFullAdmin();
+    }
+    
+    // Logs & Sample Documents (Admin only)
+    match /logs/{logId} {
+        allow read, write: if isAdmin();
+    }
+    match /sampleDocuments/{docId} {
+        allow read, write: if isAdmin();
+    }
+
   }
 }
