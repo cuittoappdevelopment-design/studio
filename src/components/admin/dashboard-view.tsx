@@ -5,7 +5,7 @@
 import { useState, useEffect } from 'react';
 import { getDashboardStats, type DashboardStats } from '@/app/admin/dashboard/actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Users, Building, BookCopy, Presentation } from 'lucide-react';
+import { Users, Building, BookCopy, Presentation, Star, ArrowRight } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis, Legend, LabelList } from "recharts"
 import {
@@ -15,6 +15,9 @@ import {
   ChartTooltipContent,
 } from "@/components/ui/chart"
 import { format, parseISO } from 'date-fns';
+import { Progress } from '../ui/progress';
+import { Button } from '../ui/button';
+import Link from 'next/link';
 
 const gradeColors: { [key: string]: string } = {
   E: "hsl(var(--chart-1))",
@@ -167,6 +170,87 @@ export default function DashboardView() {
                     </CardContent>
                 </Card>
             </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+                 <Card>
+                    <CardHeader>
+                        <div className="flex justify-between items-start">
+                            <div>
+                                <CardTitle>App Ratings</CardTitle>
+                                <CardDescription>Aggregated user ratings for the app.</CardDescription>
+                            </div>
+                             <Button asChild variant="outline" size="sm">
+                                <Link href="/admin/dashboard/reports/app-ratings">
+                                    View Full Report <ArrowRight className="ml-2 h-4 w-4" />
+                                </Link>
+                            </Button>
+                        </div>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        {(stats?.appRatings && stats.appRatings.length > 0) ? (
+                            stats.appRatings.map(rating => {
+                                const percentage = (rating.average / 5) * 100;
+                                return (
+                                    <div key={rating.criterionId}>
+                                        <div className="flex justify-between items-center mb-1 text-sm">
+                                            <h4 className="font-medium">{rating.name}</h4>
+                                            <div className="flex items-center gap-2 font-semibold">
+                                                <Star className="h-4 w-4 text-yellow-400 fill-yellow-400" />
+                                                <span>{rating.average.toFixed(2)}</span>
+                                                <span className="text-xs text-muted-foreground">({rating.count})</span>
+                                            </div>
+                                        </div>
+                                        <Progress value={percentage} />
+                                    </div>
+                                )
+                            })
+                        ) : (
+                            <div className="text-center py-8 text-muted-foreground">
+                                <p>No app ratings submitted yet.</p>
+                            </div>
+                        )}
+                    </CardContent>
+                </Card>
+                 <Card>
+                    <CardHeader>
+                        <CardTitle>Yearly Enrollment by Grade</CardTitle>
+                        <CardDescription>Total number of students enrolled each year, broken down by grade.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        {(stats?.yearlyEnrollmentByGrade && stats.yearlyEnrollmentByGrade.length > 0) ? (
+                            <ChartContainer config={chartConfig} className="h-72 w-full">
+                                <BarChart data={stats.yearlyEnrollmentByGrade} accessibilityLayer>
+                                    <CartesianGrid vertical={false} />
+                                    <XAxis
+                                        dataKey="year"
+                                        tickLine={false}
+                                        tickMargin={10}
+                                        axisLine={false}
+                                    />
+                                    <YAxis />
+                                    <ChartTooltip
+                                        cursor={false}
+                                        content={<ChartTooltipContent indicator="dot" />}
+                                    />
+                                    <Legend />
+                                    <Bar dataKey="E" stackId="a" fill={gradeColors.E} radius={[4, 4, 0, 0]} />
+                                    <Bar dataKey="D" stackId="a" fill={gradeColors.D} />
+                                    <Bar dataKey="C" stackId="a" fill={gradeColors.C} />
+                                    <Bar dataKey="B" stackId="a" fill={gradeColors.B} />
+                                    <Bar dataKey="A" stackId="a" fill={gradeColors.A} />
+                                    <Bar dataKey="AR" stackId="a" fill={gradeColors.AR} />
+                                    <Bar dataKey="Other" stackId="a" fill={gradeColors.Other} />
+                                </BarChart>
+                            </ChartContainer>
+                        ) : (
+                            <div className="text-center py-12 text-muted-foreground">
+                                <p>No yearly enrollment data to display.</p>
+                            </div>
+                        )}
+                    </CardContent>
+                </Card>
+            </div>
+
              <Card>
                 <CardHeader>
                     <CardTitle>Class Enrollment Status</CardTitle>
@@ -232,45 +316,6 @@ export default function DashboardView() {
                     ) : (
                          <div className="text-center py-12 text-muted-foreground">
                             <p>No class enrollment data available to display.</p>
-                        </div>
-                    )}
-                </CardContent>
-            </Card>
-
-            <Card>
-                <CardHeader>
-                    <CardTitle>Yearly Enrollment by Grade</CardTitle>
-                    <CardDescription>Total number of students enrolled each year, broken down by grade.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    {(stats?.yearlyEnrollmentByGrade && stats.yearlyEnrollmentByGrade.length > 0) ? (
-                        <ChartContainer config={chartConfig} className="h-72 w-full">
-                            <BarChart data={stats.yearlyEnrollmentByGrade} accessibilityLayer>
-                                <CartesianGrid vertical={false} />
-                                <XAxis
-                                    dataKey="year"
-                                    tickLine={false}
-                                    tickMargin={10}
-                                    axisLine={false}
-                                />
-                                <YAxis />
-                                <ChartTooltip
-                                    cursor={false}
-                                    content={<ChartTooltipContent indicator="dot" />}
-                                />
-                                <Legend />
-                                <Bar dataKey="E" stackId="a" fill={gradeColors.E} radius={[4, 4, 0, 0]} />
-                                <Bar dataKey="D" stackId="a" fill={gradeColors.D} />
-                                <Bar dataKey="C" stackId="a" fill={gradeColors.C} />
-                                <Bar dataKey="B" stackId="a" fill={gradeColors.B} />
-                                <Bar dataKey="A" stackId="a" fill={gradeColors.A} />
-                                <Bar dataKey="AR" stackId="a" fill={gradeColors.AR} />
-                                <Bar dataKey="Other" stackId="a" fill={gradeColors.Other} />
-                            </BarChart>
-                        </ChartContainer>
-                    ) : (
-                        <div className="text-center py-12 text-muted-foreground">
-                            <p>No yearly enrollment data to display.</p>
                         </div>
                     )}
                 </CardContent>

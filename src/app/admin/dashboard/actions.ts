@@ -12,6 +12,7 @@ import { getClasses } from './classes/actions';
 import { isBefore, isAfter, parseISO, endOfDay, format } from 'date-fns';
 import { logAction } from '@/lib/logger';
 import * as admin from 'firebase-admin';
+import { getRatingCriteria, getAppRatingsGroupedByCriterion, type MasterRatingCriterion } from './settings/ratings/actions';
 
 // Helper function to initialize Firebase Admin SDK - NOT EXPORTED
 function initializeAdminApp() {
@@ -813,6 +814,13 @@ export type YearlyEnrollment = {
     Other?: number;
 };
 
+export type AppRatingSummary = {
+    criterionId: string;
+    name: string;
+    average: number;
+    count: number;
+}
+
 export type DashboardStats = {
     totalStudents: number;
     totalEmployees: number;
@@ -820,14 +828,17 @@ export type DashboardStats = {
     activeClasses: number;
     classEnrollment: ClassEnrollmentStats[];
     yearlyEnrollmentByGrade: YearlyEnrollment[];
+    appRatings: AppRatingSummary[];
 };
 
 export async function getDashboardStats(): Promise<DashboardStats> {
     try {
-        const [allUsers, courses, classes] = await Promise.all([
+        const [allUsers, courses, classes, ratingCriteria, ratingsByCriterion] = await Promise.all([
             getUsers(),
             getCourses(),
             getClasses(),
+            getRatingCriteria(),
+            getAppRatingsGroupedByCriterion(),
         ]);
 
         const totalStudents = allUsers.filter(u => u.roles.includes('student')).length;
@@ -883,6 +894,19 @@ export async function getDashboardStats(): Promise<DashboardStats> {
         const yearlyEnrollmentByGrade = Array.from(yearlyEnrollmentMap.values()).sort((a, b) => {
             return a.year.localeCompare(b.year);
         });
+        
+        const appRatings: AppRatingSummary[] = ratingCriteria.map(criterion => {
+            const ratingData = ratingsByCriterion[criterion.id];
+            const average = ratingData ? ratingData.total / ratingData.count : 0;
+            const count = ratingData ? ratingData.count : 0;
+            return {
+                criterionId: criterion.id,
+                name: criterion.name,
+                average,
+                count,
+            };
+        });
+
 
         return {
             totalStudents,
@@ -891,6 +915,7 @@ export async function getDashboardStats(): Promise<DashboardStats> {
             activeClasses,
             classEnrollment,
             yearlyEnrollmentByGrade,
+            appRatings,
         };
     } catch (e) {
         console.error("Error fetching dashboard stats:", e);
@@ -902,6 +927,7 @@ export async function getDashboardStats(): Promise<DashboardStats> {
             activeClasses: 0,
             classEnrollment: [],
             yearlyEnrollmentByGrade: [],
+            appRatings: [],
         };
     }
 }
