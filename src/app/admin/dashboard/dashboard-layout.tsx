@@ -26,16 +26,21 @@ import { Skeleton } from '@/components/ui/skeleton';
 import type { CompanyDetails } from './company/actions';
 import { logAction } from '@/lib/logger';
 import { getUserProfileByEmail } from '@/app/dashboard/profile/actions';
+import { getMessagingSettings, type MessagingSettings } from './settings/messaging/actions';
 
 function DashboardNav({ companyDetails, role }: { companyDetails: CompanyDetails | null; role: string | null }) {
   const pathname = usePathname();
   const { setOpenMobile } = useSidebar();
   const router = useRouter();
   const [loading, setLoading] = useState(true);
+  const [messagingSettings, setMessagingSettings] = useState<MessagingSettings | null>(null);
 
   useEffect(() => {
     if (role !== null) {
-      setLoading(false);
+      getMessagingSettings().then(settings => {
+        setMessagingSettings(settings);
+        setLoading(false);
+      });
     }
   }, [role]);
 
@@ -63,7 +68,7 @@ function DashboardNav({ companyDetails, role }: { companyDetails: CompanyDetails
 
   const menuItems = [
     { href: '/admin/dashboard', icon: <LayoutDashboard />, label: 'Dashboard', roles: ['admin', 'supervisor', 'admin_clerk'] },
-    { href: '/admin/dashboard/messages', icon: <MessageSquare />, label: 'Messages', roles: ['admin', 'supervisor', 'admin_clerk'] },
+    { href: '/admin/dashboard/messages', icon: <MessageSquare />, label: 'Messages', roles: ['admin', 'supervisor', 'admin_clerk'], setting: (settings: MessagingSettings) => settings.status !== 'disabled' },
     { href: '/admin/dashboard/users', icon: <Users />, label: 'All Users', roles: ['admin', 'supervisor', 'admin_clerk'] },
     { href: '/admin/dashboard/students', icon: <User />, label: 'Students', roles: ['admin', 'supervisor', 'admin_clerk'] },
     { href: '/admin/dashboard/employees', icon: <Building />, label: 'Employees', roles: ['admin'] },
@@ -78,7 +83,11 @@ function DashboardNav({ companyDetails, role }: { companyDetails: CompanyDetails
     { href: '/admin/dashboard/settings', icon: <Settings />, label: 'Settings', roles: ['admin'] },
   ];
 
-  const visibleMenuItems = menuItems.filter(item => role && item.roles.includes(role));
+  const visibleMenuItems = menuItems.filter(item => {
+    const roleMatch = role && item.roles.includes(role);
+    const settingMatch = !item.setting || (messagingSettings && item.setting(messagingSettings));
+    return roleMatch && settingMatch;
+  });
 
   return (
     <div className="flex flex-col h-svh">

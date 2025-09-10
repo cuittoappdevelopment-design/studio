@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import Link from "next/link";
@@ -21,11 +22,18 @@ import { BotMessageSquare, User, Settings, LogOut, Wallet, ClipboardList, Messag
 import { Logo } from '@/components/logo';
 import { logAction } from "@/lib/logger";
 import { getUserProfileByEmail } from "./profile/actions";
+import { useEffect, useState } from "react";
+import { getMessagingSettings, type MessagingSettings } from "../admin/dashboard/settings/messaging/actions";
 
 function DashboardNav() {
   const pathname = usePathname();
   const router = useRouter();
   const { setOpenMobile } = useSidebar();
+  const [messagingSettings, setMessagingSettings] = useState<MessagingSettings | null>(null);
+
+  useEffect(() => {
+    getMessagingSettings().then(setMessagingSettings);
+  }, []);
 
   const handleLogout = async () => {
     const email = localStorage.getItem('loggedInUserEmail');
@@ -67,12 +75,14 @@ function DashboardNav() {
                     <span>Personal Information</span>
               </SidebarMenuButton>
             </SidebarMenuItem>
-             <SidebarMenuItem>
-              <SidebarMenuButton onClick={() => handleLinkClick('/dashboard/messages')} isActive={pathname.startsWith('/dashboard/messages')} tooltip="Messages">
-                    <MessageSquare />
-                    <span>Messages</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
+             {messagingSettings?.status === 'enabled' && (
+                <SidebarMenuItem>
+                <SidebarMenuButton onClick={() => handleLinkClick('/dashboard/messages')} isActive={pathname.startsWith('/dashboard/messages')} tooltip="Messages">
+                        <MessageSquare />
+                        <span>Messages</span>
+                </SidebarMenuButton>
+                </SidebarMenuItem>
+            )}
             <SidebarMenuItem>
               <SidebarMenuButton onClick={() => handleLinkClick('/dashboard/enrollment-history')} isActive={pathname === '/dashboard/enrollment-history'} tooltip="Enrollment History">
                     <ClipboardList />

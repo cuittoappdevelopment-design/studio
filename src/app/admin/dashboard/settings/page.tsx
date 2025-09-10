@@ -7,7 +7,7 @@ import SettingsPage from '@/components/admin/settings-page';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
-import { Users, Undo2, MinusCircle, History, Star } from 'lucide-react';
+import { Users, Undo2, MinusCircle, History, Star, MessageSquare } from 'lucide-react';
 import Link from 'next/link';
 
 function AccessDeniedCard() {
@@ -65,6 +65,12 @@ export default function AdminSettingsPage() {
                 <Link href="/admin/dashboard/settings/roles">
                     <Users className="mr-2 h-4 w-4" />
                     View Roles & Responsibilities
+                </Link>
+            </Button>
+            <Button asChild variant="outline">
+                <Link href="/admin/dashboard/settings/messaging">
+                    <MessageSquare className="mr-2 h-4 w-4" />
+                    Messaging System
                 </Link>
             </Button>
              <Button asChild variant="outline">
