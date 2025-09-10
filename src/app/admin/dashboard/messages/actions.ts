@@ -3,7 +3,7 @@
 
 import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
-import { collection, getDocs, doc, deleteDoc, query, orderBy, Timestamp, addDoc, updateDoc, arrayUnion, getDoc } from 'firebase/firestore';
+import { collection, getDocs, doc, deleteDoc, query, orderBy, Timestamp, addDoc, updateDoc, arrayUnion, getDoc, where } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
 import type { UserData } from '../actions';
 
@@ -28,20 +28,33 @@ export type MessageThread = {
 export async function getMessageThreads(): Promise<MessageThread[]> {
   try {
     const threadsRef = collection(firestore, 'contactMessages');
-    const q = query(threadsRef, orderBy('lastReplyAt', 'desc'));
-    const threadsSnapshot = await getDocs(q);
+    const allAdminsQuery = query(collection(firestore, 'users'), where('roles', 'array-contains', 'admin'));
+    const allSupervisorsQuery = query(collection(firestore, 'users'), where('roles', 'array-contains', 'supervisor'));
 
-    return threadsSnapshot.docs.map(doc => {
-      const data = doc.data();
-      const createdAt = data.createdAt instanceof Timestamp ? data.createdAt.toDate().toISOString() : new Date().toISOString();
-      const lastReplyAt = data.lastReplyAt instanceof Timestamp ? data.lastReplyAt.toDate().toISOString() : new Date().toISOString();
-      return {
-        id: doc.id,
-        ...data,
-        createdAt,
-        lastReplyAt,
-      } as MessageThread;
+    const [threadsSnapshot, adminSnapshot, supervisorSnapshot] = await Promise.all([
+        getDocs(query(threadsRef, orderBy('lastReplyAt', 'desc'))),
+        getDocs(allAdminsQuery),
+        getDocs(allSupervisorsQuery)
+    ]);
+    
+    const adminIds = new Set(['admin_support', ...adminSnapshot.docs.map(d => d.id), ...supervisorSnapshot.docs.map(d => d.id)]);
+
+    const threads = threadsSnapshot.docs
+        .filter(doc => doc.data().participantIds.some((id: string) => adminIds.has(id)))
+        .map(doc => {
+            const data = doc.data();
+            const createdAt = data.createdAt instanceof Timestamp ? data.createdAt.toDate().toISOString() : new Date().toISOString();
+            const lastReplyAt = data.lastReplyAt instanceof Timestamp ? data.lastReplyAt.toDate().toISOString() : new Date().toISOString();
+            return {
+                id: doc.id,
+                ...data,
+                createdAt,
+                lastReplyAt,
+            } as MessageThread;
     });
+    
+    return threads;
+    
   } catch (e) {
     console.error('Error fetching contact messages:', e);
     return [];
@@ -52,16 +65,22 @@ export async function getMessageThreadById(threadId: string, userId: string): Pr
     try {
         const threadRef = doc(firestore, 'contactMessages', threadId);
         const threadSnap = await getDoc(threadRef);
-        if (!threadSnap.exists() || !threadSnap.data()?.participantIds.includes(userId)) {
+
+        const allAdminsQuery = query(collection(firestore, 'users'), where('roles', 'array-contains', 'admin'));
+        const adminSnapshot = await getDocs(allAdminsQuery);
+        const adminIds = new Set(adminSnapshot.docs.map(d => d.id));
+
+        const userIsAdmin = adminIds.has(userId);
+        
+        if (!threadSnap.exists() || (!threadSnap.data()?.participantIds.includes(userId) && !userIsAdmin)) {
             return null; // Not found or not a participant
         }
         
         const data = threadSnap.data();
         const createdAt = data.createdAt instanceof Timestamp ? data.createdAt.toDate().toISOString() : new Date().toISOString();
         const lastReplyAt = data.lastReplyAt instanceof Timestamp ? data.lastReplyAt.toDate().toISOString() : new Date().toISOString();
-
-        // An admin user's ID is passed in as `userId`. We check if they are NOT the student.
-        const isStudent = !!data.participantIds.find((id: string) => id === userId && !data.participantNames[id]?.toLowerCase().includes('admin'));
+        
+        const isStudent = data.participantIds.includes(userId) && !adminIds.has(userId);
 
         if (!isStudent && data.isRead === false) {
           await updateDoc(threadRef, { isRead: true });

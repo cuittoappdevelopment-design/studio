@@ -137,10 +137,10 @@ export async function createMessageThread(prevState: any, formData: FormData) {
 
   try {
     const newThread = {
-      participantIds: [userId, 'admin'],
+      participantIds: [userId, 'admin_support'],
       participantNames: {
         [userId]: userName,
-        'admin': 'Admin Support',
+        'admin_support': 'Admin Support',
       },
       subject: subject,
       messages: [

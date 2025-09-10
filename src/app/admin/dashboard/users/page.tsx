@@ -218,7 +218,9 @@ function NewMessageButton({ student, admin }: { student: DisplayUser, admin: Use
     const [isOpen, setIsOpen] = useState(false);
     
     const initialState = { error: null, message: null, threadId: null };
-    const [state, formAction] = useActionState(createMessageThread, initialState);
+    
+    const createMessageThreadWithAdmin = createMessageThread.bind(null);
+    const [state, formAction] = useActionState(createMessageThreadWithAdmin, initialState);
 
     useEffect(() => {
         if (state.message) {
@@ -232,6 +234,14 @@ function NewMessageButton({ student, admin }: { student: DisplayUser, admin: Use
             toast({ variant: 'destructive', title: 'Error', description: state.error });
         }
     }, [state, toast, router]);
+
+    if (!admin) {
+        return (
+            <Button variant="outline" size="icon" disabled>
+                <MessageSquare className="h-4 w-4" />
+            </Button>
+        )
+    }
 
     return (
         <Dialog open={isOpen} onOpenChange={setIsOpen}>
@@ -252,8 +262,8 @@ function NewMessageButton({ student, admin }: { student: DisplayUser, admin: Use
                     <div className="py-4 space-y-4">
                         <input type="hidden" name="studentId" value={student.docId} />
                         <input type="hidden" name="studentName" value={student.name} />
-                        <input type="hidden" name="adminId" value={admin?.id || 'admin'} />
-                        <input type="hidden" name="adminName" value={admin?.name || 'Admin Support'} />
+                        <input type="hidden" name="adminId" value={admin.id} />
+                        <input type="hidden" name="adminName" value={admin.name} />
                         <div className="space-y-2">
                             <Label htmlFor="subject">Subject</Label>
                             <Input id="subject" name="subject" required />
