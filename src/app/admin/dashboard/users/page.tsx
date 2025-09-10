@@ -216,8 +216,9 @@ function NewMessageButton({ student, admin }: { student: DisplayUser, admin: Use
     const router = useRouter();
     const { toast } = useToast();
     const [isOpen, setIsOpen] = useState(false);
-    const formRef = useRef<HTMLFormElement>(null);
-    const [state, formAction] = useActionState(createMessageThread, { error: null });
+    
+    const initialState = { error: null, message: null, threadId: null };
+    const [state, formAction] = useActionState(createMessageThread, initialState);
 
     useEffect(() => {
         if (state.message) {
@@ -241,7 +242,7 @@ function NewMessageButton({ student, admin }: { student: DisplayUser, admin: Use
                 </Button>
             </DialogTrigger>
             <DialogContent>
-                <form ref={formRef} action={formAction}>
+                <form action={formAction}>
                     <DialogHeader>
                         <DialogTitle>Send Message to {student.name}</DialogTitle>
                         <DialogDescription>
@@ -380,7 +381,7 @@ export default function ViewUsersPage({ messagingSettings }: ViewUsersPageProps)
   const paginatedEmployees = employeeList.slice((employeePage - 1) * numItemsPerPage, employeePage * numItemsPerPage);
   const paginatedGeneralUsers = generalUserList.slice((generalUserPage - 1) * numItemsPerPage, generalUserPage * numItemsPerPage);
 
-  const isMessagingEnabled = messagingSettings?.status === 'enabled';
+  const isMessagingEnabled = messagingSettings?.status !== 'disabled';
 
 
   if (loading) {
