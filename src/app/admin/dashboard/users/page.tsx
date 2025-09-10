@@ -39,7 +39,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { createMessageThread } from '../messages/actions';
 import { getUserProfileByEmail } from '@/app/dashboard/profile/actions';
-import { type MessagingSettings } from '../settings/messaging/actions';
+import { getMessagingSettings, type MessagingSettings } from '../settings/messaging/actions';
 
 type DisplayUser = {
     id: string; // react key
@@ -271,10 +271,11 @@ function NewMessageButton({ student, admin }: { student: DisplayUser, admin: Use
 }
 
 
-export default function ViewUsersPage({ messagingSettings }: { messagingSettings: MessagingSettings | null }) {
+export default function ViewUsersPage() {
   const [users, setUsers] = useState<UserData[]>([]);
   const [loading, setLoading] = useState(true);
   const [adminUser, setAdminUser] = useState<UserData | null>(null);
+  const [messagingSettings, setMessagingSettings] = useState<MessagingSettings | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
 
   // Pagination state for each table
@@ -293,14 +294,16 @@ export default function ViewUsersPage({ messagingSettings }: { messagingSettings
 
   useEffect(() => {
     fetchUsers();
-    async function fetchAdmin() {
+    async function fetchAdminAndSettings() {
         const email = localStorage.getItem('loggedInUserEmail');
         if (email) {
             const admin = await getUserProfileByEmail(email);
             setAdminUser(admin);
         }
+        const settings = await getMessagingSettings();
+        setMessagingSettings(settings);
     }
-    fetchAdmin();
+    fetchAdminAndSettings();
   }, []);
   
   const filteredUsers = useMemo(() => {

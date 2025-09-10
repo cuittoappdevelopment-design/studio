@@ -155,9 +155,7 @@ export default function AdminDashboardClientLayout({
           <SidebarTrigger />
           <h1 className="text-lg font-semibold">{companyDetails?.appName || 'Dashboard'}</h1>
         </div>
-        {React.Children.map(children, child =>
-            React.isValidElement<any>(child) ? React.cloneElement(child, { messagingSettings }) : child
-        )}
+        {children}
       </SidebarInset>
     </SidebarProvider>
   );
