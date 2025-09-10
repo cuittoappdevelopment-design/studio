@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useEffect, useMemo, useActionState, useRef } from 'react';
@@ -38,6 +39,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { createMessageThread } from '../messages/actions';
 import { getUserProfileByEmail } from '@/app/dashboard/profile/actions';
+import { type MessagingSettings } from '../settings/messaging/actions';
 
 type DisplayUser = {
     id: string; // react key
@@ -269,7 +271,7 @@ function NewMessageButton({ student, admin }: { student: DisplayUser, admin: Use
 }
 
 
-export default function ViewUsersPage() {
+export default function ViewUsersPage({ messagingSettings }: { messagingSettings: MessagingSettings | null }) {
   const [users, setUsers] = useState<UserData[]>([]);
   const [loading, setLoading] = useState(true);
   const [adminUser, setAdminUser] = useState<UserData | null>(null);
@@ -373,6 +375,8 @@ export default function ViewUsersPage() {
   const paginatedEmployees = employeeList.slice((employeePage - 1) * numItemsPerPage, employeePage * numItemsPerPage);
   const paginatedGeneralUsers = generalUserList.slice((generalUserPage - 1) * numItemsPerPage, generalUserPage * numItemsPerPage);
 
+  const isMessagingEnabled = messagingSettings?.status !== 'disabled';
+
 
   if (loading) {
     return (
@@ -452,7 +456,7 @@ export default function ViewUsersPage() {
                                     <span className="sr-only">Edit Student</span>
                                 </Link>
                             </Button>
-                            <NewMessageButton student={user} admin={adminUser} />
+                            {isMessagingEnabled && <NewMessageButton student={user} admin={adminUser} />}
                         </div>
                       </TableCell>
                     </TableRow>
