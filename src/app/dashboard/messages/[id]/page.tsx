@@ -17,6 +17,7 @@ import { cn } from '@/lib/utils';
 import { useFormStatus } from 'react-dom';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { getUserProfileByEmail } from '../../profile/actions';
+import { getMessagingSettings, type MessagingSettings } from '@/app/admin/dashboard/settings/messaging/actions';
 
 function PageSkeleton() {
     return (
@@ -43,6 +44,7 @@ export default function StudentMessageThreadPage() {
     const [loading, setLoading] = useState(true);
     const [currentUser, setCurrentUser] = useState<{ id: string, name: string } | null>(null);
     const formRef = useRef<HTMLFormElement>(null);
+    const [messagingSettings, setMessagingSettings] = useState<MessagingSettings | null>(null);
 
     const addReplyAction = addReplyToThread.bind(null, id);
     const [state, formAction] = useActionState(addReplyAction, { error: null, message: null });
@@ -60,7 +62,13 @@ export default function StudentMessageThreadPage() {
                 return;
             }
 
-            const profile = await getUserProfileByEmail(email);
+            const [profile, settings] = await Promise.all([
+                getUserProfileByEmail(email),
+                getMessagingSettings()
+            ]);
+            
+            setMessagingSettings(settings);
+
             if (!profile) {
                 setLoading(false);
                 return;
@@ -101,6 +109,8 @@ export default function StudentMessageThreadPage() {
             </div>
         );
     }
+    
+    const canReply = messagingSettings?.status === 'enabled';
 
     return (
         <div className="p-4 md:p-8 max-w-3xl mx-auto">
@@ -141,24 +151,25 @@ export default function StudentMessageThreadPage() {
                             );
                         })}
                     </div>
-
-                    <form ref={formRef} action={formAction} className="space-y-4">
-                        {state?.error && (
-                            <Alert variant="destructive"><AlertCircle className="h-4 w-4" /><AlertTitle>Error</AlertTitle><AlertDescription>{state.error}</AlertDescription></Alert>
-                        )}
-                        <input type="hidden" name="senderId" value={currentUser?.id} />
-                        <input type="hidden" name="senderName" value={currentUser?.name} />
-                        <div className="space-y-2">
-                            <Label htmlFor="replyText">Your Reply</Label>
-                            <Textarea id="replyText" name="replyText" rows={4} placeholder="Type your message here..." required />
-                        </div>
-                        <div className="flex justify-end">
-                            <SubmitButton />
-                        </div>
-                    </form>
+                    
+                    {canReply && (
+                        <form ref={formRef} action={formAction} className="space-y-4">
+                            {state?.error && (
+                                <Alert variant="destructive"><AlertCircle className="h-4 w-4" /><AlertTitle>Error</AlertTitle><AlertDescription>{state.error}</AlertDescription></Alert>
+                            )}
+                            <input type="hidden" name="senderId" value={currentUser?.id} />
+                            <input type="hidden" name="senderName" value={currentUser?.name} />
+                            <div className="space-y-2">
+                                <Label htmlFor="replyText">Your Reply</Label>
+                                <Textarea id="replyText" name="replyText" rows={4} placeholder="Type your message here..." required />
+                            </div>
+                            <div className="flex justify-end">
+                                <SubmitButton />
+                            </div>
+                        </form>
+                    )}
                 </CardContent>
             </Card>
         </div>
     );
 }
-

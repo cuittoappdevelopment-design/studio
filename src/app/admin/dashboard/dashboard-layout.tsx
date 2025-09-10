@@ -27,7 +27,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import type { CompanyDetails } from './company/actions';
 import { logAction } from '@/lib/logger';
 import { getUserProfileByEmail } from '@/app/dashboard/profile/actions';
-import { getMessagingSettings, type MessagingSettings } from './settings/messaging/actions';
+import type { MessagingSettings } from './settings/messaging/actions';
 
 function DashboardNav({ companyDetails, role, messagingSettings }: { companyDetails: CompanyDetails | null; role: string | null; messagingSettings: MessagingSettings | null }) {
   const pathname = usePathname();

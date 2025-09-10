@@ -122,7 +122,7 @@ export default function ContactPage() {
   }, []);
   
   const appName = companyDetails?.appName || 'CuittoTraining';
-  const isMessagingDisabled = messagingSettings?.status === 'disabled';
+  const isContactFormDisabled = messagingSettings?.status === 'disabled' || messagingSettings?.status === 'admin_only';
 
   return (
     <div className="flex flex-col min-h-screen">
@@ -208,7 +208,7 @@ export default function ContactPage() {
             </p>
           </div>
           <div className="grid gap-12 md:grid-cols-2 max-w-4xl mx-auto">
-            {isMessagingDisabled ? <ContactDisabledCard /> : <ContactForm />}
+            {isContactFormDisabled ? <ContactDisabledCard /> : <ContactForm />}
             <div className="space-y-8">
                 <Card>
                     <CardHeader>

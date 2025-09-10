@@ -27,6 +27,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { useFormStatus } from 'react-dom';
 import { Alert, AlertTitle } from '@/components/ui/alert';
+import { getMessagingSettings, type MessagingSettings } from '@/app/admin/dashboard/settings/messaging/actions';
 
 function NewMessageForm({
   user,
@@ -81,14 +82,23 @@ export default function StudentMessagesPage() {
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState<{ id: string, name: string } | null>(null);
   const [isNewMessageOpen, setIsNewMessageOpen] = useState(false);
+  const [messagingSettings, setMessagingSettings] = useState<MessagingSettings | null>(null);
+
 
   const fetchMessages = async () => {
+    setLoading(true);
     const email = localStorage.getItem('loggedInUserEmail');
     if (!email) {
       setLoading(false);
       return;
     }
-    const profile = await getUserProfileByEmail(email);
+    const [profile, settings] = await Promise.all([
+        getUserProfileByEmail(email),
+        getMessagingSettings()
+    ]);
+
+    setMessagingSettings(settings);
+
     if (profile) {
       setUser({ id: profile.id, name: profile.name });
       const fetchedThreads = await getMessageThreadsForUser(profile.id);
@@ -112,6 +122,8 @@ export default function StudentMessagesPage() {
       );
   }
 
+  const canSendMessage = messagingSettings?.status === 'enabled';
+
   return (
     <div className="p-4 md:p-8">
       <div className="max-w-4xl mx-auto">
@@ -122,26 +134,28 @@ export default function StudentMessagesPage() {
                     Your conversation history with our team.
                 </p>
             </div>
-            <Dialog open={isNewMessageOpen} onOpenChange={setIsNewMessageOpen}>
-              <DialogTrigger asChild>
-                <Button>
-                  <PlusCircle className="mr-2 h-4 w-4" />
-                  New Message
-                </Button>
-              </DialogTrigger>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>Send a New Message</DialogTitle>
-                  <DialogDescription>
-                    Your message will be sent to the administration team.
-                  </DialogDescription>
-                </DialogHeader>
-                {user && <NewMessageForm user={user} onSuccess={() => {
-                  setIsNewMessageOpen(false);
-                  fetchMessages();
-                }} />}
-              </DialogContent>
-            </Dialog>
+            {canSendMessage && (
+                <Dialog open={isNewMessageOpen} onOpenChange={setIsNewMessageOpen}>
+                <DialogTrigger asChild>
+                    <Button>
+                    <PlusCircle className="mr-2 h-4 w-4" />
+                    New Message
+                    </Button>
+                </DialogTrigger>
+                <DialogContent>
+                    <DialogHeader>
+                    <DialogTitle>Send a New Message</DialogTitle>
+                    <DialogDescription>
+                        Your message will be sent to the administration team.
+                    </DialogDescription>
+                    </DialogHeader>
+                    {user && <NewMessageForm user={user} onSuccess={() => {
+                    setIsNewMessageOpen(false);
+                    fetchMessages();
+                    }} />}
+                </DialogContent>
+                </Dialog>
+            )}
         </div>
 
         <Card>
@@ -186,7 +200,7 @@ export default function StudentMessagesPage() {
                         ) : (
                              <TableRow>
                                 <TableCell colSpan={4} className="h-24 text-center">
-                                    You have no messages. Click "New Message" to start a conversation.
+                                    You have no messages. {canSendMessage && 'Click "New Message" to start a conversation.'}
                                 </TableCell>
                             </TableRow>
                         )}

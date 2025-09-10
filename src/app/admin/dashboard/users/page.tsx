@@ -39,7 +39,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { createMessageThread } from '../messages/actions';
 import { getUserProfileByEmail } from '@/app/dashboard/profile/actions';
-import { getMessagingSettings, type MessagingSettings } from '../settings/messaging/actions';
+import { type MessagingSettings } from '../settings/messaging/actions';
 
 type DisplayUser = {
     id: string; // react key
@@ -223,7 +223,9 @@ function NewMessageButton({ student, admin }: { student: DisplayUser, admin: Use
         if (state.message) {
             setIsOpen(false);
             toast({ title: 'Success', description: state.message });
-            router.push(`/admin/dashboard/messages/${state.threadId}`);
+            if (state.threadId) {
+                router.push(`/admin/dashboard/messages/${state.threadId}`);
+            }
         }
         if (state.error) {
             toast({ variant: 'destructive', title: 'Error', description: state.error });
@@ -270,12 +272,14 @@ function NewMessageButton({ student, admin }: { student: DisplayUser, admin: Use
     );
 }
 
+interface ViewUsersPageProps {
+  messagingSettings: MessagingSettings | null;
+}
 
-export default function ViewUsersPage() {
+export default function ViewUsersPage({ messagingSettings }: ViewUsersPageProps) {
   const [users, setUsers] = useState<UserData[]>([]);
   const [loading, setLoading] = useState(true);
   const [adminUser, setAdminUser] = useState<UserData | null>(null);
-  const [messagingSettings, setMessagingSettings] = useState<MessagingSettings | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
 
   // Pagination state for each table
@@ -294,16 +298,14 @@ export default function ViewUsersPage() {
 
   useEffect(() => {
     fetchUsers();
-    async function fetchAdminAndSettings() {
+    async function fetchAdmin() {
         const email = localStorage.getItem('loggedInUserEmail');
         if (email) {
             const admin = await getUserProfileByEmail(email);
             setAdminUser(admin);
         }
-        const settings = await getMessagingSettings();
-        setMessagingSettings(settings);
     }
-    fetchAdminAndSettings();
+    fetchAdmin();
   }, []);
   
   const filteredUsers = useMemo(() => {
@@ -378,7 +380,7 @@ export default function ViewUsersPage() {
   const paginatedEmployees = employeeList.slice((employeePage - 1) * numItemsPerPage, employeePage * numItemsPerPage);
   const paginatedGeneralUsers = generalUserList.slice((generalUserPage - 1) * numItemsPerPage, generalUserPage * numItemsPerPage);
 
-  const isMessagingEnabled = messagingSettings?.status !== 'disabled';
+  const isMessagingEnabled = messagingSettings?.status === 'enabled';
 
 
   if (loading) {
