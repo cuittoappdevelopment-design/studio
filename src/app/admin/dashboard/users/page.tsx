@@ -236,11 +236,7 @@ function NewMessageButton({ student, admin }: { student: DisplayUser, admin: Use
     }, [state, toast, router]);
 
     if (!admin) {
-        return (
-            <Button variant="outline" size="icon" disabled>
-                <MessageSquare className="h-4 w-4" />
-            </Button>
-        )
+        return null;
     }
 
     return (
@@ -643,7 +639,7 @@ export default function ViewUsersPage({ messagingSettings }: ViewUsersPageProps)
                 </div>
                 <div className="flex items-center gap-2">
                     <Button variant="outline" size="icon" onClick={() => setGeneralUserPage(prev => Math.max(prev - 1, 1))} disabled={generalUserPage === 1}><ChevronLeft className="h-4 w-4" /></Button>
-                    <Button variant="outline" size="icon" onClick={() => setGeneralUserPage(prev => Math.min(prev + 1, generalUserTotalPages))} disabled={generalUserPage === generalUserTotalPages}><ChevronRight className="h-4 w-4" /></Button>
+                    <Button variant="outline" size="icon" onClick={() => setGeneralUserPage(prev => Math.min(prev + 1, generalUserTotalPages))} disabled={generalUserTotalPages === generalUserTotalPages}><ChevronRight className="h-4 w-4" /></Button>
                 </div>
             </CardFooter>
             )}

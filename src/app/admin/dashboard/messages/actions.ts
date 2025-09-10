@@ -28,29 +28,24 @@ export type MessageThread = {
 export async function getMessageThreads(): Promise<MessageThread[]> {
   try {
     const threadsRef = collection(firestore, 'contactMessages');
-    const allAdminsQuery = query(collection(firestore, 'users'), where('roles', 'array-contains', 'admin'));
-    const allSupervisorsQuery = query(collection(firestore, 'users'), where('roles', 'array-contains', 'supervisor'));
+    // This query now correctly fetches all threads meant for administrative view.
+    const threadsQuery = query(
+      threadsRef,
+      where('participantIds', 'array-contains', 'admin_support'),
+      orderBy('lastReplyAt', 'desc')
+    );
+    const threadsSnapshot = await getDocs(threadsQuery);
 
-    const [threadsSnapshot, adminSnapshot, supervisorSnapshot] = await Promise.all([
-        getDocs(query(threadsRef, orderBy('lastReplyAt', 'desc'))),
-        getDocs(allAdminsQuery),
-        getDocs(allSupervisorsQuery)
-    ]);
-    
-    const adminIds = new Set(['admin_support', ...adminSnapshot.docs.map(d => d.id), ...supervisorSnapshot.docs.map(d => d.id)]);
-
-    const threads = threadsSnapshot.docs
-        .filter(doc => doc.data().participantIds.some((id: string) => adminIds.has(id)))
-        .map(doc => {
-            const data = doc.data();
-            const createdAt = data.createdAt instanceof Timestamp ? data.createdAt.toDate().toISOString() : new Date().toISOString();
-            const lastReplyAt = data.lastReplyAt instanceof Timestamp ? data.lastReplyAt.toDate().toISOString() : new Date().toISOString();
-            return {
-                id: doc.id,
-                ...data,
-                createdAt,
-                lastReplyAt,
-            } as MessageThread;
+    const threads = threadsSnapshot.docs.map(doc => {
+      const data = doc.data();
+      const createdAt = data.createdAt instanceof Timestamp ? data.createdAt.toDate().toISOString() : new Date().toISOString();
+      const lastReplyAt = data.lastReplyAt instanceof Timestamp ? data.lastReplyAt.toDate().toISOString() : new Date().toISOString();
+      return {
+        id: doc.id,
+        ...data,
+        createdAt,
+        lastReplyAt,
+      } as MessageThread;
     });
     
     return threads;
@@ -70,7 +65,7 @@ export async function getMessageThreadById(threadId: string, userId: string): Pr
         const adminSnapshot = await getDocs(allAdminsQuery);
         const adminIds = new Set(adminSnapshot.docs.map(d => d.id));
 
-        const userIsAdmin = adminIds.has(userId);
+        const userIsAdmin = adminIds.has(userId) || userId === 'admin_support';
         
         if (!threadSnap.exists() || (!threadSnap.data()?.participantIds.includes(userId) && !userIsAdmin)) {
             return null; // Not found or not a participant
@@ -178,10 +173,10 @@ export async function createMessageThread(prevState: any, formData: FormData): P
 
   try {
     const newThread = {
-      participantIds: [studentId, adminId],
+      participantIds: [studentId, 'admin_support'],
       participantNames: {
         [studentId]: studentName,
-        [adminId]: adminName,
+        'admin_support': adminName,
       },
       subject: subject,
       messages: [
