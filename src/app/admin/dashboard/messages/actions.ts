@@ -48,27 +48,28 @@ export async function getMessageThreads(): Promise<MessageThread[]> {
   }
 }
 
-export async function getMessageThreadById(threadId: string): Promise<MessageThread | null> {
+export async function getMessageThreadById(threadId: string, userId: string): Promise<MessageThread | null> {
     try {
         const threadRef = doc(firestore, 'contactMessages', threadId);
         const threadSnap = await getDoc(threadRef);
-        if (!threadSnap.exists()) {
-            return null;
+        if (!threadSnap.exists() || !threadSnap.data()?.participantIds.includes(userId)) {
+            return null; // Not found or not a participant
         }
         
         const data = threadSnap.data();
         const createdAt = data.createdAt instanceof Timestamp ? data.createdAt.toDate().toISOString() : new Date().toISOString();
         const lastReplyAt = data.lastReplyAt instanceof Timestamp ? data.lastReplyAt.toDate().toISOString() : new Date().toISOString();
 
-        // Mark as read when an admin views it.
-        if (data.isRead === false) {
+        // Mark as read only if an admin is viewing it.
+        const isAdmin = userId !== data.participantIds.find(id => id.startsWith('guest_') || (data.participantNames[id] !== 'Admin Support' && id !== 'admin_support'));
+        if (isAdmin && data.isRead === false) {
           await updateDoc(threadRef, { isRead: true });
         }
 
         return {
             id: threadSnap.id,
             ...data,
-            isRead: true, // Optimistically update
+            isRead: isAdmin ? true : data.isRead, // Optimistically update
             createdAt,
             lastReplyAt,
         } as MessageThread;
@@ -124,10 +125,11 @@ export async function addReplyToThread(threadId: string, prevState: any, formDat
         await updateDoc(threadRef, {
             messages: arrayUnion(newReply),
             lastReplyAt: new Date().toISOString(),
-            isRead: true, // Mark as read since admin is replying
+            isRead: false, 
         });
 
         revalidatePath(`/admin/dashboard/messages/${threadId}`);
+        revalidatePath(`/dashboard/messages/${threadId}`);
         return { message: 'Reply sent successfully.' };
 
     } catch (e) {
