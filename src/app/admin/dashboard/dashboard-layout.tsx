@@ -28,21 +28,10 @@ import { logAction } from '@/lib/logger';
 import { getUserProfileByEmail } from '@/app/dashboard/profile/actions';
 import { getMessagingSettings, type MessagingSettings } from './settings/messaging/actions';
 
-function DashboardNav({ companyDetails, role }: { companyDetails: CompanyDetails | null; role: string | null }) {
+function DashboardNav({ companyDetails, role, messagingSettings }: { companyDetails: CompanyDetails | null; role: string | null; messagingSettings: MessagingSettings | null }) {
   const pathname = usePathname();
   const { setOpenMobile } = useSidebar();
   const router = useRouter();
-  const [loading, setLoading] = useState(true);
-  const [messagingSettings, setMessagingSettings] = useState<MessagingSettings | null>(null);
-
-  useEffect(() => {
-    if (role !== null) {
-      getMessagingSettings().then(settings => {
-        setMessagingSettings(settings);
-        setLoading(false);
-      });
-    }
-  }, [role]);
 
   const handleLogout = async () => {
     const email = localStorage.getItem('loggedInUserEmail');
@@ -68,7 +57,7 @@ function DashboardNav({ companyDetails, role }: { companyDetails: CompanyDetails
 
   const menuItems = [
     { href: '/admin/dashboard', icon: <LayoutDashboard />, label: 'Dashboard', roles: ['admin', 'supervisor', 'admin_clerk'] },
-    { href: '/admin/dashboard/messages', icon: <MessageSquare />, label: 'Messages', roles: ['admin', 'supervisor', 'admin_clerk'], setting: (settings: MessagingSettings) => settings.status !== 'disabled' },
+    { href: '/admin/dashboard/messages', icon: <MessageSquare />, label: 'Messages', roles: ['admin', 'supervisor', 'admin_clerk'], setting: (settings: MessagingSettings | null) => settings?.status !== 'disabled' },
     { href: '/admin/dashboard/users', icon: <Users />, label: 'All Users', roles: ['admin', 'supervisor', 'admin_clerk'] },
     { href: '/admin/dashboard/students', icon: <User />, label: 'Students', roles: ['admin', 'supervisor', 'admin_clerk'] },
     { href: '/admin/dashboard/employees', icon: <Building />, label: 'Employees', roles: ['admin'] },
@@ -85,7 +74,7 @@ function DashboardNav({ companyDetails, role }: { companyDetails: CompanyDetails
 
   const visibleMenuItems = menuItems.filter(item => {
     const roleMatch = role && item.roles.includes(role);
-    const settingMatch = !item.setting || (messagingSettings && item.setting(messagingSettings));
+    const settingMatch = !item.setting || item.setting(messagingSettings);
     return roleMatch && settingMatch;
   });
 
@@ -99,30 +88,22 @@ function DashboardNav({ companyDetails, role }: { companyDetails: CompanyDetails
         </SidebarHeader>
         <SidebarContent>
           <SidebarMenu>
-            {loading ? (
-              <>
-                <SidebarMenuItem><Skeleton className="h-8 w-full" /></SidebarMenuItem>
-                <SidebarMenuItem><Skeleton className="h-8 w-full" /></SidebarMenuItem>
-                <SidebarMenuItem><Skeleton className="h-8 w-full" /></SidebarMenuItem>
-              </>
-            ) : (
-              visibleMenuItems.map(item => (
-                <SidebarMenuItem key={item.href}>
-                  <SidebarMenuButton
-                    onClick={() => handleLinkClick(item.href)}
-                    isActive={
-                        item.href === '/admin/dashboard'
-                        ? pathname === item.href
-                        : pathname.startsWith(item.href)
-                    }
-                    tooltip={item.label}
-                  >
-                    {item.icon}
-                    <span>{item.label}</span>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))
-            )}
+            {visibleMenuItems.map(item => (
+              <SidebarMenuItem key={item.href}>
+                <SidebarMenuButton
+                  onClick={() => handleLinkClick(item.href)}
+                  isActive={
+                      item.href === '/admin/dashboard'
+                      ? pathname === item.href
+                      : pathname.startsWith(item.href)
+                  }
+                  tooltip={item.label}
+                >
+                  {item.icon}
+                  <span>{item.label}</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            ))}
           </SidebarMenu>
         </SidebarContent>
         <SidebarSeparator />
@@ -143,10 +124,12 @@ function DashboardNav({ companyDetails, role }: { companyDetails: CompanyDetails
 
 export default function AdminDashboardClientLayout({
   children,
-  companyDetails
+  companyDetails,
+  messagingSettings,
 }: {
   children: React.ReactNode;
   companyDetails: CompanyDetails | null;
+  messagingSettings: MessagingSettings | null;
 }) {
   const router = useRouter();
   const [role, setRole] = useState<string | null>(null);
@@ -164,7 +147,7 @@ export default function AdminDashboardClientLayout({
   return (
     <SidebarProvider>
       <Sidebar>
-        <DashboardNav companyDetails={companyDetails} role={role} />
+        <DashboardNav companyDetails={companyDetails} role={role} messagingSettings={messagingSettings} />
       </Sidebar>
       <SidebarInset>
         <div className="flex h-12 items-center gap-2 border-b bg-background px-2 md:hidden">

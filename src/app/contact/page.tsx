@@ -16,6 +16,7 @@ import { getCompanyDetails } from '@/app/admin/dashboard/company/actions';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { sendContactMessage, type ContactState } from './actions';
+import { getMessagingSettings, type MessagingSettings } from '@/app/admin/dashboard/settings/messaging/actions';
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -96,14 +97,32 @@ function ContactForm() {
     )
 }
 
+function ContactDisabledCard() {
+    return (
+         <Card>
+            <CardHeader>
+                <CardTitle>Contact Form Unavailable</CardTitle>
+                <CardDescription>We are not accepting new messages at this time.</CardDescription>
+            </CardHeader>
+            <CardContent>
+                <p className="text-muted-foreground">Please check back later or use the contact information provided.</p>
+            </CardContent>
+        </Card>
+    )
+}
+
+
 export default function ContactPage() {
   const [companyDetails, setCompanyDetails] = React.useState<CompanyDetails | null>(null);
+  const [messagingSettings, setMessagingSettings] = React.useState<MessagingSettings | null>(null);
 
   React.useEffect(() => {
     getCompanyDetails().then(setCompanyDetails);
+    getMessagingSettings().then(setMessagingSettings);
   }, []);
   
   const appName = companyDetails?.appName || 'CuittoTraining';
+  const isMessagingDisabled = messagingSettings?.status === 'disabled';
 
   return (
     <div className="flex flex-col min-h-screen">
@@ -189,7 +208,7 @@ export default function ContactPage() {
             </p>
           </div>
           <div className="grid gap-12 md:grid-cols-2 max-w-4xl mx-auto">
-            <ContactForm />
+            {isMessagingDisabled ? <ContactDisabledCard /> : <ContactForm />}
             <div className="space-y-8">
                 <Card>
                     <CardHeader>

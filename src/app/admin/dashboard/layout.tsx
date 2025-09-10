@@ -1,4 +1,5 @@
 import { getCompanyDetails } from './company/actions';
+import { getMessagingSettings, type MessagingSettings } from './settings/messaging/actions';
 import AdminDashboardClientLayout from './dashboard-layout';
 
 export default async function AdminDashboardLayout({
@@ -6,10 +7,16 @@ export default async function AdminDashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const companyDetails = await getCompanyDetails();
+  const [companyDetails, messagingSettings] = await Promise.all([
+    getCompanyDetails(),
+    getMessagingSettings(),
+  ]);
   
   return (
-    <AdminDashboardClientLayout companyDetails={companyDetails}>
+    <AdminDashboardClientLayout 
+        companyDetails={companyDetails}
+        messagingSettings={messagingSettings}
+    >
       {children}
     </AdminDashboardClientLayout>
   );
