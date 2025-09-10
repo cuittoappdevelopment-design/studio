@@ -2,7 +2,6 @@
 
 "use client";
 
-import * as React from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState, useEffect, type ReactNode } from 'react';
@@ -155,9 +154,7 @@ export default function AdminDashboardClientLayout({
           <SidebarTrigger />
           <h1 className="text-lg font-semibold">{companyDetails?.appName || 'Dashboard'}</h1>
         </div>
-        {React.Children.map(children, child =>
-            React.isValidElement<any>(child) ? React.cloneElement(child, { messagingSettings }) : child
-        )}
+        {children}
       </SidebarInset>
     </SidebarProvider>
   );

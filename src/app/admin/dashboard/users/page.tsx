@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { useState, useEffect, useMemo, useActionState, useRef } from 'react';
@@ -39,7 +38,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { createMessageThread } from '../messages/actions';
 import { getUserProfileByEmail } from '@/app/dashboard/profile/actions';
-import { type MessagingSettings } from '../settings/messaging/actions';
+import { getMessagingSettings, type MessagingSettings } from '../settings/messaging/actions';
 
 type DisplayUser = {
     id: string; // react key
@@ -283,11 +282,12 @@ interface ViewUsersPageProps {
   messagingSettings: MessagingSettings | null;
 }
 
-export default function ViewUsersPage({ messagingSettings }: ViewUsersPageProps) {
+export default function ViewUsersPage() {
   const [users, setUsers] = useState<UserData[]>([]);
   const [loading, setLoading] = useState(true);
   const [adminUser, setAdminUser] = useState<UserData | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [messagingSettings, setMessagingSettings] = useState<MessagingSettings | null>(null);
 
   // Pagination state for each table
   const [studentPage, setStudentPage] = useState(1);
@@ -298,8 +298,12 @@ export default function ViewUsersPage({ messagingSettings }: ViewUsersPageProps)
 
   const fetchUsers = async () => {
     setLoading(true);
-    const userList = await getUsers();
+    const [userList, settings] = await Promise.all([
+      getUsers(),
+      getMessagingSettings()
+    ]);
     setUsers(userList);
+    setMessagingSettings(settings);
     setLoading(false);
   }
 
