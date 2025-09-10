@@ -41,6 +41,7 @@ function DashboardNav({ messagingSettings }: { messagingSettings: MessagingSetti
     }
 
     localStorage.removeItem('loggedInUserEmail');
+    localStorage.removeItem('loggedInUserRoles');
     setOpenMobile(false);
     router.push('/');
   };
@@ -50,6 +51,20 @@ function DashboardNav({ messagingSettings }: { messagingSettings: MessagingSetti
     router.push(href);
   };
   
+  const menuItems = [
+    { href: '/dashboard', icon: <BotMessageSquare />, label: 'Skill Analyzer' },
+    { href: '/dashboard/profile', icon: <User />, label: 'Personal Information' },
+    { href: '/dashboard/messages', icon: <MessageSquare />, label: 'Messages', setting: (settings: MessagingSettings | null) => settings?.status !== 'disabled' },
+    { href: '/dashboard/enrollment-history', icon: <ClipboardList />, label: 'Enrollment History' },
+    { href: '/dashboard/class-history', icon: <Wallet />, label: 'Financial History' },
+    { href: '/dashboard/rate-app', icon: <Star />, label: 'Rate the App' },
+    { href: '/dashboard/settings', icon: <Settings />, label: 'Settings' },
+  ];
+
+  const visibleMenuItems = menuItems.filter(item => {
+    return !item.setting || item.setting(messagingSettings);
+  });
+  
   return (
     <div className="flex flex-col h-svh">
         <SidebarHeader>
@@ -57,50 +72,18 @@ function DashboardNav({ messagingSettings }: { messagingSettings: MessagingSetti
         </SidebarHeader>
         <SidebarContent>
           <SidebarMenu>
-            <SidebarMenuItem>
-              <SidebarMenuButton onClick={() => handleLinkClick('/dashboard')} isActive={pathname === '/dashboard'} tooltip="Skill Analyzer">
-                  <BotMessageSquare />
-                  <span>Skill Analyzer</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-            <SidebarMenuItem>
-              <SidebarMenuButton onClick={() => handleLinkClick('/dashboard/profile')} isActive={pathname === '/dashboard/profile'} tooltip="Personal Information">
-                    <User />
-                    <span>Personal Information</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-             {messagingSettings?.status === 'enabled' && (
-                <SidebarMenuItem>
-                <SidebarMenuButton onClick={() => handleLinkClick('/dashboard/messages')} isActive={pathname.startsWith('/dashboard/messages')} tooltip="Messages">
-                        <MessageSquare />
-                        <span>Messages</span>
+            {visibleMenuItems.map(item => (
+              <SidebarMenuItem key={item.href}>
+                <SidebarMenuButton 
+                  onClick={() => handleLinkClick(item.href)} 
+                  isActive={pathname.startsWith(item.href)} 
+                  tooltip={item.label}
+                >
+                  {item.icon}
+                  <span>{item.label}</span>
                 </SidebarMenuButton>
-                </SidebarMenuItem>
-            )}
-            <SidebarMenuItem>
-              <SidebarMenuButton onClick={() => handleLinkClick('/dashboard/enrollment-history')} isActive={pathname === '/dashboard/enrollment-history'} tooltip="Enrollment History">
-                    <ClipboardList />
-                    <span>Enrollment History</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-            <SidebarMenuItem>
-              <SidebarMenuButton onClick={() => handleLinkClick('/dashboard/class-history')} isActive={pathname === '/dashboard/class-history'} tooltip="Financial History">
-                    <Wallet />
-                    <span>Financial History</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-            <SidebarMenuItem>
-              <SidebarMenuButton onClick={() => handleLinkClick('/dashboard/rate-app')} isActive={pathname === '/dashboard/rate-app'} tooltip="Rate the App">
-                  <Star />
-                  <span>Rate the App</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-            <SidebarMenuItem>
-              <SidebarMenuButton onClick={() => handleLinkClick('/dashboard/settings')} isActive={pathname === '/dashboard/settings'} tooltip="Settings">
-                  <Settings />
-                  <span>Settings</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
+              </SidebarMenuItem>
+            ))}
           </SidebarMenu>
         </SidebarContent>
         <SidebarSeparator />
