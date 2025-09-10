@@ -38,7 +38,7 @@ export async function sendContactMessage(prevState: ContactState, formData: Form
       participantIds: [guestId, 'admin'],
       participantNames: {
         [guestId]: `${firstName} ${lastName}`,
-        admin: 'Admin Support',
+        'admin': 'Admin Support',
       },
       subject: `Inquiry from ${firstName} ${lastName}`,
       messages: [

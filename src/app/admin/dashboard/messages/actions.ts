@@ -60,16 +60,17 @@ export async function getMessageThreadById(threadId: string, userId: string): Pr
         const createdAt = data.createdAt instanceof Timestamp ? data.createdAt.toDate().toISOString() : new Date().toISOString();
         const lastReplyAt = data.lastReplyAt instanceof Timestamp ? data.lastReplyAt.toDate().toISOString() : new Date().toISOString();
 
-        // Mark as read only if an admin is viewing it.
-        const isAdmin = userId !== data.participantIds.find(id => id.startsWith('guest_') || (data.participantNames[id] !== 'Admin Support' && id !== 'admin_support'));
-        if (isAdmin && data.isRead === false) {
+        // An admin user's ID is passed in as `userId`. We check if they are NOT the student.
+        const isStudent = !!data.participantIds.find((id: string) => id === userId && !data.participantNames[id]?.toLowerCase().includes('admin'));
+
+        if (!isStudent && data.isRead === false) {
           await updateDoc(threadRef, { isRead: true });
         }
 
         return {
             id: threadSnap.id,
             ...data,
-            isRead: isAdmin ? true : data.isRead, // Optimistically update
+            isRead: !isStudent ? true : data.isRead, // Optimistically update for admin
             createdAt,
             lastReplyAt,
         } as MessageThread;

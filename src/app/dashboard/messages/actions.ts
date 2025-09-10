@@ -110,6 +110,7 @@ export async function addReplyToThread(threadId: string, prevState: any, formDat
         });
 
         revalidatePath(`/dashboard/messages/${threadId}`);
+        revalidatePath(`/admin/dashboard/messages/${threadId}`);
         return { message: 'Reply sent successfully.' };
 
     } catch (e) {
@@ -136,10 +137,10 @@ export async function createMessageThread(prevState: any, formData: FormData) {
 
   try {
     const newThread = {
-      participantIds: [userId, 'admin_support'],
+      participantIds: [userId, 'admin'],
       participantNames: {
         [userId]: userName,
-        'admin_support': 'Admin Support',
+        'admin': 'Admin Support',
       },
       subject: subject,
       messages: [
