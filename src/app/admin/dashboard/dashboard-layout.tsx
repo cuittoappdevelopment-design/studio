@@ -19,7 +19,7 @@ import {
   SidebarTrigger,
   useSidebar,
 } from '@/components/ui/sidebar';
-import { User, Building, LogOut, Users, Settings, Briefcase, BookCopy, Presentation, Landmark, LayoutDashboard, UserPlus, FileText, Wallet, History, Upload, ClipboardCheck, MessageSquare, UserCheck, Star } from 'lucide-react';
+import { LogOut } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { logout } from './actions';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -27,8 +27,20 @@ import type { CompanyDetails } from './company/actions';
 import { logAction } from '@/lib/logger';
 import { getUserProfileByEmail } from '@/app/dashboard/profile/actions';
 import type { MessagingSettings } from './settings/messaging/actions';
+import type { Permission } from './settings/actions';
+import { availableFeatures } from '@/lib/features';
 
-function DashboardNav({ companyDetails, role, messagingSettings }: { companyDetails: CompanyDetails | null; role: string | null; messagingSettings: MessagingSettings | null }) {
+function DashboardNav({ 
+    companyDetails, 
+    role, 
+    messagingSettings, 
+    permissions 
+}: { 
+    companyDetails: CompanyDetails | null; 
+    role: string | null; 
+    messagingSettings: MessagingSettings | null,
+    permissions: Permission[],
+}) {
   const pathname = usePathname();
   const { setOpenMobile } = useSidebar();
   const router = useRouter();
@@ -54,28 +66,21 @@ function DashboardNav({ companyDetails, role, messagingSettings }: { companyDeta
     setOpenMobile(false);
     router.push(href);
   };
+  
+  const userRole = role as keyof Omit<Permission, 'feature'>;
 
-  const menuItems = [
-    { href: '/admin/dashboard', icon: <LayoutDashboard />, label: 'Dashboard', roles: ['admin', 'supervisor', 'admin_clerk'] },
-    { href: '/admin/dashboard/messages', icon: <MessageSquare />, label: 'Messages', roles: ['admin', 'supervisor', 'admin_clerk'], setting: (settings: MessagingSettings | null) => settings?.status !== 'disabled' },
-    { href: '/admin/dashboard/users', icon: <Users />, label: 'All Users', roles: ['admin', 'supervisor', 'admin_clerk'] },
-    { href: '/admin/dashboard/students', icon: <User />, label: 'Students', roles: ['admin', 'supervisor', 'admin_clerk'] },
-    { href: '/admin/dashboard/employees', icon: <Building />, label: 'Employees', roles: ['admin'] },
-    { href: '/admin/dashboard/courses', icon: <BookCopy />, label: 'Course Management', roles: ['admin', 'supervisor'] },
-    { href: '/admin/dashboard/classes', icon: <Presentation />, label: 'Class Management', roles: ['admin', 'supervisor', 'admin_clerk'] },
-    { href: '/admin/dashboard/enrollment', icon: <UserPlus />, label: 'Student Enrollment', roles: ['admin', 'supervisor', 'admin_clerk'] },
-    { href: '/admin/dashboard/finance', icon: <Landmark />, label: 'Finance Management', roles: ['admin'] },
-    { href: '/admin/dashboard/reports', icon: <FileText />, label: 'Reports', roles: ['admin', 'supervisor'] },
-    { href: '/admin/dashboard/imports', icon: <Upload />, label: 'Imports', roles: ['admin', 'supervisor'] },
-    { href: '/admin/dashboard/logs', icon: <History />, label: 'System Logs', roles: ['admin'] },
-    { href: '/admin/dashboard/company', icon: <Briefcase />, label: 'Company', roles: ['admin'] },
-    { href: '/admin/dashboard/settings', icon: <Settings />, label: 'Settings', roles: ['admin'] },
-  ];
+  const visibleMenuItems = availableFeatures.filter(item => {
+    const permission = permissions.find(p => p.feature === item.name);
+    if (!permission) return false;
 
-  const visibleMenuItems = menuItems.filter(item => {
-    const roleMatch = role && item.roles.includes(role);
-    const settingMatch = !item.setting || item.setting(messagingSettings);
-    return roleMatch && settingMatch;
+    const hasPermission = userRole ? permission[userRole] : false;
+    
+    // Special handling for messaging
+    if (item.name === 'Messaging') {
+      return hasPermission && messagingSettings?.status !== 'disabled';
+    }
+
+    return hasPermission;
   });
 
   return (
@@ -89,18 +94,18 @@ function DashboardNav({ companyDetails, role, messagingSettings }: { companyDeta
         <SidebarContent>
           <SidebarMenu>
             {visibleMenuItems.map(item => (
-              <SidebarMenuItem key={item.href}>
+              <SidebarMenuItem key={item.path}>
                 <SidebarMenuButton
-                  onClick={() => handleLinkClick(item.href)}
+                  onClick={() => handleLinkClick(item.path)}
                   isActive={
-                      item.href === '/admin/dashboard'
-                      ? pathname === item.href
-                      : pathname.startsWith(item.href)
+                      item.path === '/admin/dashboard'
+                      ? pathname === item.path
+                      : pathname.startsWith(item.path)
                   }
-                  tooltip={item.label}
+                  tooltip={item.name}
                 >
-                  {item.icon}
-                  <span>{item.label}</span>
+                  <item.icon />
+                  <span>{item.name}</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
             ))}
@@ -126,10 +131,12 @@ export default function AdminDashboardClientLayout({
   children,
   companyDetails,
   messagingSettings,
+  permissions,
 }: {
   children: React.ReactNode;
   companyDetails: CompanyDetails | null;
   messagingSettings: MessagingSettings | null;
+  permissions: Permission[];
 }) {
   const router = useRouter();
   const [role, setRole] = useState<string | null>(null);
@@ -147,7 +154,12 @@ export default function AdminDashboardClientLayout({
   return (
     <SidebarProvider>
       <Sidebar>
-        <DashboardNav companyDetails={companyDetails} role={role} messagingSettings={messagingSettings} />
+        <DashboardNav 
+            companyDetails={companyDetails} 
+            role={role} 
+            messagingSettings={messagingSettings}
+            permissions={permissions}
+        />
       </Sidebar>
       <SidebarInset>
         <div className="flex h-12 items-center gap-2 border-b bg-background px-2 md:hidden">

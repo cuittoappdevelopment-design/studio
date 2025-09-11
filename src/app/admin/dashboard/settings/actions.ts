@@ -8,6 +8,7 @@ import { doc, getDoc, setDoc, Timestamp, collection, getDocs, writeBatch, update
 import { revalidatePath } from 'next/cache';
 import { logAction } from '@/lib/logger';
 import * as admin from 'firebase-admin';
+import { availableFeatures } from '@/lib/features';
 
 
 // Helper function to initialize Firebase Admin SDK - NOT EXPORTED
@@ -50,69 +51,6 @@ function initializeAdminApp() {
 
 
 // --- Default Data ---
-const defaultPermissions = [
-  {
-    feature: 'Dashboard View',
-    admin: true,
-    supervisor: true,
-    admin_clerk: true,
-  },
-  {
-    feature: 'User Management (Add/Edit)',
-    admin: true,
-    supervisor: true,
-    admin_clerk: true,
-  },
-  {
-    feature: 'View All Users List',
-    admin: true,
-    supervisor: true,
-    admin_clerk: true,
-  },
-  {
-    feature: 'Employee Management',
-    admin: true,
-    supervisor: false,
-    admin_clerk: false,
-  },
-  {
-    feature: 'Course Management (Courses, Modules, Assignments)',
-    admin: true,
-    supervisor: true,
-    admin_clerk: false,
-  },
-  {
-    feature: 'Class Management (Scheduling & Enrollment)',
-    admin: true,
-    supervisor: true,
-    admin_clerk: true,
-  },
-  {
-    feature: 'Student Enrollment',
-    admin: true,
-    supervisor: true,
-    admin_clerk: true,
-  },
-  {
-    feature: 'Finance Management (Payments & Allocations)',
-    admin: true,
-    supervisor: false,
-    admin_clerk: false,
-  },
-  {
-    feature: 'Company Settings',
-    admin: true,
-    supervisor: false,
-    admin_clerk: false,
-  },
-  {
-    feature: 'Admin Settings (Danger Zone)',
-    admin: true,
-    supervisor: false,
-    admin_clerk: false,
-  },
-];
-
 const availableLogActions = [
     { action: 'user_login', description: 'When a user or admin logs in.' },
     { action: 'user_logout', description: 'When a user or admin logs out.' },
@@ -140,6 +78,7 @@ const PermissionsDataSchema = z.object({
   updatedAt: z.string(), 
 });
 export type PermissionsData = z.infer<typeof PermissionsDataSchema>;
+export type Permission = z.infer<typeof PermissionSchema>;
 const UpdatePermissionsSchema = z.array(PermissionSchema);
 
 const LogSettingSchema = z.object({
@@ -194,6 +133,11 @@ export async function getPermissions(): Promise<PermissionsData> {
     }
     
     // If doc doesn't exist or data is invalid, seed with defaults
+    const defaultPermissions = availableFeatures.map(feature => ({
+        ...feature.defaultPermissions,
+        feature: feature.name
+    }));
+
     const defaultData = {
       permissions: defaultPermissions,
       updatedAt: new Date().toISOString(),
@@ -207,6 +151,11 @@ export async function getPermissions(): Promise<PermissionsData> {
   } catch (error) {
     console.error("Error getting or seeding permissions:", error);
     // Return defaults in case of error
+    const defaultPermissions = availableFeatures.map(feature => ({
+        ...feature.defaultPermissions,
+        feature: feature.name
+    }));
+
     return {
       permissions: defaultPermissions,
       updatedAt: new Date().toISOString(),
@@ -237,6 +186,7 @@ export async function updatePermissions(
       updatedAt: Timestamp.now(),
     });
     
+    revalidatePath('/admin/dashboard', 'layout');
     revalidatePath('/admin/dashboard/settings/roles');
     return { message: 'Roles and permissions updated successfully.' };
 

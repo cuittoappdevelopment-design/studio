@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useEffect, useActionState } from 'react';
@@ -15,15 +16,16 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Loader2, Save, PlusCircle, Trash2, AlertCircle, CheckCircle } from 'lucide-react';
-import { updatePermissions, type PermissionsState } from '@/app/admin/dashboard/settings/actions';
+import { updatePermissions, type PermissionsState, type Permission } from '@/app/admin/dashboard/settings/actions';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
-
-type Permission = {
-  feature: string;
-  admin: boolean;
-  supervisor: boolean;
-  admin_clerk: boolean;
-};
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { availableFeatures } from '@/lib/features';
 
 const initialState: PermissionsState = { message: null, error: null };
 
@@ -50,10 +52,7 @@ function SubmitButton() {
 export default function RolesAndPermissions({ initialPermissions }: { initialPermissions: Permission[] }) {
   const [permissions, setPermissions] = useState<Permission[]>(initialPermissions);
   const [state, formAction] = useActionState(updatePermissions, initialState);
-
-  useEffect(() => {
-    // If a save is successful, we can optionally show a toast or rely on the alert
-  }, [state]);
+  const [newFeatureName, setNewFeatureName] = useState('');
 
   const handleFeatureChange = (index: number, value: string) => {
     const newPermissions = [...permissions];
@@ -68,16 +67,25 @@ export default function RolesAndPermissions({ initialPermissions }: { initialPer
   };
 
   const addFeature = () => {
+    if (!newFeatureName || permissions.some(p => p.feature === newFeatureName)) {
+      // Prevent adding empty or duplicate features
+      return;
+    }
     setPermissions([
       ...permissions,
-      { feature: 'New Feature', admin: false, supervisor: false, admin_clerk: false },
+      { feature: newFeatureName, admin: false, supervisor: false, admin_clerk: false },
     ]);
+    setNewFeatureName('');
   };
 
   const removeFeature = (index: number) => {
     const newPermissions = permissions.filter((_, i) => i !== index);
     setPermissions(newPermissions);
   };
+
+  const availableFeaturesToAdd = availableFeatures.filter(
+    (feature) => !permissions.some((p) => p.feature === feature.name)
+  );
 
   return (
     <form action={formAction}>
@@ -115,6 +123,7 @@ export default function RolesAndPermissions({ initialPermissions }: { initialPer
                     value={permission.feature}
                     onChange={(e) => handleFeatureChange(index, e.target.value)}
                     className="w-full"
+                    readOnly
                   />
                   <input
                     type="hidden"
@@ -156,10 +165,24 @@ export default function RolesAndPermissions({ initialPermissions }: { initialPer
         </Table>
       </div>
       <div className="flex items-center justify-between mt-4">
-        <Button type="button" variant="outline" onClick={addFeature}>
-          <PlusCircle className="mr-2 h-4 w-4" />
-          Add Feature
-        </Button>
+        <div className="flex items-center gap-2">
+            <Select value={newFeatureName} onValueChange={setNewFeatureName}>
+                <SelectTrigger className="w-[250px]">
+                    <SelectValue placeholder="Select a feature to add..." />
+                </SelectTrigger>
+                <SelectContent>
+                    {availableFeaturesToAdd.map(feature => (
+                        <SelectItem key={feature.name} value={feature.name}>
+                            {feature.name}
+                        </SelectItem>
+                    ))}
+                </SelectContent>
+            </Select>
+            <Button type="button" variant="outline" onClick={addFeature} disabled={!newFeatureName}>
+                <PlusCircle className="mr-2 h-4 w-4" />
+                Add Feature
+            </Button>
+        </div>
         <SubmitButton />
       </div>
     </form>
