@@ -41,7 +41,7 @@ export const availableFeatures: Feature[] = [
     defaultPermissions: { admin: true, supervisor: true, admin_clerk: true },
   },
   {
-    name: 'User Management',
+    name: 'User Overview',
     path: '/admin/dashboard/users',
     icon: Users,
     defaultPermissions: { admin: true, supervisor: true, admin_clerk: true },
