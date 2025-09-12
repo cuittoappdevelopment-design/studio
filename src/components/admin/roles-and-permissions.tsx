@@ -1,8 +1,7 @@
 
-
 'use client';
 
-import { useState, useEffect, useActionState } from 'react';
+import { useState, useEffect, useActionState, useMemo } from 'react';
 import { useFormStatus } from 'react-dom';
 import {
   Table,
@@ -82,8 +81,14 @@ export default function RolesAndPermissions({ initialPermissions }: { initialPer
     const newPermissions = permissions.filter((_, i) => i !== index);
     setPermissions(newPermissions);
   };
+  
+  const allPossibleFeatures = useMemo(() => {
+    const featureSet = new Set(availableFeatures.map(f => f.name));
+    permissions.forEach(p => featureSet.add(p.feature));
+    return Array.from(featureSet).map(name => ({ name }));
+  }, [permissions]);
 
-  const availableFeaturesToAdd = availableFeatures.filter(
+  const availableFeaturesToAdd = allPossibleFeatures.filter(
     (feature) => !permissions.some((p) => p.feature === feature.name)
   );
 
