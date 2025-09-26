@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview An AI flow to enhance module descriptions with more detail.
@@ -28,7 +29,7 @@ export async function enhanceModule(input: EnhanceModuleInput): Promise<EnhanceM
 
 const prompt = ai.definePrompt({
   name: 'moduleEnhancerPrompt',
-  model: 'googleai/gemini-pro',
+  model: 'googleai/gemini-1.5-flash-latest',
   input: {schema: EnhanceModuleInputSchema},
   output: {schema: EnhanceModuleOutputSchema},
   prompt: `You are an expert curriculum developer for a security training academy. Your task is to take a brief module title and expand it into a more detailed and engaging summary for prospective students.
