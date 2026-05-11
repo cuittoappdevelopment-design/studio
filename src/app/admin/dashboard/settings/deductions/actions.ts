@@ -1,12 +1,18 @@
-
 'use server';
 
 import { z } from 'zod';
 import { firestore } from '@/lib/firebase';
 import { collection, addDoc, getDocs, doc, getDoc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
+import * as admin from 'firebase-admin';
 
-// --- Schema and Types ---
+function initializeAdminApp() {
+    if (admin.apps.length === 0) {
+        const sa = process.env.FIREBASE_SERVICE_ACCOUNT;
+        if (sa) admin.initializeApp({ credential: admin.credential.cert(JSON.parse(sa)) });
+    }
+    return admin;
+}
 
 const DeductionSchema = z.object({
   name: z.string().min(1, 'Deduction name is required.'),
@@ -29,43 +35,52 @@ export type DeductionActionState = {
   }
 };
 
-
-// --- Server Actions ---
-
 export async function addDeduction(prevState: DeductionActionState, formData: FormData): Promise<DeductionActionState> {
-    const rawData = {
-        name: formData.get('name'),
-        amount: formData.get('amount'),
-        validFrom: formData.get('validFrom'),
-    };
-    const validatedFields = DeductionSchema.safeParse(rawData);
+    const validatedFields = DeductionSchema.safeParse(Object.fromEntries(formData.entries()));
 
     if (!validatedFields.success) {
-        return {
-            error: 'Invalid data provided.',
-            errors: validatedFields.error.flatten().fieldErrors,
-        };
+        return { error: 'Invalid data provided.', errors: validatedFields.error.flatten().fieldErrors };
     }
     
     const { name, amount, validFrom } = validatedFields.data;
 
     try {
-        const deductionData = {
+        const admin = initializeAdminApp();
+        const db = admin.firestore();
+
+        await db.collection('masterDeductions').add({
             name,
             amount,
             validFrom,
             createdAt: new Date().toISOString(),
-        };
-
-        await addDoc(collection(firestore, 'masterDeductions'), deductionData);
+        });
         
         revalidatePath('/admin/dashboard/settings/deductions');
-        return { message: `New deduction "${name}" for R${amount.toFixed(2)} has been added.` };
+        return { message: `New deduction "${name}" has been added.` };
     } catch (e) {
         console.error('Error adding deduction:', e);
-        if (e instanceof Error && e.message.includes('permission-denied')) {
-            return { error: 'Database permission denied.' };
-        }
+        return { error: 'An unexpected error occurred.' };
+    }
+}
+
+export async function updateDeduction(deductionId: string, prevState: DeductionActionState, formData: FormData): Promise<DeductionActionState> {
+    const validatedFields = DeductionSchema.safeParse(Object.fromEntries(formData.entries()));
+
+    if (!validatedFields.success) {
+        return { error: 'Invalid data provided.', errors: validatedFields.error.flatten().fieldErrors };
+    }
+
+    try {
+        const admin = initializeAdminApp();
+        const db = admin.firestore();
+
+        await db.collection('masterDeductions').doc(deductionId).update(validatedFields.data);
+
+        revalidatePath(`/admin/dashboard/settings/deductions`);
+        revalidatePath(`/admin/dashboard/settings/deductions/edit/${deductionId}`);
+        return { message: 'Deduction updated successfully.' };
+    } catch (e) {
+        console.error('Error updating deduction:', e);
         return { error: 'An unexpected error occurred.' };
     }
 }
@@ -76,9 +91,9 @@ export async function getDeductions(): Promise<MasterDeduction[]> {
         const deductionsList = deductionsSnapshot.docs.map(doc => ({
             id: doc.id,
             ...doc.data()
-        }));
+        } as MasterDeduction));
         deductionsList.sort((a, b) => new Date(b.validFrom).getTime() - new Date(a.validFrom).getTime());
-        return deductionsList as MasterDeduction[];
+        return deductionsList;
     } catch (e) {
         console.error('Error fetching deductions:', e);
         return [];
@@ -96,48 +111,15 @@ export async function getDeductionById(id: string): Promise<MasterDeduction | nu
     }
 }
 
-
-export async function updateDeduction(deductionId: string, prevState: DeductionActionState, formData: FormData): Promise<DeductionActionState> {
-    const validatedFields = DeductionSchema.safeParse(Object.fromEntries(formData.entries()));
-
-    if (!validatedFields.success) {
-        return {
-            error: 'Invalid data provided.',
-            errors: validatedFields.error.flatten().fieldErrors,
-        };
-    }
-
-    try {
-        const deductionRef = doc(firestore, 'masterDeductions', deductionId);
-        await updateDoc(deductionRef, validatedFields.data);
-
-        revalidatePath(`/admin/dashboard/settings/deductions`);
-        revalidatePath(`/admin/dashboard/settings/deductions/edit/${deductionId}`);
-        return { message: 'Deduction updated successfully.' };
-    } catch (e) {
-        console.error('Error updating deduction:', e);
-        if (e instanceof Error && e.message.includes('permission-denied')) {
-            return { error: 'Database permission denied.' };
-        }
-        return { error: 'An unexpected error occurred.' };
-    }
-}
-
-
 export async function deleteDeduction(deductionId: string): Promise<{ error?: string; message?: string }> {
-    if (!deductionId) {
-        return { error: 'Deduction ID is missing.' };
-    }
-
     try {
-        await deleteDoc(doc(firestore, 'masterDeductions', deductionId));
+        const admin = initializeAdminApp();
+        const db = admin.firestore();
+        await db.collection('masterDeductions').doc(deductionId).delete();
         revalidatePath('/admin/dashboard/settings/deductions');
         return { message: 'Deduction deleted successfully.' };
     } catch (e) {
         console.error('Error deleting deduction:', e);
-        if (e instanceof Error && e.message.includes('permission-denied')) {
-            return { error: 'Database permission denied.' };
-        }
         return { error: 'An unexpected error occurred.' };
     }
 }

@@ -1,11 +1,6 @@
-
 'use server';
 /**
  * @fileOverview An AI flow to enhance module descriptions with more detail.
- *
- * - enhanceModule - A function that enriches a module description.
- * - EnhanceModuleInput - The input type for the enhanceModule function.
- * - EnhanceModuleOutput - The return type for the enhanceModule function.
  */
 
 import {ai} from '@/ai/genkit';
@@ -17,9 +12,9 @@ const EnhanceModuleInputSchema = z.object({
 export type EnhanceModuleInput = z.infer<typeof EnhanceModuleInputSchema>;
 
 const EnhanceModuleOutputSchema = z.object({
-  enhancedDescription: z.string().describe("A more detailed and engaging description of the module content, written in a professional but accessible tone for prospective students."),
-  learningObjectives: z.array(z.string()).describe("A list of 3-5 key learning objectives for the module. Each objective should start with 'Understand...', 'Learn to...', or 'Be able to...'."),
-  realWorldApplications: z.array(z.string()).describe("A list of 2-3 real-world applications or scenarios where the skills from this module would be used."),
+  enhancedDescription: z.string().describe("A more detailed and engaging description of the module content."),
+  learningObjectives: z.array(z.string()).describe("A list of 3-5 key learning objectives."),
+  realWorldApplications: z.array(z.string()).describe("A list of 2-3 real-world applications."),
 });
 export type EnhanceModuleOutput = z.infer<typeof EnhanceModuleOutputSchema>;
 
@@ -32,14 +27,14 @@ const prompt = ai.definePrompt({
   model: 'googleai/gemini-1.5-flash',
   input: {schema: EnhanceModuleInputSchema},
   output: {schema: EnhanceModuleOutputSchema},
-  prompt: `You are an expert curriculum developer for a security training academy. Your task is to take a brief module title and expand it into a more detailed and engaging summary for prospective students.
+  prompt: `You are an expert curriculum developer for a security training academy.
 
 The module is: "{{{moduleDescription}}}"
 
-Based on this title, please generate the following:
-1.  An enhanced, detailed description of the module's content.
-2.  A list of 3-5 key learning objectives.
-3.  A list of 2-3 real-world applications for the skills taught in this module.
+Based on this title, please generate:
+1. An enhanced, detailed description.
+2. A list of 3-5 key learning objectives.
+3. A list of 2-3 real-world applications.
 
 Present the output in the required JSON format.
 `,

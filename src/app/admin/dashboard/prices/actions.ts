@@ -1,5 +1,3 @@
-
-
 'use server';
 
 import { z } from 'zod';
@@ -8,6 +6,20 @@ import { collection, addDoc, getDocs, query, where, doc, getDoc, updateDoc } fro
 import { revalidatePath } from 'next/cache';
 import { parseISO } from 'date-fns';
 import { getCourses, type Course } from '../courses/actions';
+import * as admin from 'firebase-admin';
+
+// Helper function to initialize Firebase Admin SDK - NOT EXPORTED
+function initializeAdminApp() {
+    if (admin.apps.length === 0) {
+        const serviceAccountString = process.env.FIREBASE_SERVICE_ACCOUNT;
+        if (serviceAccountString) {
+            admin.initializeApp({
+                credential: admin.credential.cert(JSON.parse(serviceAccountString)),
+            });
+        }
+    }
+    return admin;
+}
 
 const CoursePriceSchema = z.object({
   price: z.coerce.number().positive('Price must be a positive number.'),
@@ -22,17 +34,7 @@ export type CoursePrice = z.infer<typeof CoursePriceSchema> & {
 
 export type CourseWithPrice = Course & { price?: number; psiraPrice?: number; };
 
-
 export type CoursePriceActionState = {
-  message?: string | null;
-  error?: string | null;
-  errors?: {
-    price?: string[];
-    validFrom?: string[];
-  }
-};
-
-export type CoursePriceUpdateState = {
   message?: string | null;
   error?: string | null;
   errors?: {
@@ -54,34 +56,27 @@ export async function addCoursePrice(courseId: string, prevState: CoursePriceAct
     const { price, validFrom } = validatedFields.data;
 
     try {
-        const priceData = {
+        const admin = initializeAdminApp();
+        const db = admin.firestore();
+
+        await db.collection('coursePrices').add({
             courseId,
             price,
             validFrom,
             createdAt: new Date().toISOString(),
-        };
-
-        await addDoc(collection(firestore, 'coursePrices'), priceData);
+        });
         
         revalidatePath(`/admin/dashboard/prices/${courseId}`);
-        revalidatePath('/courses', 'layout'); // Revalidate public pages
+        revalidatePath('/courses', 'layout'); 
         return { message: `New price has been successfully added.` };
     } catch (e) {
         console.error('Error adding course price:', e);
-        if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
-            return { error: 'Database permission denied.' };
-        }
         return { error: 'An unexpected error occurred.' };
     }
 }
 
-const UpdateCoursePriceSchema = z.object({
-  price: z.coerce.number().positive('Price must be a positive number.'),
-  validFrom: z.string().min(1, 'Effective date is required.'),
-});
-
-export async function updateCoursePrice(priceId: string, prevState: CoursePriceUpdateState, formData: FormData): Promise<CoursePriceUpdateState> {
-    const validatedFields = UpdateCoursePriceSchema.safeParse(Object.fromEntries(formData.entries()));
+export async function updateCoursePrice(priceId: string, prevState: CoursePriceActionState, formData: FormData): Promise<CoursePriceActionState> {
+    const validatedFields = CoursePriceSchema.safeParse(Object.fromEntries(formData.entries()));
 
     if (!validatedFields.success) {
         return {
@@ -93,32 +88,32 @@ export async function updateCoursePrice(priceId: string, prevState: CoursePriceU
     const { price, validFrom } = validatedFields.data;
 
     try {
-        const priceRef = doc(firestore, 'coursePrices', priceId);
-        const priceSnap = await getDoc(priceRef);
-        if (!priceSnap.exists()) {
+        const admin = initializeAdminApp();
+        const db = admin.firestore();
+        
+        const priceRef = db.collection('coursePrices').doc(priceId);
+        const docSnap = await priceRef.get();
+        if (!docSnap.exists) {
             return { error: 'Price record not found.' };
         }
         
-        await updateDoc(priceRef, {
+        const courseId = docSnap.data()?.courseId;
+
+        await priceRef.update({
             price,
             validFrom
         });
 
-        const courseId = priceSnap.data().courseId;
         revalidatePath(`/admin/dashboard/prices/${courseId}`);
         revalidatePath(`/admin/dashboard/prices/edit/${priceId}`);
-        revalidatePath('/courses', 'layout'); // Revalidate public pages
+        revalidatePath('/courses', 'layout');
 
         return { message: 'Price updated successfully.' };
     } catch (e) {
         console.error('Error updating course price:', e);
-        if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
-            return { error: 'Database permission denied.' };
-        }
         return { error: 'An unexpected error occurred.' };
     }
 }
-
 
 export async function getPricesForCourse(courseId: string): Promise<CoursePrice[]> {
     try {
@@ -126,16 +121,12 @@ export async function getPricesForCourse(courseId: string): Promise<CoursePrice[
         const q = query(pricesRef, where('courseId', '==', courseId));
         const pricesSnapshot = await getDocs(q);
 
-        const pricesList = pricesSnapshot.docs.map(doc => {
-            const data = doc.data();
-            return {
-                id: doc.id,
-                ...data,
-            } as CoursePrice;
-        });
+        const pricesList = pricesSnapshot.docs.map(doc => ({
+            id: doc.id,
+            ...doc.data(),
+        } as CoursePrice));
 
         pricesList.sort((a, b) => new Date(b.validFrom).getTime() - new Date(a.validFrom).getTime());
-
         return pricesList;
     } catch (e) {
         console.error('Error fetching prices for course:', e);
@@ -147,20 +138,12 @@ export async function getPriceById(priceId: string): Promise<CoursePrice | null>
     try {
         const priceRef = doc(firestore, 'coursePrices', priceId);
         const docSnap = await getDoc(priceRef);
-
-        if (docSnap.exists()) {
-            return {
-                id: docSnap.id,
-                ...docSnap.data()
-            } as CoursePrice;
-        }
-        return null;
+        return docSnap.exists() ? { id: docSnap.id, ...docSnap.data() } as CoursePrice : null;
     } catch (e) {
         console.error('Error fetching price by ID:', e);
         return null;
     }
 }
-
 
 export async function getCoursesWithCurrentPrices(): Promise<CourseWithPrice[]> {
     try {
@@ -175,29 +158,22 @@ export async function getCoursesWithCurrentPrices(): Promise<CourseWithPrice[]> 
             pricesByCourseId.set(price.courseId, coursePrices);
         });
 
-        const coursesWithPrices: CourseWithPrice[] = courses.map(course => {
+        const now = new Date();
+        return courses.map(course => {
             const coursePrices = pricesByCourseId.get(course.id);
             let currentPrice: number | undefined;
 
             if (coursePrices) {
-                const now = new Date();
                 const validPrices = coursePrices.filter(p => parseISO(p.validFrom) <= now);
-                
                 if (validPrices.length > 0) {
                     validPrices.sort((a, b) => new Date(b.validFrom).getTime() - new Date(a.validFrom).getTime());
                     currentPrice = validPrices[0].price;
                 }
             }
-
-            return { 
-                ...course, 
-                price: currentPrice,
-            };
+            return { ...course, price: currentPrice };
         });
-
-        return coursesWithPrices;
     } catch (e) {
-        console.error('Error fetching courses with current prices:', e);
+        console.error('Error fetching courses with prices:', e);
         return [];
     }
 }
