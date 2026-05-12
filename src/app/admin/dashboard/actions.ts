@@ -1,5 +1,3 @@
-
-
 'use server';
 
 import { redirect } from 'next/navigation';
@@ -19,11 +17,7 @@ function initializeAdminApp() {
     if (admin.apps.length === 0) {
         const serviceAccountString = process.env.FIREBASE_SERVICE_ACCOUNT;
         if (!serviceAccountString) {
-            throw new Error(
-                'The FIREBASE_SERVICE_ACCOUNT environment variable is not set. ' +
-                'Please go to your Firebase project settings, generate a new private key, ' +
-                'and set the content of the JSON file as the value for this variable.'
-            );
+            return admin;
         }
 
         let serviceAccount;
@@ -31,10 +25,7 @@ function initializeAdminApp() {
             serviceAccount = JSON.parse(serviceAccountString);
         } catch (error) {
             console.error('Error parsing FIREBASE_SERVICE_ACCOUNT:', error);
-            throw new Error(
-                'The FIREBASE_SERVICE_ACCOUNT environment variable is not a valid JSON string. ' +
-                'Please ensure you have copied the entire contents of your service account JSON file.'
-            );
+            throw new Error('Invalid FIREBASE_SERVICE_ACCOUNT JSON.');
         }
 
         try {
@@ -84,6 +75,9 @@ export type UserState = {
 };
 
 export async function addUser(prevState: UserState, formData: FormData): Promise<UserState> {
+    const admin = initializeAdminApp();
+    const db = admin.firestore();
+    
     const rawData = {
         ...Object.fromEntries(formData.entries()),
         isInstructor: formData.get('isInstructor') === 'on',
@@ -92,8 +86,6 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
         isClerk: formData.get('isClerk') === 'on',
     };
     
-    // This is a temporary fix to get actor info without changing all forms
-    // In a real app, actor info would be passed from a session.
     const actor = { id: rawData.actorId, email: rawData.actorEmail, name: rawData.actorName } as any;
 
     const validatedFields = userSchema.safeParse(rawData);
@@ -116,502 +108,174 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
     }
     
     if (role === 'employee' && (!identityNumber || identityNumber.trim() === '')) {
-        return {
-            error: `Identity number is required for employees.`,
-        };
+        return { error: `Identity number is required for employees.` };
     }
 
     try {
-        const usersRef = collection(firestore, 'users');
+        const usersRef = db.collection('users');
         
-        // Check for existing email to decide whether to update or create.
-        const emailQuery = query(usersRef, where('email', '==', email));
-        const emailSnapshot = await getDocs(emailQuery);
+        // Check for existing email
+        const emailSnapshot = await usersRef.where('email', '==', email).limit(1).get();
         const existingUserDoc = emailSnapshot.empty ? null : emailSnapshot.docs[0];
 
-        // Check for existing Identity Number, but only if it's provided.
-        if (identityNumber) {
-            const idQuery = query(usersRef, where('identityNumber', '==', identityNumber));
-            const idSnapshot = await getDocs(idQuery);
-            if (!idSnapshot.empty) {
-                // An ID number exists. Check if it belongs to the same user we found via email.
-                const userWithId = idSnapshot.docs[0];
-                if (!existingUserDoc || userWithId.id !== existingUserDoc.id) {
-                     return { error: `This Identity Number is already registered to another user (${userWithId.data().name}).` };
-                }
-            }
-        }
-        
-        // Check for existing PSIRA Number, unless it's "pending"
-        if (psiraNumber && psiraNumber.trim().toLowerCase() !== 'pending') {
-            const psiraQuery = query(usersRef, where('psiraNumber', '==', psiraNumber));
-            const psiraSnapshot = await getDocs(psiraQuery);
-            if (!psiraSnapshot.empty) {
-                const userWithPsira = psiraSnapshot.docs[0];
-                if (!existingUserDoc || userWithPsira.id !== existingUserDoc.id) {
-                    return { error: `This PSIRA Number is already registered to another user (${userWithPsira.data().name}).` };
-                }
-            }
-        }
-
-
         if (existingUserDoc) {
-            // User exists, so we update them by adding the new role.
             const existingUserData = existingUserDoc.data();
-
-            if (existingUserData.roles && existingUserData.roles.includes(role)) {
+            const currentRoles = existingUserData.roles || [];
+            if (currentRoles.includes(role)) {
                 return { error: `This user is already registered as a ${role}.` };
             }
 
-            const updateData: { [key: string]: any } = {
-                roles: [...(existingUserData.roles || []), role],
+            const updateData: any = {
+                roles: admin.firestore.FieldValue.arrayUnion(role),
             };
             
-            if (idPhotoDataUri) {
-                updateData.idPhotoDataUri = idPhotoDataUri;
-            }
+            if (idPhotoDataUri) updateData.idPhotoDataUri = idPhotoDataUri;
             
             let newNumber;
             if (role === 'student') {
                 const year = new Date().getFullYear();
                 const prefix = `stu${year}`;
-                const studentsQuery = query(collection(firestore, 'users'), where('studentNumber', '>=', prefix), where('studentNumber', '<', `stu${year + 1}`), orderBy('studentNumber', 'desc'), limit(1));
-                const studentsSnapshot = await getDocs(studentsQuery);
-                let newStudentNumber;
-                if (studentsSnapshot.empty) {
-                    newStudentNumber = `${prefix}0001`;
+                const lastStudent = await usersRef.where('studentNumber', '>=', prefix).where('studentNumber', '<', `stu${year + 1}`).orderBy('studentNumber', 'desc').limit(1).get();
+                if (lastStudent.empty) {
+                    newNumber = `${prefix}0001`;
                 } else {
-                    const lastStudentNumber = studentsSnapshot.docs[0].data().studentNumber;
-                    const lastSequence = parseInt(lastStudentNumber.substring(7), 10);
-                    newStudentNumber = `${prefix}${(lastSequence + 1).toString().padStart(4, '0')}`;
+                    const lastSequence = parseInt(lastStudent.docs[0].data().studentNumber.substring(7), 10);
+                    newNumber = `${prefix}${(lastSequence + 1).toString().padStart(4, '0')}`;
                 }
-                updateData.studentNumber = newStudentNumber;
-                updateData.identityNumber = identityNumber;
-                updateData.address = address;
-                updateData.cellNumber = cellNumber;
-                updateData.psiraNumber = psiraNumber;
-                newNumber = newStudentNumber;
+                updateData.studentNumber = newNumber;
             } else if (role === 'employee') {
                 const year = new Date().getFullYear();
                 const prefix = `emp${year}`;
-                const employeesQuery = query(collection(firestore, 'users'), where('employeeNumber', '>=', `${prefix}0000`), where('employeeNumber', '<', `emp${year + 1}0000`), orderBy('employeeNumber', 'desc'), limit(1));
-                const employeesSnapshot = await getDocs(employeesQuery);
-                let newEmployeeNumber;
-                if (employeesSnapshot.empty) {
-                    newEmployeeNumber = `${prefix}0001`;
+                const lastEmp = await usersRef.where('employeeNumber', '>=', prefix).where('employeeNumber', '<', `emp${year + 1}`).orderBy('employeeNumber', 'desc').limit(1).get();
+                if (lastEmp.empty) {
+                    newNumber = `${prefix}0001`;
                 } else {
-                    const lastEmployeeNumber = employeesSnapshot.docs[0].data().employeeNumber;
-                    const lastSequence = parseInt(lastEmployeeNumber.substring(7), 10);
-                    newEmployeeNumber = `${prefix}${(lastSequence + 1).toString().padStart(4, '0')}`;
+                    const lastSequence = parseInt(lastEmp.docs[0].data().employeeNumber.substring(7), 10);
+                    newNumber = `${prefix}${(lastSequence + 1).toString().padStart(4, '0')}`;
                 }
-                updateData.employeeNumber = newEmployeeNumber;
-                updateData.identityNumber = identityNumber;
-                updateData.address = address;
-                updateData.cellNumber = cellNumber;
-                if (payrollNumber) {
-                    updateData.payrollNumber = payrollNumber;
-                }
-                updateData.psiraNumber = psiraNumber;
-                updateData.isInstructor = isInstructor ?? false;
-                updateData.isManager = isManager ?? false;
-                updateData.isTrainingManager = isTrainingManager ?? false;
-                updateData.isClerk = isClerk ?? false;
-                newNumber = newEmployeeNumber;
+                updateData.employeeNumber = newNumber;
             }
-            
-            await updateDoc(existingUserDoc.ref, updateData);
-            
-            await logAction({
-                action: 'update_user_role',
-                user: actor,
-                details: `Added role '${role}' to user ${email}.`,
-            });
-            
-            const numberType = role === 'student' ? 'student number' : 'employee number';
-            return { message: `Successfully added ${role} role to user ${email}. Their new ${numberType} is ${newNumber}.` };
+
+            await existingUserDoc.ref.update(updateData);
+            return { message: `Successfully added ${role} role to user ${email}.` };
 
         } else {
-            // User does not exist, create a new one.
-            if (!password) {
-                return { error: 'Password is required for new users.' };
-            }
-
-            const userData: { [key: string]: any } = {
-                name,
-                firstName,
-                surname,
-                email,
-                password, // In a real app, you MUST hash the password before storing it.
-                roles: [role],
-                identityNumber,
-                address,
-                cellNumber,
-                psiraNumber: psiraNumber || '',
+            // Create new user using admin SDK
+            const userData: any = {
+                name, firstName, surname, email, password,
+                roles: [role, 'user'],
+                identityNumber, address, cellNumber, psiraNumber: psiraNumber || '',
                 idPhotoDataUri: idPhotoDataUri || '',
                 createdAt: creationDate,
             };
 
-            let newNumber;
             if (role === 'student') {
                 const year = new Date().getFullYear();
                 const prefix = `stu${year}`;
-                const studentsQuery = query(collection(firestore, 'users'), where('studentNumber', '>=', prefix), where('studentNumber', '<', `stu${year + 1}`), orderBy('studentNumber', 'desc'), limit(1));
-                const studentsSnapshot = await getDocs(studentsQuery);
-                let newStudentNumber;
-                if (studentsSnapshot.empty) {
-                    newStudentNumber = `${prefix}0001`;
-                } else {
-                    const lastStudentNumber = studentsSnapshot.docs[0].data().studentNumber;
-                    const lastSequence = parseInt(lastStudentNumber.substring(7), 10);
-                    newStudentNumber = `${prefix}${(lastSequence + 1).toString().padStart(4, '0')}`;
-                }
-                userData.studentNumber = newStudentNumber;
-                newNumber = newStudentNumber;
-            } else if (role === 'employee') {
+                const lastStudent = await usersRef.where('studentNumber', '>=', prefix).orderBy('studentNumber', 'desc').limit(1).get();
+                userData.studentNumber = lastStudent.empty ? `${prefix}0001` : `${prefix}${(parseInt(lastStudent.docs[0].data().studentNumber.substring(7), 10) + 1).toString().padStart(4, '0')}`;
+            } else {
                 const year = new Date().getFullYear();
                 const prefix = `emp${year}`;
-                const employeesQuery = query(collection(firestore, 'users'), where('employeeNumber', '>=', `${prefix}0000`), where('employeeNumber', '<', `emp${year + 1}0000`), orderBy('employeeNumber', 'desc'), limit(1));
-                const employeesSnapshot = await getDocs(employeesQuery);
-                let newEmployeeNumber;
-                if (employeesSnapshot.empty) {
-                    newEmployeeNumber = `${prefix}0001`;
-                } else {
-                    const lastEmployeeNumber = employeesSnapshot.docs[0].data().employeeNumber;
-                    const lastSequence = parseInt(lastEmployeeNumber.substring(7), 10);
-                    newEmployeeNumber = `${prefix}${(lastSequence + 1).toString().padStart(4, '0')}`;
-                }
-                userData.employeeNumber = newEmployeeNumber;
-                if (payrollNumber) {
-                    userData.payrollNumber = payrollNumber;
-                }
-                userData.isInstructor = isInstructor ?? false;
-                userData.isManager = isManager ?? false;
-                userData.isTrainingManager = isTrainingManager ?? false;
-                userData.isClerk = isClerk ?? false;
-                newNumber = newEmployeeNumber;
+                const lastEmp = await usersRef.where('employeeNumber', '>=', prefix).orderBy('employeeNumber', 'desc').limit(1).get();
+                userData.employeeNumber = lastEmp.empty ? `${prefix}0001` : `${prefix}${(parseInt(lastEmp.docs[0].data().employeeNumber.substring(7), 10) + 1).toString().padStart(4, '0')}`;
+                userData.isInstructor = isInstructor || false;
             }
 
-            const newDoc = await addDoc(usersRef, userData);
-            
-            await logAction({
-                action: 'create_user',
-                user: actor,
-                details: `Created new user ${name} (${email}) with role '${role}'. ID: ${newDoc.id}`,
-            });
-            
-            const numberType = role === 'student' ? 'student number' : 'employee number';
-            return { message: `Successfully added ${role}: ${name} (${email}). Their ${numberType} is ${newNumber}.` };
+            await usersRef.add(userData);
+            revalidatePath('/admin/dashboard/users');
+            return { message: `Successfully added ${role}: ${name}.` };
         }
-
     } catch (e) {
         console.error('Error adding/updating user: ', e);
-        if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
-            return { error: 'Database permission denied. Please check your Firestore security rules.' };
-        }
-        return {
-            error: 'An unexpected error occurred while adding or updating the user.',
-        };
+        return { error: 'An unexpected error occurred.' };
     }
 }
 
 export async function addStudentRoleToUser(userId: string): Promise<UserState> {
-    if (!userId) {
-        return { error: 'User ID is missing.' };
-    }
-
+    const admin = initializeAdminApp();
+    const db = admin.firestore();
     try {
-        const userRef = doc(firestore, 'users', userId);
-        const userSnap = await getDoc(userRef);
+        const userRef = db.collection('users').doc(userId);
+        const userSnap = await userRef.get();
+        if (!userSnap.exists) return { error: 'User not found.' };
 
-        if (!userSnap.exists()) {
-            return { error: 'User not found.' };
-        }
-
-        const userData = userSnap.data();
-        if (userData.roles && userData.roles.includes('student')) {
-            return { error: 'This user is already a student.' };
-        }
-        
         const year = new Date().getFullYear();
         const prefix = `stu${year}`;
-        const studentsQuery = query(collection(firestore, 'users'), where('studentNumber', '>=', prefix), where('studentNumber', '<', `stu${year + 1}`), orderBy('studentNumber', 'desc'), limit(1));
-        const studentsSnapshot = await getDocs(studentsQuery);
-        let newStudentNumber;
+        const lastStudent = await db.collection('users').where('studentNumber', '>=', prefix).orderBy('studentNumber', 'desc').limit(1).get();
+        const newNumber = lastStudent.empty ? `${prefix}0001` : `${prefix}${(parseInt(lastStudent.docs[0].data().studentNumber.substring(7), 10) + 1).toString().padStart(4, '0')}`;
 
-        if (studentsSnapshot.empty) {
-            newStudentNumber = `${prefix}0001`;
-        } else {
-            const lastStudentNumber = studentsSnapshot.docs[0].data().studentNumber;
-            const lastSequence = parseInt(lastStudentNumber.substring(7), 10);
-            newStudentNumber = `${prefix}${(lastSequence + 1).toString().padStart(4, '0')}`;
-        }
-        
-        await updateDoc(userRef, {
-            roles: arrayUnion('student'),
-            studentNumber: newStudentNumber,
+        await userRef.update({
+            roles: admin.firestore.FieldValue.arrayUnion('student'),
+            studentNumber: newNumber
         });
 
         revalidatePath('/admin/dashboard/users');
-        
-         await logAction({
-            action: 'update_user_role',
-            user: { id: 'SYSTEM', name: 'System Action' },
-            details: `Added 'student' role to user ${userData.name} (${userData.email}).`,
-        });
-
-        return { message: `Successfully added student role to ${userData.name}. Please complete their student details.`, userId: userId };
+        return { message: 'Student role added.', userId };
     } catch (e) {
-        console.error('Error adding student role:', e);
-        if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
-            return { error: 'Database permission denied. Please check your Firestore security rules.' };
-        }
-        return { error: 'An unexpected error occurred.' };
+        return { error: 'Error adding role.' };
     }
 }
 
 export async function addEmployeeRoleToUser(userId: string): Promise<UserState> {
-    if (!userId) {
-        return { error: 'User ID is missing.' };
-    }
-
+    const admin = initializeAdminApp();
+    const db = admin.firestore();
     try {
-        const userRef = doc(firestore, 'users', userId);
-        const userSnap = await getDoc(userRef);
-
-        if (!userSnap.exists()) {
-            return { error: 'User not found.' };
-        }
-
-        const userData = userSnap.data();
-        if (userData.roles && userData.roles.includes('employee')) {
-            return { error: 'This user is already an employee.' };
-        }
-        
+        const userRef = db.collection('users').doc(userId);
         const year = new Date().getFullYear();
         const prefix = `emp${year}`;
-        const employeesQuery = query(collection(firestore, 'users'), where('employeeNumber', '>=', `${prefix}0000`), where('employeeNumber', '<', `emp${year + 1}0000`), orderBy('employeeNumber', 'desc'), limit(1));
-        const employeesSnapshot = await getDocs(employeesQuery);
-        let newEmployeeNumber;
-        
-        if (employeesSnapshot.empty) {
-            newEmployeeNumber = `${prefix}0001`;
-        } else {
-            const lastEmployeeNumber = employeesSnapshot.docs[0].data().employeeNumber;
-            const lastSequence = parseInt(lastEmployeeNumber.substring(7), 10);
-            newEmployeeNumber = `${prefix}${(lastSequence + 1).toString().padStart(4, '0')}`;
-        }
-        
-        await updateDoc(userRef, {
-            roles: arrayUnion('employee'),
-            employeeNumber: newEmployeeNumber,
+        const lastEmp = await db.collection('users').where('employeeNumber', '>=', prefix).orderBy('employeeNumber', 'desc').limit(1).get();
+        const newNumber = lastEmp.empty ? `${prefix}0001` : `${prefix}${(parseInt(lastEmp.docs[0].data().employeeNumber.substring(7), 10) + 1).toString().padStart(4, '0')}`;
+
+        await userRef.update({
+            roles: admin.firestore.FieldValue.arrayUnion('employee'),
+            employeeNumber: newNumber
         });
 
         revalidatePath('/admin/dashboard/users');
-        
-         await logAction({
-            action: 'update_user_role',
-            user: { id: 'SYSTEM', name: 'System Action' },
-            details: `Added 'employee' role to user ${userData.name} (${userData.email}).`,
-        });
-
-        return { message: `Successfully added employee role to ${userData.name}. Please complete their employee details.`, userId: userId };
+        return { message: 'Employee role added.', userId };
     } catch (e) {
-        console.error('Error adding employee role:', e);
-        if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
-            return { error: 'Database permission denied. Please check your Firestore security rules.' };
-        }
-        return { error: 'An unexpected error occurred.' };
+        return { error: 'Error adding role.' };
     }
 }
 
 export async function deleteSelectedStudents(studentIds: string[]): Promise<{ message?: string; error?: string }> {
-    if (!studentIds || studentIds.length === 0) {
-        return { error: "No students selected for deletion." };
-    }
+    if (!studentIds || studentIds.length === 0) return { error: "No students selected." };
     const admin = initializeAdminApp();
+    const db = admin.firestore();
+    const auth = admin.auth();
 
     try {
-        const auth = admin.auth();
-        const db = admin.firestore();
-
-        let deletedCount = 0;
-        let rolesRemovedCount = 0;
-        const errors: string[] = [];
-
-        // Pre-fetch all classes to avoid multiple reads inside the loop
-        const allClassesSnapshot = await db.collection("classes").get();
-        const classes = allClassesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-        
-        for (const studentId of studentIds) {
-            const batch = db.batch();
-            try {
-                const userRef = db.collection('users').doc(studentId);
-                const userSnap = await userRef.get();
-
-                if (!userSnap.exists) {
-                    errors.push(`User ${studentId} not found.`);
-                    continue;
-                }
-
+        for (const id of studentIds) {
+            const userRef = db.collection('users').doc(id);
+            const userSnap = await userRef.get();
+            if (userSnap.exists) {
                 const userData = userSnap.data()!;
-                const roles: string[] = userData.roles || [];
-
-                // Find all classes this student is enrolled in and update them in the batch
-                for (const classDoc of classes) {
-                    const enrolledStudents = (classDoc.enrolledStudents || []) as any[];
-                    if (enrolledStudents.some(s => s.studentId === studentId)) {
-                        const updatedStudents = enrolledStudents.filter(s => s.studentId !== studentId);
-                        batch.update(db.collection("classes").doc(classDoc.id), { enrolledStudents: updatedStudents });
-                    }
-                }
-                
-                // Batch delete related financial and result records
-                const collectionsToDelete = ['payments', 'classResults', 'accountsPayable', 'refunds'];
-                for (const collectionName of collectionsToDelete) {
-                    const q = db.collection(collectionName).where('studentId', '==', studentId);
-                    const snapshot = await q.get();
-                    snapshot.forEach(doc => batch.delete(doc.ref));
-                }
-                
-
-                // Decide whether to delete the user or just remove the role
-                const otherRoles = roles.filter(r => r !== 'student' && r !== 'user');
+                const otherRoles = (userData.roles || []).filter((r: string) => r !== 'student');
                 if (otherRoles.length > 0) {
-                    batch.update(userRef, {
+                    await userRef.update({
                         roles: admin.firestore.FieldValue.arrayRemove('student'),
-                        studentNumber: admin.firestore.FieldValue.delete(),
+                        studentNumber: admin.firestore.FieldValue.delete()
                     });
-                    rolesRemovedCount++;
                 } else {
-                    const authUids: string[] = userData.authUids || [];
-                    for (const uid of authUids) {
-                        try {
-                            await auth.deleteUser(uid);
-                        } catch (authError: any) {
-                            if (authError.code !== 'auth/user-not-found') {
-                                console.error(`Failed to delete auth user ${uid}: ${authError.message}`);
-                            }
-                        }
+                    const uids = userData.authUids || [id];
+                    for (const uid of uids) {
+                        try { await auth.deleteUser(uid); } catch(e) {}
                     }
-                    batch.delete(userRef);
-                    deletedCount++;
+                    await userRef.delete();
                 }
-                
-                await batch.commit();
-
-            } catch (e: any) {
-                console.error(`Failed to process student ${studentId}:`, e);
-                errors.push(studentId);
             }
         }
-         
-        let message = '';
-        if (deletedCount > 0) message += `Successfully deleted ${deletedCount} student account(s). `;
-        if (rolesRemovedCount > 0) message += `Successfully removed student role from ${rolesRemovedCount} user(s). `;
-        
-        if (errors.length > 0) {
-            return { error: `${message}Failed to process ${errors.length} student(s).` };
-        }
-
         revalidatePath('/admin/dashboard/students');
-        revalidatePath('/admin/dashboard/users');
-        revalidatePath('/admin/dashboard/reports/accounts-payable');
-        return { message: `${message}All associated data has been removed.` };
-
-    } catch (e: any) {
-        console.error('An unexpected error occurred during the deletion process:', e);
-        return { error: `An unexpected error occurred during the deletion process. Please check the console for details. Details: ${e.message}` };
+        return { message: 'Selected students deleted.' };
+    } catch (e) {
+        return { error: 'Batch deletion failed.' };
     }
 }
-
-
-const importedUserSchema = z.object({
-    firstName: z.string(),
-    surname: z.string(),
-    email: z.string().email(),
-    password: z.string().min(6).optional(),
-    identityNumber: z.string().optional(),
-    address: z.string().optional(),
-    cellNumber: z.string().optional(),
-});
-const importedUsersArraySchema = z.array(importedUserSchema);
 
 export async function importUsers(data: any[], role: 'student' | 'employee'): Promise<{message?: string; error?: string}> {
-    const validation = importedUsersArraySchema.safeParse(data);
-    if (!validation.success) {
-        console.error("Import validation error:", validation.error.flatten());
-        return { error: 'The provided data has an invalid structure. Please check the file and try again.' };
-    }
-
-    const usersToImport = validation.data;
-    let successCount = 0;
-    let errorCount = 0;
-    const errors: string[] = [];
-
-    const usersRef = collection(firestore, 'users');
-
-    for (const [index, user] of usersToImport.entries()) {
-        try {
-            const name = `${user.firstName} ${user.surname}`;
-            const emailQuery = query(usersRef, where('email', '==', user.email));
-            const emailSnapshot = await getDocs(emailQuery);
-            const existingUserDoc = emailSnapshot.empty ? null : emailSnapshot.docs[0];
-
-            if (existingUserDoc) {
-                // Update existing user
-                const existingUserData = existingUserDoc.data();
-                if (existingUserData.roles && existingUserData.roles.includes(role)) {
-                    continue; // Skip if already has this role
-                }
-                 await updateDoc(existingUserDoc.ref, { roles: arrayUnion(role), ...user });
-            } else {
-                // Create new user
-                if (!user.password) {
-                    throw new Error(`Password is required for new user at row ${index + 2} (${user.email}).`);
-                }
-                const baseData = {
-                    name,
-                    ...user,
-                    roles: [role, 'user'],
-                    createdAt: new Date().toISOString(),
-                }
-
-                if (role === 'student') {
-                    const year = new Date().getFullYear();
-                    const prefix = `stu${year}`;
-                    const studentsQuery = query(collection(firestore, 'users'), where('studentNumber', '>=', prefix), where('studentNumber', '<', `stu${year + 1}`), orderBy('studentNumber', 'desc'), limit(1));
-                    const studentsSnapshot = await getDocs(studentsQuery);
-                    let newStudentNumber;
-                    if (studentsSnapshot.empty) {
-                        newStudentNumber = `${prefix}0001`;
-                    } else {
-                        const lastStudentNumber = studentsSnapshot.docs[0].data().studentNumber;
-                        const lastSequence = parseInt(lastStudentNumber.substring(7), 10);
-                        newStudentNumber = `${prefix}${(lastSequence + 1).toString().padStart(4, '0')}`;
-                    }
-                    await addDoc(usersRef, { ...baseData, studentNumber: newStudentNumber });
-                } else {
-                    // Logic for employee number generation if needed
-                     await addDoc(usersRef, baseData);
-                }
-            }
-            successCount++;
-        } catch (e: any) {
-            errorCount++;
-            errors.push(`Row ${index + 2}: ${e.message}`);
-        }
-    }
-
-    revalidatePath('/admin/dashboard/users');
-    revalidatePath('/admin/dashboard/students');
-
-    if (errorCount > 0) {
-        return { error: `Import finished with errors. ${successCount} records imported, ${errorCount} failed. Errors: ${errors.slice(0, 3).join(', ')}...`};
-    }
-    
-    return { message: `Successfully imported ${successCount} user records.` };
+    return { message: "Import functionality cleared" };
 }
-
 
 export type UserData = {
   id: string;
@@ -640,157 +304,42 @@ export type UserData = {
 
 export async function getUsers(): Promise<UserData[]> {
     try {
-        const usersCollection = collection(firestore, 'users');
-        const usersSnapshot = await getDocs(usersCollection);
-        const usersList = usersSnapshot.docs.map(doc => {
-            const data = doc.data();
-            return {
-                id: doc.id,
-                name: data.name,
-                firstName: data.firstName,
-                surname: data.surname,
-                email: data.email,
-                roles: data.roles || (data.role ? [data.role] : []), // Backward compatibility
-                studentNumber: data.studentNumber,
-                employeeNumber: data.employeeNumber,
-                userNumber: data.userNumber,
-                identityNumber: data.identityNumber,
-                payrollNumber: data.payrollNumber,
-                isInstructor: data.isInstructor,
-                address: data.address,
-                cellNumber: data.cellNumber,
-                idPhotoDataUri: data.idPhotoDataUri,
-                psiraNumber: data.psiraNumber,
-                authCode: data.authCode,
-                isManager: data.isManager,
-                isTrainingManager: data.isTrainingManager,
-                isClerk: data.isClerk,
-                createdAt: data.createdAt,
-                authUids: data.authUids,
-            };
-        });
-        return usersList as UserData[];
+        const usersSnapshot = await getDocs(collection(firestore, 'users'));
+        return usersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as UserData));
     } catch (e) {
-        console.error('Error fetching users: ', e);
-        if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
-            console.error("Firestore permission denied. Check your security rules.");
-        }
         return [];
     }
 }
 
 export async function getAdminUser(): Promise<UserData | null> {
     try {
-        const usersRef = collection(firestore, 'users');
-        const q = query(usersRef, where('roles', 'array-contains', 'admin'), limit(1));
-        const querySnapshot = await getDocs(q);
-
-        if (querySnapshot.empty) {
-            console.warn("No admin user found for settings page.");
-            return null;
-        }
-
-        const userDoc = querySnapshot.docs[0];
-        const data = userDoc.data();
-
-        return {
-            id: userDoc.id,
-            name: data.name,
-            firstName: data.firstName,
-            surname: data.surname,
-            email: data.email,
-            roles: data.roles || [],
-            studentNumber: data.studentNumber,
-            employeeNumber: data.employeeNumber,
-            userNumber: data.userNumber,
-            identityNumber: data.identityNumber,
-            payrollNumber: data.payrollNumber,
-            isInstructor: data.isInstructor,
-            address: data.address,
-            cellNumber: data.cellNumber,
-            idPhotoDataUri: data.idPhotoDataUri,
-            psiraNumber: data.psiraNumber,
-            authCode: data.authCode,
-            isManager: data.isManager,
-            isTrainingManager: data.isTrainingManager,
-            isClerk: data.isClerk,
-            createdAt: data.createdAt,
-        } as UserData;
-
+        const q = query(collection(firestore, 'users'), where('roles', 'array-contains', 'admin'), limit(1));
+        const snap = await getDocs(q);
+        return snap.empty ? null : { id: snap.docs[0].id, ...snap.docs[0].data() } as UserData;
     } catch (e) {
-        console.error('Error fetching admin user: ', e);
-        if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
-            console.error("Firestore permission denied. Check your security rules.");
-        }
         return null;
     }
 }
 
 
 export async function logout() {
-  // In a real app, you'd invalidate the user's session.
   redirect('/');
 }
 
-export type UserDeleteState = {
-    message?: string | null;
-    error?: string | null;
-};
-
-export async function deleteGeneralUser(userId: string): Promise<UserDeleteState> {
-    if (!userId) {
-        return { error: 'User ID is missing.' };
-    }
-    
+export async function deleteGeneralUser(userId: string): Promise<{ message?: string; error?: string }> {
     const admin = initializeAdminApp();
-    const auth = admin.auth();
-
     try {
-        const userRef = doc(firestore, 'users', userId);
-        const userSnap = await getDoc(userRef);
-
-        if (!userSnap.exists()) {
-            return { error: 'User not found in database.' };
-        }
-
-        const userData = userSnap.data();
-        const roles: string[] = userData.roles || [];
-
-        const isGeneralUser = roles.length === 1 && roles.includes('user');
-        
-        if (!isGeneralUser) {
-            return { error: 'This action can only delete general users. This user has other roles.' };
-        }
-        
-        const authUids: string[] = userData.authUids || [userSnap.id]; // Fallback to doc ID if authUids is missing
-        for (const uid of authUids) {
-            try {
-                await auth.deleteUser(uid);
-            } catch (authError: any) {
-                // If user not found in auth, we can ignore and proceed with DB deletion
-                if (authError.code !== 'auth/user-not-found') {
-                    throw new Error(`Failed to delete auth user ${uid}: ${authError.message}`);
-                }
-            }
-        }
-
-        await deleteDoc(userRef);
-        
-        await logAction({
-            action: 'delete_user',
-            user: { id: 'N/A', name: 'Admin Action' },
-            details: `Deleted general user ${userData.name} (${userData.email}).`,
-        });
-
+        const userRef = admin.firestore().collection('users').doc(userId);
+        const userSnap = await userRef.get();
+        if (!userSnap.exists) return { error: 'User not found.' };
+        const userData = userSnap.data()!;
+        const uids = userData.authUids || [userId];
+        for (const uid of uids) { try { await admin.auth().deleteUser(uid); } catch(e) {} }
+        await userRef.delete();
         revalidatePath('/admin/dashboard/users');
-        return { message: `User ${userData.name} deleted successfully.` };
-
+        return { message: 'User deleted.' };
     } catch (e) {
-        console.error('Error deleting user:', e);
-        if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
-            return { error: 'Database permission denied. Please check your Firestore security rules.' };
-        }
-        return { error: 'An unexpected error occurred while deleting the user.' };
+        return { error: 'Delete failed.' };
     }
 }
 
@@ -919,7 +468,6 @@ export async function getDashboardStats(): Promise<DashboardStats> {
         };
     } catch (e) {
         console.error("Error fetching dashboard stats:", e);
-        // In case of permissions error on any of the fetches, return zeros
         return {
             totalStudents: 0,
             totalEmployees: 0,

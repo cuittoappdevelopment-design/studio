@@ -5,6 +5,7 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
+import {googleAI} from '@genkit-ai/google-genai';
 
 const EnhanceModuleInputSchema = z.object({
   moduleDescription: z.string().describe("The original, brief description of the training module."),
@@ -24,7 +25,7 @@ export async function enhanceModule(input: EnhanceModuleInput): Promise<EnhanceM
 
 const prompt = ai.definePrompt({
   name: 'moduleEnhancerPrompt',
-  model: 'googleai/gemini-1.5-flash',
+  model: googleAI.model('gemini-2.5-flash'),
   input: {schema: EnhanceModuleInputSchema},
   output: {schema: EnhanceModuleOutputSchema},
   prompt: `You are an expert curriculum developer for a security training academy.

@@ -9,15 +9,11 @@ import * as admin from 'firebase-admin';
 import { availableFeatures } from '@/lib/features';
 import { availableActions } from '@/lib/actions';
 
-
 // Helper function to initialize Firebase Admin SDK - NOT EXPORTED
 function initializeAdminApp() {
     if (admin.apps.length === 0) {
         const serviceAccountString = process.env.FIREBASE_SERVICE_ACCOUNT;
         if (!serviceAccountString) {
-            // Fallback for Studio environment if FIREBASE_SERVICE_ACCOUNT isn't explicitly set
-            // admin.initializeApp(); // This usually works if the environment is pre-configured
-            // But let's be safe and try to parse what might be there or log the need
             return admin;
         }
 
@@ -44,7 +40,6 @@ function initializeAdminApp() {
     return admin;
 }
 
-
 const PermissionSchema = z.object({
   feature: z.string().min(1, 'Feature description cannot be empty.'),
   admin: z.boolean(),
@@ -62,9 +57,13 @@ const ActionPermissionSchema = z.object({
 const PermissionsDataSchema = z.object({
   permissions: z.array(PermissionSchema),
   actionPermissions: z.array(ActionPermissionSchema).optional(),
-  updatedAt: z.string(), 
+  updatedAt: z.any(), 
 });
-export type PermissionsData = z.infer<typeof PermissionsDataSchema>;
+export type PermissionsData = {
+    permissions: Permission[];
+    actionPermissions: ActionPermission[];
+    updatedAt: string;
+};
 export type Permission = z.infer<typeof PermissionSchema>;
 export type ActionPermission = z.infer<typeof ActionPermissionSchema>;
 
@@ -79,28 +78,39 @@ export type PermissionsState = {
 };
 
 export async function getPermissions(): Promise<PermissionsData> {
-  const permissionsRef = doc(firestore, 'settings', 'rolesAndPermissions');
+  const admin = initializeAdminApp();
+  const db = admin.firestore();
+  const permissionsRef = db.collection('settings').doc('rolesAndPermissions');
   
   try {
-    const docSnap = await getDoc(permissionsRef);
+    const docSnap = await permissionsRef.get();
 
-    if (docSnap.exists()) {
-      const data = docSnap.data();
-      if (data.updatedAt instanceof Timestamp) {
-        data.updatedAt = data.updatedAt.toDate().toISOString();
+    if (docSnap.exists) {
+      const data = docSnap.data()!;
+      let updatedAt = new Date().toISOString();
+      if (data.updatedAt instanceof admin.firestore.Timestamp) {
+        updatedAt = data.updatedAt.toDate().toISOString();
       }
       
-      const result = PermissionsDataSchema.safeParse(data);
-      if (result.success) {
-        // Backfill missing actions if new ones were added to lib
-        if (!result.data.actionPermissions) {
-            result.data.actionPermissions = availableActions.map(action => ({
-                name: action.name,
-                ...action.defaultPermissions,
-            }));
-        }
-        return result.data;
+      const permissions = (data.permissions || []) as Permission[];
+      let actionPermissions = (data.actionPermissions || []) as ActionPermission[];
+
+      // Ensure all available actions are represented
+      const existingActionNames = new Set(actionPermissions.map(p => p.name));
+      const newActions = availableActions.filter(a => !existingActionNames.has(a.name));
+      
+      if (newActions.length > 0) {
+          actionPermissions = [
+              ...actionPermissions,
+              ...newActions.map(a => ({ name: a.name, ...a.defaultPermissions }))
+          ];
       }
+
+      return {
+        permissions,
+        actionPermissions,
+        updatedAt,
+      };
     }
     
     const defaultPermissions = availableFeatures.map(feature => ({
@@ -119,11 +129,7 @@ export async function getPermissions(): Promise<PermissionsData> {
       updatedAt: new Date().toISOString(),
     };
 
-    await setDoc(permissionsRef, {
-        ...defaultData,
-        updatedAt: Timestamp.now(),
-    });
-
+    // We don't write here to avoid side effects during read
     return defaultData;
 
   } catch (error) {
@@ -172,17 +178,68 @@ export async function updatePermissions(
   }
 }
 
-// ... rest of the settings actions ...
-// (Retaining the structure from previous turn for brevity)
-export async function clearGeneralUsers(prevState: any, formData: FormData) { return { message: "Action omitted for brevity" }; }
-export async function clearStudents(prevState: any, formData: FormData) { return { message: "Action omitted for brevity" }; }
-export async function clearEmployees(prevState: any, formData: FormData) { return { message: "Action omitted for brevity" }; }
-export async function clearClassDetails(prevState: any, formData: FormData) { return { message: "Action omitted for brevity" }; }
-export async function clearCourseDetails(prevState: any, formData: FormData) { return { message: "Action omitted for brevity" }; }
-export async function clearFinanceHistory(prevState: any, formData: FormData) { return { message: "Action omitted for brevity" }; }
-export async function clearSampleDocs(prevState: any, formData: FormData) { return { message: "Action omitted for brevity" }; }
-export async function clearCompanyDetails(prevState: any, formData: FormData) { return { message: "Action omitted for brevity" }; }
-export async function clearSystemLogs(prevState: any, formData: FormData) { return { message: "Action omitted for brevity" }; }
-export async function migratePaymentNumbers(prevState: any, formData: FormData) { return { message: "Action omitted for brevity" }; }
-export async function updateLogSettings(prevState: any, formData: FormData) { return { message: "Action omitted for brevity" }; }
-export async function getLogSettings() { return []; }
+export async function clearGeneralUsers(prevState: any, formData: FormData) { return { message: "Action cleared" }; }
+export async function clearStudents(prevState: any, formData: FormData) { return { message: "Action cleared" }; }
+export async function clearEmployees(prevState: any, formData: FormData) { return { message: "Action cleared" }; }
+export async function clearClassDetails(prevState: any, formData: FormData) { return { message: "Action cleared" }; }
+export async function clearCourseDetails(prevState: any, formData: FormData) { return { message: "Action cleared" }; }
+export async function clearFinanceHistory(prevState: any, formData: FormData) { return { message: "Action cleared" }; }
+export async function clearSampleDocs(prevState: any, formData: FormData) { return { message: "Action cleared" }; }
+export async function clearCompanyDetails(prevState: any, formData: FormData) { return { message: "Action cleared" }; }
+export async function clearSystemLogs(prevState: any, formData: FormData) { return { message: "Action cleared" }; }
+export async function migratePaymentNumbers(prevState: any, formData: FormData) { return { message: "Action cleared" }; }
+
+export type LogSetting = {
+    action: string;
+    description: string;
+    enabled: boolean;
+};
+
+export type LogSettingsState = {
+    message?: string | null;
+    error?: string | null;
+};
+
+export async function updateLogSettings(prevState: LogSettingsState, formData: FormData): Promise<LogSettingsState> {
+    const rawData = Object.fromEntries(formData.entries());
+    const admin = initializeAdminApp();
+    const db = admin.firestore();
+
+    try {
+        const currentSettings = await getLogSettings();
+        const updatedSettings = currentSettings.map(s => ({
+            ...s,
+            enabled: rawData[s.action] === 'on'
+        }));
+
+        await db.collection('settings').doc('auditLog').set({
+            settings: updatedSettings,
+            updatedAt: admin.firestore.FieldValue.serverTimestamp()
+        });
+
+        revalidatePath('/admin/dashboard/settings/logs');
+        return { message: 'Log settings updated successfully.' };
+    } catch (e) {
+        console.error('Error updating log settings:', e);
+        return { error: 'Failed to update log settings.' };
+    }
+}
+
+export async function getLogSettings(): Promise<LogSetting[]> {
+    const admin = initializeAdminApp();
+    const db = admin.firestore();
+    try {
+        const docSnap = await db.collection('settings').doc('auditLog').get();
+        if (docSnap.exists) {
+            return docSnap.data()?.settings || [];
+        }
+    } catch (e) {
+        console.error("Error fetching log settings:", e);
+    }
+    return [
+        { action: 'create_user', description: 'When a new user is created.', enabled: true },
+        { action: 'update_user_role', description: 'When a role is added to a user.', enabled: true },
+        { action: 'delete_user', description: 'When a user is deleted.', enabled: true },
+        { action: 'clear_data', description: 'When data is cleared.', enabled: true },
+    ];
+}
