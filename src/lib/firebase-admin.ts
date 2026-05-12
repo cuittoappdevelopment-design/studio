@@ -15,7 +15,7 @@ export async function initializeAdmin() {
         console.error('Failed to parse FIREBASE_SERVICE_ACCOUNT JSON:', e);
       }
     }
-    // Fallback to default credentials
+    // Fallback to default credentials (works on App Hosting / Firebase environment automatically)
     return admin.initializeApp();
   }
   return admin.app();

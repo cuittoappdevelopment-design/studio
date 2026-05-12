@@ -1,8 +1,7 @@
-
 'use server';
 
-import { firestore } from '@/lib/firebase';
-import { collection, addDoc, serverTimestamp, query, orderBy, getDocs, Timestamp } from 'firebase/firestore';
+import { getAdminDb } from '@/lib/firebase-admin';
+import * as admin from 'firebase-admin';
 import { getLogSettings } from './settings';
 
 export type LogEntry = {
@@ -23,14 +22,13 @@ export async function logAction(entry: Omit<LogEntry, 'timestamp'>) {
 
         // Only log the action if it's enabled in settings, or if it's not in settings at all (default to log)
         if (!setting || setting.enabled) {
-            await addDoc(collection(firestore, 'logs'), {
+            const db = await getAdminDb();
+            await db.collection('logs').add({
                 ...entry,
-                timestamp: serverTimestamp(),
+                timestamp: admin.firestore.FieldValue.serverTimestamp(),
             });
         }
     } catch (e) {
-        // In a production environment, you might want to log this error to a different service
-        // to avoid an infinite loop if Firestore itself is the problem.
         console.error("!!! FAILED TO WRITE TO AUDIT LOG !!!", e);
         console.error("Failed log entry:", entry);
     }
@@ -38,19 +36,16 @@ export async function logAction(entry: Omit<LogEntry, 'timestamp'>) {
 
 export async function getLogs(): Promise<(LogEntry & { id: string, timestamp: string })[]> {
     try {
-        const logsRef = collection(firestore, 'logs');
-        const q = query(logsRef, orderBy('timestamp', 'desc'));
-        const logsSnapshot = await getDocs(q);
+        const db = await getAdminDb();
+        const logsSnapshot = await db.collection('logs').orderBy('timestamp', 'desc').get();
 
         const logs = logsSnapshot.docs.map(doc => {
             const data = doc.data();
             const timestamp = data.timestamp;
 
-            // Ensure timestamp is a serializable string.
-            // Firestore Timestamps need to be converted with .toDate().toISOString()
-            const serializableTimestamp = timestamp instanceof Timestamp
+            const serializableTimestamp = timestamp instanceof admin.firestore.Timestamp
                 ? timestamp.toDate().toISOString()
-                : new Date().toISOString(); // Fallback for any other case
+                : new Date().toISOString();
 
             return {
                 id: doc.id,
