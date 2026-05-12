@@ -2,6 +2,11 @@
 
 import * as admin from 'firebase-admin';
 
+/**
+ * Robustly initializes the Firebase Admin SDK for a server environment.
+ * It correctly handles both explicitly provided service account credentials
+ * and environment-level default credentials (essential for App Hosting).
+ */
 export async function initializeAdmin() {
   if (admin.apps.length === 0) {
     const serviceAccountString = process.env.FIREBASE_SERVICE_ACCOUNT;

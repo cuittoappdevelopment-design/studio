@@ -3,27 +3,7 @@
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import * as admin from 'firebase-admin';
-
-// Helper function to initialize Firebase Admin SDK
-function initializeAdminApp() {
-    if (admin.apps.length === 0) {
-        const serviceAccountString = process.env.FIREBASE_SERVICE_ACCOUNT;
-        if (serviceAccountString) {
-            try {
-                const serviceAccount = JSON.parse(serviceAccountString);
-                admin.initializeApp({
-                    credential: admin.credential.cert(serviceAccount),
-                });
-            } catch (error) {
-                console.error('Firebase Admin SDK initialization error:', error);
-                admin.initializeApp();
-            }
-        } else {
-            admin.initializeApp();
-        }
-    }
-    return admin;
-}
+import { getAdminDb } from '@/lib/firebase-admin';
 
 const RatingCriterionSchema = z.object({
   name: z.string().min(1, 'Criterion name is required.'),
@@ -52,8 +32,7 @@ export async function addRatingCriterion(prevState: any, formData: FormData): Pr
   if (!validatedFields.success) return { error: 'Invalid data.', errors: validatedFields.error.flatten().fieldErrors };
 
   try {
-    const adminApp = initializeAdminApp();
-    const db = adminApp.firestore();
+    const db = await getAdminDb();
     
     const existing = await db.collection('ratingCriteria').where('name', '==', validatedFields.data.name).get();
     if (!existing.empty) return { error: 'Criterion already exists.' };
@@ -66,14 +45,14 @@ export async function addRatingCriterion(prevState: any, formData: FormData): Pr
     revalidatePath('/admin/dashboard/settings/ratings');
     return { message: 'Rating criterion added successfully.' };
   } catch (e: any) {
+    console.error('Error adding rating criterion:', e);
     return { error: 'An unexpected error occurred.' };
   }
 }
 
 export async function getRatingCriteria(): Promise<MasterRatingCriterion[]> {
     try {
-        const adminApp = initializeAdminApp();
-        const db = adminApp.firestore();
+        const db = await getAdminDb();
         const snapshot = await db.collection('ratingCriteria').orderBy('name', 'asc').get();
         return snapshot.docs.map(doc => ({
             id: doc.id,
@@ -89,8 +68,7 @@ export async function getRatingCriteria(): Promise<MasterRatingCriterion[]> {
 
 export async function deleteRatingCriterion(id: string): Promise<{ message?: string; error?: string }> {
     try {
-        const adminApp = initializeAdminApp();
-        const db = adminApp.firestore();
+        const db = await getAdminDb();
         
         // Also delete associated ratings
         const batch = db.batch();
@@ -103,14 +81,14 @@ export async function deleteRatingCriterion(id: string): Promise<{ message?: str
         revalidatePath('/admin/dashboard/settings/ratings');
         return { message: 'Criterion and associated ratings deleted.' };
     } catch (e) {
+        console.error('Error deleting rating criterion:', e);
         return { error: 'Failed to delete criterion.' };
     }
 }
 
 export async function getAppRatingsGroupedByCriterion(): Promise<Record<string, { total: number, count: number }>> {
     try {
-        const adminApp = initializeAdminApp();
-        const db = adminApp.firestore();
+        const db = await getAdminDb();
         const ratingsSnapshot = await db.collection('appRatings').get();
         const ratingsByCriterion: Record<string, { total: number, count: number }> = {};
         
@@ -124,6 +102,7 @@ export async function getAppRatingsGroupedByCriterion(): Promise<Record<string, 
         });
         return ratingsByCriterion;
     } catch (e) {
+        console.error('Error fetching app ratings:', e);
         return {};
     }
 }
@@ -131,11 +110,11 @@ export async function getAppRatingsGroupedByCriterion(): Promise<Record<string, 
 export async function getRatingsForUser(userId: string): Promise<any[]> {
     if (!userId) return [];
     try {
-        const adminApp = initializeAdminApp();
-        const db = adminApp.firestore();
+        const db = await getAdminDb();
         const snapshot = await db.collection('appRatings').where('userId', '==', userId).get();
         return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
     } catch (e) {
+        console.error('Error fetching ratings for user:', e);
         return [];
     }
 }
@@ -145,8 +124,7 @@ export async function saveAppRatings(prevState: any, formData: FormData) {
     if (!userId) return { error: "User not found." };
 
     try {
-        const adminApp = initializeAdminApp();
-        const db = adminApp.firestore();
+        const db = await getAdminDb();
         const batch = db.batch();
         
         for (const [key, value] of formData.entries()) {
@@ -171,6 +149,7 @@ export async function saveAppRatings(prevState: any, formData: FormData) {
         await batch.commit();
         return { message: "Ratings submitted successfully." };
     } catch (e) {
+        console.error('Error saving app ratings:', e);
         return { error: "An unexpected error occurred." };
     }
 }

@@ -5,27 +5,7 @@ import { revalidatePath } from 'next/cache';
 import * as admin from 'firebase-admin';
 import { isWithinInterval, parseISO, startOfDay, endOfDay } from 'date-fns';
 import { getClassById } from '../../actions';
-
-// Helper function to initialize Firebase Admin SDK
-function initializeAdminApp() {
-    if (admin.apps.length === 0) {
-        const serviceAccountString = process.env.FIREBASE_SERVICE_ACCOUNT;
-        if (serviceAccountString) {
-            try {
-                const serviceAccount = JSON.parse(serviceAccountString);
-                admin.initializeApp({
-                    credential: admin.credential.cert(serviceAccount),
-                });
-            } catch (error) {
-                console.error('Firebase Admin SDK initialization error:', error);
-                admin.initializeApp();
-            }
-        } else {
-            admin.initializeApp();
-        }
-    }
-    return admin;
-}
+import { getAdminDb } from '@/lib/firebase-admin';
 
 const AttendanceRecordSchema = z.object({
   status: z.enum(['present', 'absent', 'late']),
@@ -72,8 +52,7 @@ export async function saveRollCall(classId: string, date: string, prevState: Rol
     }
 
     try {
-        const adminApp = initializeAdminApp();
-        const db = adminApp.firestore();
+        const db = await getAdminDb();
         const docRef = db.collection('attendance').doc(`${classId}_${date}`);
         await docRef.set({
             classId,
@@ -92,8 +71,7 @@ export async function saveRollCall(classId: string, date: string, prevState: Rol
 
 export async function getRollCallForDate(classId: string, date: string): Promise<RollCallData> {
     try {
-        const adminApp = initializeAdminApp();
-        const db = adminApp.firestore();
+        const db = await getAdminDb();
         const docRef = db.collection('attendance').doc(`${classId}_${date}`);
         const docSnap = await docRef.get();
         if (docSnap.exists && docSnap.data()?.attendance) {
