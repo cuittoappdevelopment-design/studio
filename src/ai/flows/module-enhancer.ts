@@ -5,7 +5,7 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
-import {googleAI} from '@genkit-ai/google-genai';
+import {googleAI} from '@genkit-ai/googleai';
 
 const EnhanceModuleInputSchema = z.object({
   moduleDescription: z.string().describe("The original, brief description of the training module."),

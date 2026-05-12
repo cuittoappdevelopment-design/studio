@@ -1,10 +1,8 @@
-
 'use server';
 
 import { z } from 'zod';
-import { firestore } from '@/lib/firebase';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
+import { getAdminDb } from '@/lib/firebase-admin';
 
 const CompanyDetailsSchema = z.object({
   name: z.string().min(1, 'Company name is required.'),
@@ -71,13 +69,12 @@ export async function saveCompanyDetails(
   const validatedFields = CompanyDetailsSchema.safeParse(dataToSave);
 
   if (!validatedFields.success) {
-    console.error(validatedFields.error.flatten().fieldErrors);
     return { error: 'Invalid data provided. Please check the form.' };
   }
 
   try {
-    const companyDetailsRef = doc(firestore, 'settings', 'companyDetails');
-    await setDoc(companyDetailsRef, validatedFields.data, { merge: true });
+    const db = await getAdminDb();
+    await db.collection('settings').doc('companyDetails').set(validatedFields.data, { merge: true });
     
     revalidatePath('/', 'layout');
     revalidatePath('/admin/dashboard/company');
@@ -85,33 +82,22 @@ export async function saveCompanyDetails(
     return { message: 'Company details saved successfully.' };
   } catch (e) {
     console.error('Error saving company details:', e);
-    if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
-        return { error: 'Database permission denied. Please check your Firestore security rules.' };
-    }
-    return { error: 'An unexpected error occurred.' };
+    return { error: 'An unexpected error occurred while saving company details.' };
   }
 }
 
 export async function getCompanyDetails(): Promise<CompanyDetails | null> {
     try {
-        const companyDetailsRef = doc(firestore, 'settings', 'companyDetails');
-        const docSnap = await getDoc(companyDetailsRef);
+        const db = await getAdminDb();
+        const docSnap = await db.collection('settings').doc('companyDetails').get();
 
-        if (docSnap.exists()) {
+        if (docSnap.exists) {
             return CompanyDetailsSchema.parse(docSnap.data());
         }
 
         return null;
     } catch (e) {
-        // If the error is due to permissions, we can expect this on public pages
-        // if the rules are not set for public read. We'll suppress the console error
-        // for this specific case and return null, allowing the app to use fallbacks.
-        if (e instanceof Error && ((e as any).code === 'permission-denied' || e.message.includes('insufficient permissions'))) {
-            // This is an expected "error" for unauthenticated users, so we don't log it.
-        } else {
-            // Log any other unexpected errors.
-            console.error('Error fetching company details:', e);
-        }
+        console.error('Error fetching company details:', e);
         return null;
     }
 }

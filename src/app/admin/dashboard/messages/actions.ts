@@ -1,14 +1,12 @@
-
 'use server';
 
 import { z } from 'zod';
-import { firestore } from '@/lib/firebase';
-import { collection, getDocs, doc, deleteDoc, query, orderBy, Timestamp, addDoc, updateDoc, arrayUnion, getDoc, where } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
-import type { UserData } from '../actions';
+import * as admin from 'firebase-admin';
+import { getAdminDb } from '@/lib/firebase-admin';
 
 export type Message = {
-    senderId: string; // 'guest' or user ID
+    senderId: string;
     senderName: string;
     text: string;
     createdAt: string;
@@ -16,8 +14,8 @@ export type Message = {
 
 export type MessageThread = {
   id: string;
-  participantIds: string[]; // ['guest_<email>', 'admin'] or ['<userId>', 'admin']
-  participantNames: { [key: string]: string }; // { 'guest_<email>': 'John Doe', 'admin': 'Admin' }
+  participantIds: string[];
+  participantNames: { [key: string]: string };
   subject: string;
   messages: Message[];
   createdAt: string;
@@ -27,87 +25,52 @@ export type MessageThread = {
 
 export async function getMessageThreads(): Promise<MessageThread[]> {
   try {
-    const threadsRef = collection(firestore, 'contactMessages');
-    // This query now correctly fetches all threads meant for administrative view.
-    const threadsQuery = query(
-      threadsRef,
-      where('participantIds', 'array-contains', 'admin_support'),
-      orderBy('lastReplyAt', 'desc')
-    );
-    const threadsSnapshot = await getDocs(threadsQuery);
+    const db = await getAdminDb();
+    const threadsSnapshot = await db.collection('contactMessages')
+      .where('participantIds', 'array-contains', 'admin_support')
+      .orderBy('lastReplyAt', 'desc')
+      .get();
 
-    const threads = threadsSnapshot.docs.map(doc => {
+    return threadsSnapshot.docs.map(doc => {
       const data = doc.data();
-      const createdAt = data.createdAt instanceof Timestamp ? data.createdAt.toDate().toISOString() : new Date().toISOString();
-      const lastReplyAt = data.lastReplyAt instanceof Timestamp ? data.lastReplyAt.toDate().toISOString() : new Date().toISOString();
       return {
         id: doc.id,
         ...data,
-        createdAt,
-        lastReplyAt,
       } as MessageThread;
     });
-    
-    return threads;
-    
   } catch (e) {
     console.error('Error fetching contact messages:', e);
     return [];
   }
 }
 
-export async function getMessageThreadById(threadId: string, userId: string): Promise<MessageThread | null> {
+export async function getMessageThreadById(threadId: string): Promise<MessageThread | null> {
     try {
-        const threadRef = doc(firestore, 'contactMessages', threadId);
-        const threadSnap = await getDoc(threadRef);
+        const db = await getAdminDb();
+        const threadDoc = await db.collection('contactMessages').doc(threadId).get();
 
-        const allAdminsQuery = query(collection(firestore, 'users'), where('roles', 'array-contains', 'admin'));
-        const adminSnapshot = await getDocs(allAdminsQuery);
-        const adminIds = new Set(adminSnapshot.docs.map(d => d.id));
-
-        const userIsAdmin = adminIds.has(userId) || userId === 'admin_support';
+        if (!threadDoc.exists) return null;
         
-        if (!threadSnap.exists() || (!threadSnap.data()?.participantIds.includes(userId) && !userIsAdmin)) {
-            return null; // Not found or not a participant
-        }
-        
-        const data = threadSnap.data();
-        const createdAt = data.createdAt instanceof Timestamp ? data.createdAt.toDate().toISOString() : new Date().toISOString();
-        const lastReplyAt = data.lastReplyAt instanceof Timestamp ? data.lastReplyAt.toDate().toISOString() : new Date().toISOString();
-        
-        const isStudent = data.participantIds.includes(userId) && !adminIds.has(userId);
-
-        if (!isStudent && data.isRead === false) {
-          await updateDoc(threadRef, { isRead: true });
+        const data = threadDoc.data()!;
+        if (!data.isRead) {
+            await threadDoc.ref.update({ isRead: true });
         }
 
-        return {
-            id: threadSnap.id,
-            ...data,
-            isRead: !isStudent ? true : data.isRead, // Optimistically update for admin
-            createdAt,
-            lastReplyAt,
-        } as MessageThread;
-
+        return { id: threadDoc.id, ...data } as MessageThread;
     } catch (e) {
         console.error('Error fetching message thread:', e);
         return null;
     }
 }
 
-
 export async function deleteContactMessage(messageId: string): Promise<{ message?: string; error?: string }> {
-  if (!messageId) {
-    return { error: 'Message ID is missing.' };
-  }
-
   try {
-    await deleteDoc(doc(firestore, 'contactMessages', messageId));
+    const db = await getAdminDb();
+    await db.collection('contactMessages').doc(messageId).delete();
     revalidatePath('/admin/dashboard/messages');
     return { message: 'Message deleted successfully.' };
   } catch (e) {
-    console.error('Error deleting message:', e);
-    return { error: 'An unexpected error occurred.' };
+    return { error: 'An unexpected error occurred while deleting message.' };
   }
 }
 
@@ -124,12 +87,11 @@ export async function addReplyToThread(threadId: string, prevState: any, formDat
         senderName: formData.get('senderName'),
     });
 
-    if (!validatedFields.success) {
-        return { error: 'Invalid reply data.' };
-    }
+    if (!validatedFields.success) return { error: 'Invalid reply data.' };
 
     try {
-        const threadRef = doc(firestore, 'contactMessages', threadId);
+        const db = await getAdminDb();
+        const threadRef = db.collection('contactMessages').doc(threadId);
         const newReply: Message = {
             senderId: validatedFields.data.senderId,
             senderName: validatedFields.data.senderName,
@@ -137,68 +99,16 @@ export async function addReplyToThread(threadId: string, prevState: any, formDat
             createdAt: new Date().toISOString(),
         };
 
-        await updateDoc(threadRef, {
-            messages: arrayUnion(newReply),
+        await threadRef.update({
+            messages: admin.firestore.FieldValue.arrayUnion(newReply),
             lastReplyAt: new Date().toISOString(),
             isRead: false, 
         });
 
         revalidatePath(`/admin/dashboard/messages/${threadId}`);
-        revalidatePath(`/dashboard/messages/${threadId}`);
         return { message: 'Reply sent successfully.' };
-
     } catch (e) {
         console.error("Error adding reply:", e);
         return { error: 'Failed to send reply.' };
     }
-}
-
-const NewThreadSchema = z.object({
-  subject: z.string().min(1, 'Subject is required.'),
-  message: z.string().min(1, 'Message is required.'),
-  studentId: z.string(),
-  studentName: z.string(),
-  adminId: z.string(),
-  adminName: z.string(),
-});
-
-export async function createMessageThread(prevState: any, formData: FormData): Promise<{message?: string; error?: string; threadId?: string;}> {
-  const validatedFields = NewThreadSchema.safeParse(Object.fromEntries(formData.entries()));
-
-  if (!validatedFields.success) {
-    return { error: 'Invalid message data.', errors: validatedFields.error.flatten().fieldErrors };
-  }
-  
-  const { subject, message, studentId, studentName, adminId, adminName } = validatedFields.data;
-
-  try {
-    const newThread = {
-      participantIds: [studentId, 'admin_support'],
-      participantNames: {
-        [studentId]: studentName,
-        'admin_support': adminName,
-      },
-      subject: subject,
-      messages: [
-        {
-          senderId: adminId,
-          senderName: adminName,
-          text: message,
-          createdAt: new Date().toISOString(),
-        },
-      ],
-      createdAt: new Date().toISOString(),
-      lastReplyAt: new Date().toISOString(),
-      isRead: false,
-    };
-
-    const docRef = await addDoc(collection(firestore, 'contactMessages'), newThread);
-
-    revalidatePath('/admin/dashboard/messages');
-    revalidatePath('/dashboard/messages');
-    return { message: 'Message sent successfully.', threadId: docRef.id };
-  } catch (e) {
-    console.error('Error creating new message thread:', e);
-    return { error: 'An unexpected error occurred.' };
-  }
 }

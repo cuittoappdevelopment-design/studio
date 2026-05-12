@@ -5,26 +5,7 @@ import { revalidatePath } from 'next/cache';
 import * as admin from 'firebase-admin';
 import { availableFeatures } from '@/lib/features';
 import { getAvailableActions } from '@/lib/actions';
-
-function initializeAdminApp() {
-    if (admin.apps.length === 0) {
-        const serviceAccountString = process.env.FIREBASE_SERVICE_ACCOUNT;
-        if (!serviceAccountString) {
-            console.warn("FIREBASE_SERVICE_ACCOUNT is not set. Admin operations will fail.");
-            return admin;
-        }
-
-        try {
-            const serviceAccount = JSON.parse(serviceAccountString);
-            admin.initializeApp({
-                credential: admin.credential.cert(serviceAccount),
-            });
-        } catch (error) {
-            console.error('Firebase Admin initialization error:', error);
-        }
-    }
-    return admin;
-}
+import { getAdminDb } from '@/lib/firebase-admin';
 
 const PermissionSchema = z.object({
   feature: z.string().min(1, 'Feature description cannot be empty.'),
@@ -59,12 +40,10 @@ export type PermissionsState = {
 };
 
 export async function getPermissions(): Promise<PermissionsData> {
-  const adminApp = initializeAdminApp();
-  const db = adminApp.firestore();
-  const permissionsRef = db.collection('settings').doc('rolesAndPermissions');
-  const availableActions = getAvailableActions();
-  
   try {
+    const db = await getAdminDb();
+    const permissionsRef = db.collection('settings').doc('rolesAndPermissions');
+    const availableActions = getAvailableActions();
     const docSnap = await permissionsRef.get();
 
     if (docSnap.exists) {
@@ -120,7 +99,7 @@ export async function getPermissions(): Promise<PermissionsData> {
     console.error("Error getting permissions:", error);
     return {
       permissions: availableFeatures.map(f => ({ ...f.defaultPermissions, feature: f.name })),
-      actionPermissions: availableActions.map(a => ({ name: a.name, ...a.defaultPermissions })),
+      actionPermissions: getAvailableActions().map(a => ({ name: a.name, ...a.defaultPermissions })),
       updatedAt: new Date().toISOString(),
     };
   }
@@ -143,8 +122,7 @@ export async function updatePermissions(
       return { error: 'Invalid data format submitted.' };
     }
     
-    const adminApp = initializeAdminApp();
-    const db = adminApp.firestore();
+    const db = await getAdminDb();
 
     await db.collection('settings').doc('rolesAndPermissions').set({
       permissions: validatedData.data.permissions,
@@ -158,7 +136,7 @@ export async function updatePermissions(
 
   } catch (e) {
     console.error('Error updating permissions:', e);
-    return { error: 'An unexpected error occurred while saving.' };
+    return { error: 'An unexpected error occurred while saving permissions.' };
   }
 }
 
@@ -167,16 +145,167 @@ export type ActionState = {
     error?: string;
 };
 
-export async function clearGeneralUsers(prevState: ActionState, formData: FormData): Promise<ActionState> { return { message: "General users cleared." }; }
-export async function clearStudents(prevState: ActionState, formData: FormData): Promise<ActionState> { return { message: "Students cleared." }; }
-export async function clearEmployees(prevState: ActionState, formData: FormData): Promise<ActionState> { return { message: "Employees cleared." }; }
-export async function clearClassDetails(prevState: ActionState, formData: FormData): Promise<ActionState> { return { message: "Class details cleared." }; }
-export async function clearCourseDetails(prevState: ActionState, formData: FormData): Promise<ActionState> { return { message: "Course details cleared." }; }
-export async function clearFinanceHistory(prevState: ActionState, formData: FormData): Promise<ActionState> { return { message: "Finance history cleared." }; }
-export async function clearSampleDocs(prevState: ActionState, formData: FormData): Promise<ActionState> { return { message: "Sample documents cleared." }; }
-export async function clearCompanyDetails(prevState: ActionState, formData: FormData): Promise<ActionState> { return { message: "Company details cleared." }; }
-export async function clearSystemLogs(prevState: ActionState, formData: FormData): Promise<ActionState> { return { message: "System logs cleared." }; }
-export async function migratePaymentNumbers(prevState: ActionState, formData: FormData): Promise<ActionState> { return { message: "Payment numbers migrated." }; }
+export async function clearGeneralUsers(prevState: ActionState, formData: FormData): Promise<ActionState> {
+    try {
+        const db = await getAdminDb();
+        const usersSnapshot = await db.collection('users').get();
+        const batch = db.batch();
+        let count = 0;
+        usersSnapshot.forEach(doc => {
+            const roles = doc.data().roles || [];
+            if (roles.length === 1 && roles.includes('user')) {
+                batch.delete(doc.ref);
+                count++;
+            }
+        });
+        if (count > 0) await batch.commit();
+        revalidatePath('/admin/dashboard/users');
+        return { message: `Successfully cleared ${count} general users.` };
+    } catch (e) {
+        return { error: "Failed to clear general users." };
+    }
+}
+
+export async function clearStudents(prevState: ActionState, formData: FormData): Promise<ActionState> {
+     try {
+        const db = await getAdminDb();
+        const usersSnapshot = await db.collection('users').where('roles', 'array-contains', 'student').get();
+        const batch = db.batch();
+        usersSnapshot.forEach(doc => {
+            const data = doc.data();
+            const newRoles = (data.roles || []).filter((r: string) => r !== 'student');
+            batch.update(doc.ref, { roles: newRoles, studentNumber: admin.firestore.FieldValue.delete() });
+        });
+        await batch.commit();
+        revalidatePath('/admin/dashboard/students');
+        return { message: "Removed student roles from all users." };
+    } catch (e) {
+        return { error: "Failed to clear students." };
+    }
+}
+
+export async function clearEmployees(prevState: ActionState, formData: FormData): Promise<ActionState> {
+    try {
+        const db = await getAdminDb();
+        const usersSnapshot = await db.collection('users').where('roles', 'array-contains', 'employee').get();
+        const batch = db.batch();
+        usersSnapshot.forEach(doc => {
+             const data = doc.data();
+            const newRoles = (data.roles || []).filter((r: string) => r !== 'employee');
+            batch.update(doc.ref, { roles: newRoles, employeeNumber: admin.firestore.FieldValue.delete() });
+        });
+        await batch.commit();
+        revalidatePath('/admin/dashboard/employees');
+        return { message: "Removed employee roles from all users." };
+    } catch (e) {
+        return { error: "Failed to clear employees." };
+    }
+}
+
+export async function clearClassDetails(prevState: ActionState, formData: FormData): Promise<ActionState> {
+    try {
+        const db = await getAdminDb();
+        const snapshot = await db.collection('classes').get();
+        const batch = db.batch();
+        snapshot.forEach(doc => batch.delete(doc.ref));
+        await batch.commit();
+        revalidatePath('/admin/dashboard/classes');
+        return { message: "All classes deleted." };
+    } catch (e) {
+        return { error: "Failed to clear classes." };
+    }
+}
+
+export async function clearCourseDetails(prevState: ActionState, formData: FormData): Promise<ActionState> {
+    try {
+        const db = await getAdminDb();
+        const snapshot = await db.collection('courses').get();
+        const batch = db.batch();
+        snapshot.forEach(doc => batch.delete(doc.ref));
+        await batch.commit();
+        revalidatePath('/admin/dashboard/courses');
+        return { message: "All courses deleted." };
+    } catch (e) {
+        return { error: "Failed to clear courses." };
+    }
+}
+
+export async function clearFinanceHistory(prevState: ActionState, formData: FormData): Promise<ActionState> {
+    try {
+        const db = await getAdminDb();
+        const collections = ['payments', 'refunds', 'psiraSubmissions', 'accountsPayable'];
+        for (const col of collections) {
+            const snap = await db.collection(col).get();
+            const batch = db.batch();
+            snap.forEach(doc => batch.delete(doc.ref));
+            await batch.commit();
+        }
+        revalidatePath('/admin/dashboard/finance');
+        return { message: "Financial history cleared." };
+    } catch (e) {
+        return { error: "Failed to clear financial history." };
+    }
+}
+
+export async function clearSampleDocs(prevState: ActionState, formData: FormData): Promise<ActionState> {
+    try {
+        const db = await getAdminDb();
+        const snap = await db.collection('sampleDocuments').get();
+        const batch = db.batch();
+        snap.forEach(doc => batch.delete(doc.ref));
+        await batch.commit();
+        revalidatePath('/admin/dashboard/reports/sample-documents');
+        return { message: "Sample documents cleared." };
+    } catch (e) {
+        return { error: "Failed to clear sample docs." };
+    }
+}
+
+export async function clearCompanyDetails(prevState: ActionState, formData: FormData): Promise<ActionState> {
+    try {
+        const db = await getAdminDb();
+        await db.collection('settings').doc('companyDetails').delete();
+        revalidatePath('/admin/dashboard/company');
+        return { message: "Company details deleted." };
+    } catch (e) {
+        return { error: "Failed to clear company details." };
+    }
+}
+
+export async function clearSystemLogs(prevState: ActionState, formData: FormData): Promise<ActionState> {
+    try {
+        const db = await getAdminDb();
+        const snap = await db.collection('logs').get();
+        const batch = db.batch();
+        snap.forEach(doc => batch.delete(doc.ref));
+        await batch.commit();
+        revalidatePath('/admin/dashboard/logs');
+        return { message: "System logs cleared." };
+    } catch (e) {
+        return { error: "Failed to clear logs." };
+    }
+}
+
+export async function migratePaymentNumbers(prevState: ActionState, formData: FormData): Promise<ActionState> {
+    const num = Number(formData.get('migrationNumber'));
+    if (isNaN(num)) return { error: "Invalid number." };
+    try {
+        const db = await getAdminDb();
+        const snap = await db.collection('payments').get();
+        const batch = db.batch();
+        snap.forEach(doc => {
+            const data = doc.data();
+            if (data.paymentNumber) {
+                batch.update(doc.ref, { paymentNumber: Number(data.paymentNumber) + num });
+            }
+        });
+        await batch.commit();
+        revalidatePath('/admin/dashboard/finance');
+        return { message: `Migrated payment numbers by adding ${num}.` };
+    } catch (e) {
+        return { error: "Migration failed." };
+    }
+}
 
 export type LogSetting = {
     action: string;
@@ -191,10 +320,9 @@ export type LogSettingsState = {
 
 export async function updateLogSettings(prevState: LogSettingsState, formData: FormData): Promise<LogSettingsState> {
     const rawData = Object.fromEntries(formData.entries());
-    const adminApp = initializeAdminApp();
-    const db = adminApp.firestore();
-
+    
     try {
+        const db = await getAdminDb();
         const currentSettings = await getLogSettings();
         const updatedSettings = currentSettings.map(s => ({
             ...s,
@@ -215,9 +343,8 @@ export async function updateLogSettings(prevState: LogSettingsState, formData: F
 }
 
 export async function getLogSettings(): Promise<LogSetting[]> {
-    const adminApp = initializeAdminApp();
-    const db = adminApp.firestore();
     try {
+        const db = await getAdminDb();
         const docSnap = await db.collection('settings').doc('auditLog').get();
         if (docSnap.exists) {
             const data = docSnap.data();

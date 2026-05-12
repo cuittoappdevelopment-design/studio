@@ -7,39 +7,8 @@ import { getCourses } from './courses/actions';
 import { getClasses } from './classes/actions';
 import { isBefore, isAfter, parseISO, endOfDay, format } from 'date-fns';
 import * as admin from 'firebase-admin';
+import { getAdminDb, getAdminAuth } from '@/lib/firebase-admin';
 import { getRatingCriteria, getAppRatingsGroupedByCriterion } from './settings/ratings/actions';
-
-// Helper function to initialize Firebase Admin SDK - NOT EXPORTED
-function initializeAdminApp() {
-    if (admin.apps.length === 0) {
-        const serviceAccountString = process.env.FIREBASE_SERVICE_ACCOUNT;
-        if (!serviceAccountString) {
-            console.warn("FIREBASE_SERVICE_ACCOUNT is not set. Admin operations will fail.");
-            return admin;
-        }
-
-        let serviceAccount;
-        try {
-            serviceAccount = JSON.parse(serviceAccountString);
-        } catch (error) {
-            console.error('Error parsing FIREBASE_SERVICE_ACCOUNT:', error);
-            return admin;
-        }
-
-        try {
-            admin.initializeApp({
-                credential: admin.credential.cert(serviceAccount),
-            });
-            console.log("Firebase Admin SDK initialized successfully.");
-        } catch (error: any) {
-            if (error.code !== 'app/duplicate-app') {
-                console.error('Firebase Admin SDK initialization error:', error);
-            }
-        }
-    }
-    return admin;
-}
-
 
 const userSchema = z.object({
     firstName: z.string().min(2, { message: 'First name must be at least 2 characters.' }),
@@ -58,11 +27,6 @@ const userSchema = z.object({
     isTrainingManager: z.boolean().optional(),
     isClerk: z.boolean().optional(),
     createdAt: z.string().optional(),
-    actor: z.object({
-        id: z.string().optional(),
-        email: z.string().optional(),
-        name: z.string().optional(),
-    }).optional(),
 });
 
 export type UserState = {
@@ -72,8 +36,7 @@ export type UserState = {
 };
 
 export async function addUser(prevState: UserState, formData: FormData): Promise<UserState> {
-    const adminApp = initializeAdminApp();
-    const db = adminApp.firestore();
+    const db = await getAdminDb();
     
     const rawData = {
         ...Object.fromEntries(formData.entries()),
@@ -138,6 +101,7 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
                     newNumber = `${prefix}${(lastSequence + 1).toString().padStart(4, '0')}`;
                 }
                 updateData.studentNumber = newNumber;
+                updateData.authCode = Math.random().toString(36).substring(2, 8).toUpperCase();
             } else if (role === 'employee') {
                 const year = new Date().getFullYear();
                 const prefix = `emp${year}`;
@@ -169,17 +133,21 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
                 const prefix = `stu${year}`;
                 const lastStudent = await usersRef.where('studentNumber', '>=', prefix).orderBy('studentNumber', 'desc').limit(1).get();
                 userData.studentNumber = lastStudent.empty ? `${prefix}0001` : `${prefix}${(parseInt(lastStudent.docs[0].data().studentNumber.substring(7), 10) + 1).toString().padStart(4, '0')}`;
+                userData.authCode = Math.random().toString(36).substring(2, 8).toUpperCase();
             } else {
                 const year = new Date().getFullYear();
                 const prefix = `emp${year}`;
                 const lastEmp = await usersRef.where('employeeNumber', '>=', prefix).orderBy('employeeNumber', 'desc').limit(1).get();
                 userData.employeeNumber = lastEmp.empty ? `${prefix}0001` : `${prefix}${(parseInt(lastEmp.docs[0].data().employeeNumber.substring(7), 10) + 1).toString().padStart(4, '0')}`;
                 userData.isInstructor = isInstructor || false;
+                userData.isManager = isManager || false;
+                userData.isTrainingManager = isTrainingManager || false;
+                userData.isClerk = isClerk || false;
             }
 
-            await usersRef.add(userData);
+            const docRef = await usersRef.add(userData);
             revalidatePath('/admin/dashboard/users');
-            return { message: `Successfully added ${role}: ${name}.` };
+            return { message: `Successfully added ${role}: ${name}.`, userId: docRef.id };
         }
     } catch (e) {
         console.error('Error adding/updating user: ', e);
@@ -188,8 +156,7 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
 }
 
 export async function addStudentRoleToUser(userId: string): Promise<UserState> {
-    const adminApp = initializeAdminApp();
-    const db = adminApp.firestore();
+    const db = await getAdminDb();
     try {
         const userRef = db.collection('users').doc(userId);
         const userSnap = await userRef.get();
@@ -202,7 +169,8 @@ export async function addStudentRoleToUser(userId: string): Promise<UserState> {
 
         await userRef.update({
             roles: admin.firestore.FieldValue.arrayUnion('student'),
-            studentNumber: newNumber
+            studentNumber: newNumber,
+            authCode: Math.random().toString(36).substring(2, 8).toUpperCase()
         });
 
         revalidatePath('/admin/dashboard/users');
@@ -213,8 +181,7 @@ export async function addStudentRoleToUser(userId: string): Promise<UserState> {
 }
 
 export async function addEmployeeRoleToUser(userId: string): Promise<UserState> {
-    const adminApp = initializeAdminApp();
-    const db = adminApp.firestore();
+    const db = await getAdminDb();
     try {
         const userRef = db.collection('users').doc(userId);
         const year = new Date().getFullYear();
@@ -236,9 +203,8 @@ export async function addEmployeeRoleToUser(userId: string): Promise<UserState> 
 
 export async function deleteSelectedStudents(studentIds: string[]): Promise<{ message?: string; error?: string }> {
     if (!studentIds || studentIds.length === 0) return { error: "No students selected." };
-    const adminApp = initializeAdminApp();
-    const db = adminApp.firestore();
-    const auth = adminApp.auth();
+    const db = await getAdminDb();
+    const auth = await getAdminAuth();
 
     try {
         for (const id of studentIds) {
@@ -250,7 +216,8 @@ export async function deleteSelectedStudents(studentIds: string[]): Promise<{ me
                 if (otherRoles.length > 0) {
                     await userRef.update({
                         roles: admin.firestore.FieldValue.arrayRemove('student'),
-                        studentNumber: admin.firestore.FieldValue.delete()
+                        studentNumber: admin.firestore.FieldValue.delete(),
+                        authCode: admin.firestore.FieldValue.delete()
                     });
                 } else {
                     const uids = userData.authUids || [id];
@@ -294,10 +261,9 @@ export type UserData = {
 };
 
 export async function getUsers(): Promise<UserData[]> {
-    const adminApp = initializeAdminApp();
-    if (adminApp.apps.length === 0) return [];
     try {
-        const usersSnapshot = await adminApp.firestore().collection('users').get();
+        const db = await getAdminDb();
+        const usersSnapshot = await db.collection('users').get();
         return usersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as UserData));
     } catch (e) {
         console.error("Error fetching users via Admin SDK:", e);
@@ -306,10 +272,9 @@ export async function getUsers(): Promise<UserData[]> {
 }
 
 export async function getAdminUser(): Promise<UserData | null> {
-    const adminApp = initializeAdminApp();
-    if (adminApp.apps.length === 0) return null;
     try {
-        const snap = await adminApp.firestore().collection('users').where('roles', 'array-contains', 'admin').limit(1).get();
+        const db = await getAdminDb();
+        const snap = await db.collection('users').where('roles', 'array-contains', 'admin').limit(1).get();
         return snap.empty ? null : { id: snap.docs[0].id, ...snap.docs[0].data() } as UserData;
     } catch (e) {
         return null;
@@ -322,14 +287,15 @@ export async function logout() {
 }
 
 export async function deleteGeneralUser(userId: string): Promise<{ message?: string; error?: string }> {
-    const adminApp = initializeAdminApp();
     try {
-        const userRef = adminApp.firestore().collection('users').doc(userId);
+        const db = await getAdminDb();
+        const auth = await getAdminAuth();
+        const userRef = db.collection('users').doc(userId);
         const userSnap = await userRef.get();
         if (!userSnap.exists) return { error: 'User not found.' };
         const userData = userSnap.data()!;
         const uids = userData.authUids || [userId];
-        for (const uid of uids) { try { await adminApp.auth().deleteUser(uid); } catch(e) {} }
+        for (const uid of uids) { try { await auth.deleteUser(uid); } catch(e) {} }
         await userRef.delete();
         revalidatePath('/admin/dashboard/users');
         return { message: 'User deleted.' };
@@ -338,41 +304,14 @@ export async function deleteGeneralUser(userId: string): Promise<{ message?: str
     }
 }
 
-export type ClassEnrollmentStats = {
-    name: string;
-    grade: string;
-    startDate: string;
-    endDate: string;
-    enrolled: number;
-    available: number;
-};
-
-export type YearlyEnrollment = {
-    year: string;
-    E?: number;
-    D?: number;
-    C?: number;
-    B?: number;
-    A?: number;
-    AR?: number;
-    Other?: number;
-};
-
-export type AppRatingSummary = {
-    criterionId: string;
-    name: string;
-    average: number;
-    count: number;
-}
-
 export type DashboardStats = {
     totalStudents: number;
     totalEmployees: number;
     totalCourses: number;
     activeClasses: number;
-    classEnrollment: ClassEnrollmentStats[];
-    yearlyEnrollmentByGrade: YearlyEnrollment[];
-    appRatings: AppRatingSummary[];
+    classEnrollment: any[];
+    yearlyEnrollmentByGrade: any[];
+    appRatings: any[];
 };
 
 export async function getDashboardStats(): Promise<DashboardStats> {
@@ -389,8 +328,8 @@ export async function getDashboardStats(): Promise<DashboardStats> {
         const totalEmployees = allUsers.filter(u => u.roles.includes('employee')).length;
         const totalCourses = courses.length;
 
-        const classEnrollment: ClassEnrollmentStats[] = [];
-        const yearlyEnrollmentMap = new Map<string, YearlyEnrollment>();
+        const classEnrollment: any[] = [];
+        const yearlyEnrollmentMap = new Map<string, any>();
 
 
         const activeClasses = classes.filter(c => {
@@ -406,10 +345,9 @@ export async function getDashboardStats(): Promise<DashboardStats> {
                 available: available,
             });
 
-            // Process yearly enrollment data
             const startDate = parseISO(c.startDate);
             const yearKey = format(startDate, 'yyyy');
-            const grade = (c.courseCode || 'Other') as keyof Omit<YearlyEnrollment, 'year'>;
+            const grade = (c.courseCode || 'Other');
 
             if (!yearlyEnrollmentMap.has(yearKey)) {
                 yearlyEnrollmentMap.set(yearKey, { year: yearKey });
@@ -417,7 +355,6 @@ export async function getDashboardStats(): Promise<DashboardStats> {
             const yearData = yearlyEnrollmentMap.get(yearKey)!;
             yearData[grade] = (yearData[grade] || 0) + enrolled;
 
-            // Determine if class is active
             const now = new Date();
             if (!c.startDate || !c.endDate) return false;
             const start = parseISO(c.startDate);
@@ -425,21 +362,11 @@ export async function getDashboardStats(): Promise<DashboardStats> {
             return !isBefore(now, start) && !isAfter(now, end);
         }).length;
         
-        const gradeOrder = ['E', 'D', 'C', 'B', 'A', 'AR'];
-        classEnrollment.sort((a, b) => {
-            const indexA = gradeOrder.indexOf(a.grade);
-            const indexB = gradeOrder.indexOf(b.grade);
-            if (indexA === -1) return 1;
-            if (indexB === -1) return -1;
-            if (indexA !== indexB) return indexA - indexB;
-            return a.name.localeCompare(b.name);
-        });
-
         const yearlyEnrollmentByGrade = Array.from(yearlyEnrollmentMap.values()).sort((a, b) => {
             return a.year.localeCompare(b.year);
         });
         
-        const appRatings: AppRatingSummary[] = ratingCriteria.map(criterion => {
+        const appRatings = ratingCriteria.map(criterion => {
             const ratingData = ratingsByCriterion[criterion.id];
             const average = ratingData ? ratingData.total / ratingData.count : 0;
             const count = ratingData ? ratingData.count : 0;

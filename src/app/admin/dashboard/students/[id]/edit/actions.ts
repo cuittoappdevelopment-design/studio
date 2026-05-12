@@ -1,13 +1,10 @@
-
-
 'use server';
 
 import { z } from 'zod';
-import { firestore } from '@/lib/firebase';
-import { doc, getDoc, updateDoc, collection, query, where, getDocs } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
 import type { UserData } from '@/app/admin/dashboard/actions';
 import { logAction } from '@/lib/logger';
+import { getAdminDb } from '@/lib/firebase-admin';
 
 const StudentUpdateSchema = z.object({
   id: z.string(),
@@ -36,15 +33,14 @@ export type StudentUpdateState = {
 
 export async function getStudentById(id: string): Promise<UserData | null> {
     try {
-        const userRef = doc(firestore, 'users', id);
-        const docSnap = await getDoc(userRef);
+        const db = await getAdminDb();
+        const docSnap = await db.collection('users').doc(id).get();
 
-        if (!docSnap.exists()) {
-            console.warn(`No user found with id: ${id}`);
+        if (!docSnap.exists) {
             return null;
         }
 
-        const data = docSnap.data();
+        const data = docSnap.data()!;
         
         return {
             id: docSnap.id,
@@ -87,33 +83,30 @@ export async function updateStudent(prevState: StudentUpdateState, formData: For
     const name = `${firstName} ${surname}`;
 
     try {
-        const usersRef = collection(firestore, 'users');
+        const db = await getAdminDb();
+        const usersRef = db.collection('users');
 
         // Check for email uniqueness
-        const emailQuery = query(usersRef, where('email', '==', email));
-        const emailSnapshot = await getDocs(emailQuery);
+        const emailSnapshot = await usersRef.where('email', '==', email).limit(1).get();
         if (!emailSnapshot.empty && emailSnapshot.docs[0].id !== id) {
             return { error: 'This email address is already in use by another user.' };
         }
 
         // Check for identity number uniqueness
-        const idQuery = query(usersRef, where('identityNumber', '==', identityNumber));
-        const idSnapshot = await getDocs(idQuery);
+        const idSnapshot = await usersRef.where('identityNumber', '==', identityNumber).limit(1).get();
         if (!idSnapshot.empty && idSnapshot.docs[0].id !== id) {
             return { error: 'This identity number is already in use by another user.' };
         }
         
         // Check for PSIRA number uniqueness
         if (psiraNumber && psiraNumber.trim().toLowerCase() !== 'pending') {
-            const psiraQuery = query(usersRef, where('psiraNumber', '==', psiraNumber));
-            const psiraSnapshot = await getDocs(psiraQuery);
+            const psiraSnapshot = await usersRef.where('psiraNumber', '==', psiraNumber).limit(1).get();
             if (!psiraSnapshot.empty && psiraSnapshot.docs[0].id !== id) {
                 return { error: 'This PSIRA number is already registered to another user.' };
             }
         }
 
-        const userRef = doc(firestore, 'users', id);
-        await updateDoc(userRef, {
+        await usersRef.doc(id).update({
             name,
             firstName,
             surname,
@@ -136,9 +129,6 @@ export async function updateStudent(prevState: StudentUpdateState, formData: For
         return { message: 'Student details updated successfully.' };
     } catch (e) {
         console.error('Error updating student:', e);
-         if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
-            return { error: 'Database permission denied. Please check your Firestore security rules.' };
-        }
         return { error: 'An unexpected error occurred while updating the student.' };
     }
 }

@@ -1,9 +1,8 @@
-
 'use server';
 
 import { z } from 'zod';
-import { firestore } from '@/lib/firebase';
-import { collection, getDocs, doc, query, where, Timestamp, updateDoc, arrayUnion, getDoc, addDoc, serverTimestamp } from 'firebase/firestore';
+import { getAdminDb } from '@/lib/firebase-admin';
+import * as admin from 'firebase-admin';
 import { revalidatePath } from 'next/cache';
 
 export type Message = {
@@ -26,14 +25,15 @@ export type MessageThread = {
 
 export async function getMessageThreadsForUser(userId: string): Promise<MessageThread[]> {
   try {
-    const threadsRef = collection(firestore, 'contactMessages');
-    const q = query(threadsRef, where('participantIds', 'array-contains', userId));
-    const threadsSnapshot = await getDocs(q);
+    const db = await getAdminDb();
+    const threadsSnapshot = await db.collection('contactMessages')
+      .where('participantIds', 'array-contains', userId)
+      .get();
 
     const threads = threadsSnapshot.docs.map(doc => {
       const data = doc.data();
-      const createdAt = data.createdAt instanceof Timestamp ? data.createdAt.toDate().toISOString() : new Date().toISOString();
-      const lastReplyAt = data.lastReplyAt instanceof Timestamp ? data.lastReplyAt.toDate().toISOString() : new Date().toISOString();
+      const createdAt = data.createdAt instanceof admin.firestore.Timestamp ? data.createdAt.toDate().toISOString() : new Date().toISOString();
+      const lastReplyAt = data.lastReplyAt instanceof admin.firestore.Timestamp ? data.lastReplyAt.toDate().toISOString() : new Date().toISOString();
       return {
         id: doc.id,
         ...data,
@@ -54,18 +54,19 @@ export async function getMessageThreadsForUser(userId: string): Promise<MessageT
 
 export async function getMessageThreadById(threadId: string, userId: string): Promise<MessageThread | null> {
     try {
-        const threadRef = doc(firestore, 'contactMessages', threadId);
-        const threadSnap = await getDoc(threadRef);
-        if (!threadSnap.exists() || !threadSnap.data()?.participantIds.includes(userId)) {
-            return null; // Not found or not a participant
+        const db = await getAdminDb();
+        const threadDoc = await db.collection('contactMessages').doc(threadId).get();
+
+        if (!threadDoc.exists || !threadDoc.data()?.participantIds.includes(userId)) {
+            return null;
         }
         
-        const data = threadSnap.data();
-        const createdAt = data.createdAt instanceof Timestamp ? data.createdAt.toDate().toISOString() : new Date().toISOString();
-        const lastReplyAt = data.lastReplyAt instanceof Timestamp ? data.lastReplyAt.toDate().toISOString() : new Date().toISOString();
+        const data = threadDoc.data()!;
+        const createdAt = data.createdAt instanceof admin.firestore.Timestamp ? data.createdAt.toDate().toISOString() : new Date().toISOString();
+        const lastReplyAt = data.lastReplyAt instanceof admin.firestore.Timestamp ? data.lastReplyAt.toDate().toISOString() : new Date().toISOString();
 
         return {
-            id: threadSnap.id,
+            id: threadDoc.id,
             ...data,
             createdAt,
             lastReplyAt,
@@ -95,7 +96,8 @@ export async function addReplyToThread(threadId: string, prevState: any, formDat
     }
 
     try {
-        const threadRef = doc(firestore, 'contactMessages', threadId);
+        const db = await getAdminDb();
+        const threadRef = db.collection('contactMessages').doc(threadId);
         const newReply: Message = {
             senderId: validatedFields.data.senderId,
             senderName: validatedFields.data.senderName,
@@ -103,9 +105,9 @@ export async function addReplyToThread(threadId: string, prevState: any, formDat
             createdAt: new Date().toISOString(),
         };
 
-        await updateDoc(threadRef, {
-            messages: arrayUnion(newReply),
-            lastReplyAt: new Date().toISOString(),
+        await threadRef.update({
+            messages: admin.firestore.FieldValue.arrayUnion(newReply),
+            lastReplyAt: admin.firestore.FieldValue.serverTimestamp(),
             isRead: false,
         });
 
@@ -136,6 +138,7 @@ export async function createMessageThread(prevState: any, formData: FormData) {
   const { subject, message, userId, userName } = validatedFields.data;
 
   try {
+    const db = await getAdminDb();
     const newThread = {
       participantIds: [userId, 'admin_support'],
       participantNames: {
@@ -151,15 +154,15 @@ export async function createMessageThread(prevState: any, formData: FormData) {
           createdAt: new Date().toISOString(),
         },
       ],
-      createdAt: serverTimestamp(),
-      lastReplyAt: serverTimestamp(),
+      createdAt: admin.firestore.FieldValue.serverTimestamp(),
+      lastReplyAt: admin.firestore.FieldValue.serverTimestamp(),
       isRead: false,
     };
 
-    await addDoc(collection(firestore, 'contactMessages'), newThread);
+    const docRef = await db.collection('contactMessages').add(newThread);
     
     revalidatePath('/dashboard/messages');
-    return { message: 'Your message has been sent successfully.' };
+    return { message: 'Your message has been sent successfully.', threadId: docRef.id };
   } catch (e) {
     console.error('Error creating new message thread:', e);
     return { error: 'An unexpected error occurred while sending your message.' };

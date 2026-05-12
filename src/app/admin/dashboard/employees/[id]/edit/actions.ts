@@ -1,11 +1,10 @@
 'use server';
 
 import { z } from 'zod';
-import { firestore } from '@/lib/firebase';
-import { doc, getDoc, updateDoc } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
 import type { UserData } from '@/app/admin/dashboard/actions';
 import { logAction } from '@/lib/logger';
+import { getAdminDb } from '@/lib/firebase-admin';
 
 const EmployeeUpdateSchema = z.object({
   id: z.string(),
@@ -43,15 +42,14 @@ export type EmployeeUpdateState = {
 
 export async function getEmployeeById(id: string): Promise<UserData | null> {
     try {
-        const userRef = doc(firestore, 'users', id);
-        const docSnap = await getDoc(userRef);
+        const db = await getAdminDb();
+        const docSnap = await db.collection('users').doc(id).get();
 
-        if (!docSnap.exists() || !docSnap.data().roles?.includes('employee')) {
-            console.warn(`No employee found with id: ${id}`);
+        if (!docSnap.exists || !docSnap.data()?.roles?.includes('employee')) {
             return null;
         }
 
-        const data = docSnap.data();
+        const data = docSnap.data()!;
         
         return {
             id: docSnap.id,
@@ -103,14 +101,15 @@ export async function updateEmployee(prevState: EmployeeUpdateState, formData: F
     const name = `${firstName} ${surname}`;
 
     try {
-        const userRef = doc(firestore, 'users', id);
-        const userSnap = await getDoc(userRef);
+        const db = await getAdminDb();
+        const userRef = db.collection('users').doc(id);
+        const userSnap = await userRef.get();
 
-        if (!userSnap.exists()) {
+        if (!userSnap.exists) {
             return { error: 'User not found.' };
         }
         
-        const existingRoles: string[] = userSnap.data().roles || [];
+        const existingRoles: string[] = userSnap.data()?.roles || [];
         const adminRoles = new Set(['admin', 'supervisor', 'admin_clerk']);
         
         // Filter out existing admin roles to start fresh based on form input
@@ -123,7 +122,7 @@ export async function updateEmployee(prevState: EmployeeUpdateState, formData: F
         // Ensure no duplicates
         newRoles = [...new Set(newRoles)];
 
-        await updateDoc(userRef, {
+        await userRef.update({
             name,
             firstName,
             surname,
@@ -153,9 +152,6 @@ export async function updateEmployee(prevState: EmployeeUpdateState, formData: F
         return { message: 'Employee details and roles updated successfully.' };
     } catch (e) {
         console.error('Error updating employee:', e);
-         if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
-            return { error: 'Database permission denied. Please check your Firestore security rules.' };
-        }
         return { error: 'An unexpected error occurred while updating the employee.' };
     }
 }

@@ -1,9 +1,9 @@
 'use server';
 
 import { z } from 'zod';
-import { firestore } from '@/lib/firebase';
-import { collection, addDoc, getDocs, doc, getDoc, writeBatch, updateDoc, deleteDoc } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
+import * as admin from 'firebase-admin';
+import { getAdminDb } from '@/lib/firebase-admin';
 
 const MasterAssignmentSchema = z.object({
   name: z.string().min(1, 'Assignment name is required.'),
@@ -42,18 +42,17 @@ export async function addAssignment(prevState: AssignmentAddState, formData: For
     }
 
     try {
+        const db = await getAdminDb();
+
         const assignmentData = {
             ...validatedFields.data,
             createdAt: new Date().toISOString(),
         };
-        await addDoc(collection(firestore, 'assignments'), assignmentData);
+        await db.collection('assignments').add(assignmentData);
         revalidatePath('/admin/dashboard/assignments');
         return { message: 'Assignment added successfully.' };
     } catch (e) {
         console.error('Error adding assignment:', e);
-        if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
-            return { error: 'Database permission denied. Please check your Firestore security rules.' };
-        }
         return { error: 'An unexpected error occurred while adding the assignment.' };
     }
 }
@@ -92,8 +91,9 @@ export async function updateAssignment(prevState: AssignmentUpdateState, formDat
     const { id, name, description } = validatedFields.data;
 
     try {
-        const assignmentRef = doc(firestore, 'assignments', id);
-        await updateDoc(assignmentRef, {
+        const db = await getAdminDb();
+
+        await db.collection('assignments').doc(id).update({
             name,
             description,
         });
@@ -105,54 +105,18 @@ export async function updateAssignment(prevState: AssignmentUpdateState, formDat
 
     } catch (e) {
         console.error('Error updating assignment:', e);
-        if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
-            return { error: 'Database permission denied. Please check your Firestore security rules.' };
-        }
         return { error: 'An unexpected error occurred while updating the assignment.' };
-    }
-}
-
-
-const assignmentsToSeed = [
-  { name: 'Final Assessment', description: 'Comprehensive final evaluation.' },
-  { name: 'Practical Assessment', description: 'Hands-on practical skills test.' },
-  { name: 'Class Test 1', description: 'First scheduled class test.' },
-  { name: 'Class Test 2', description: 'Second scheduled class test.' },
-  { name: 'Class Test 3', description: 'Third scheduled class test.' },
-];
-
-export async function seedAssignments() {
-    try {
-        const assignmentsRef = collection(firestore, 'assignments');
-        const batch = writeBatch(firestore);
-
-        const now = new Date().toISOString();
-        assignmentsToSeed.forEach(assignmentData => {
-            const docRef = doc(assignmentsRef); // Automatically generate new ID
-            batch.set(docRef, { ...assignmentData, createdAt: now });
-        });
-
-        await batch.commit();
-        console.log('Successfully seeded assignments.');
-        revalidatePath('/admin/dashboard/assignments');
-        return { success: true };
-    } catch (e) {
-        console.error('Error seeding assignments:', e);
-        return { success: false, error: 'Failed to seed assignments.' };
     }
 }
 
 export async function getAssignments(): Promise<MasterAssignment[]> {
     try {
-        const assignmentsSnapshot = await getDocs(collection(firestore, 'assignments'));
-        if (assignmentsSnapshot.empty) {
-            return [];
-        }
-        const assignmentsList = assignmentsSnapshot.docs.map(doc => ({
+        const db = await getAdminDb();
+        const snapshot = await db.collection('assignments').get();
+        return snapshot.docs.map(doc => ({
             id: doc.id,
             ...doc.data()
-        }));
-        return assignmentsList as MasterAssignment[];
+        })) as MasterAssignment[];
     } catch (e) {
         console.error('Error fetching assignments:', e);
         return [];
@@ -161,14 +125,10 @@ export async function getAssignments(): Promise<MasterAssignment[]> {
 
 export async function getAssignmentById(id: string): Promise<MasterAssignment | null> {
     try {
-        const assignmentRef = doc(firestore, 'assignments', id);
-        const docSnap = await getDoc(assignmentRef);
-
-        if (docSnap.exists()) {
-            return {
-                id: docSnap.id,
-                ...docSnap.data()
-            } as MasterAssignment;
+        const db = await getAdminDb();
+        const doc = await db.collection('assignments').doc(id).get();
+        if (doc.exists) {
+            return { id: doc.id, ...doc.data() } as MasterAssignment;
         }
         return null;
     } catch (e) {
@@ -188,11 +148,9 @@ export async function deleteAssignment(assignmentId: string): Promise<Assignment
     }
 
     try {
-        const assignmentRef = doc(firestore, 'assignments', assignmentId);
-        
-        const coursesRef = collection(firestore, 'courses');
-        const coursesSnapshot = await getDocs(coursesRef);
+        const db = await getAdminDb();
 
+        const coursesSnapshot = await db.collection('courses').get();
         let isAssignmentInUse = false;
         for (const courseDoc of coursesSnapshot.docs) {
             const courseData = courseDoc.data();
@@ -207,16 +165,39 @@ export async function deleteAssignment(assignmentId: string): Promise<Assignment
             return { error: 'This assignment is in use by at least one course and cannot be deleted.' };
         }
 
-        await deleteDoc(assignmentRef);
-
+        await db.collection('assignments').doc(assignmentId).delete();
         revalidatePath('/admin/dashboard/assignments');
         return { message: 'Assignment deleted successfully.' };
-
     } catch (e) {
         console.error('Error deleting assignment:', e);
-        if (e instanceof Error && (e.message.includes('permission-denied') || e.message.includes('insufficient permissions'))) {
-            return { error: 'Database permission denied. Please check your Firestore security rules.' };
-        }
         return { error: 'An unexpected error occurred while deleting the assignment.' };
+    }
+}
+
+export async function seedAssignments() {
+    try {
+        const db = await getAdminDb();
+        const batch = db.batch();
+        const now = new Date().toISOString();
+
+        const assignmentsToSeed = [
+            { name: 'Final Assessment', description: 'Comprehensive final evaluation.' },
+            { name: 'Practical Assessment', description: 'Hands-on practical skills test.' },
+            { name: 'Class Test 1', description: 'First scheduled class test.' },
+            { name: 'Class Test 2', description: 'Second scheduled class test.' },
+            { name: 'Class Test 3', description: 'Third scheduled class test.' },
+        ];
+
+        assignmentsToSeed.forEach(assignmentData => {
+            const docRef = db.collection('assignments').doc();
+            batch.set(docRef, { ...assignmentData, createdAt: now });
+        });
+
+        await batch.commit();
+        revalidatePath('/admin/dashboard/assignments');
+        return { success: true };
+    } catch (e) {
+        console.error('Error seeding assignments:', e);
+        return { success: false, error: 'Failed to seed assignments.' };
     }
 }

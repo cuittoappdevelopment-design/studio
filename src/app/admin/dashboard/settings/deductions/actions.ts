@@ -1,18 +1,8 @@
 'use server';
 
 import { z } from 'zod';
-import { firestore } from '@/lib/firebase';
-import { collection, addDoc, getDocs, doc, getDoc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
-import * as admin from 'firebase-admin';
-
-function initializeAdminApp() {
-    if (admin.apps.length === 0) {
-        const sa = process.env.FIREBASE_SERVICE_ACCOUNT;
-        if (sa) admin.initializeApp({ credential: admin.credential.cert(JSON.parse(sa)) });
-    }
-    return admin;
-}
+import { getAdminDb } from '@/lib/firebase-admin';
 
 const DeductionSchema = z.object({
   name: z.string().min(1, 'Deduction name is required.'),
@@ -45,8 +35,7 @@ export async function addDeduction(prevState: DeductionActionState, formData: Fo
     const { name, amount, validFrom } = validatedFields.data;
 
     try {
-        const admin = initializeAdminApp();
-        const db = admin.firestore();
+        const db = await getAdminDb();
 
         await db.collection('masterDeductions').add({
             name,
@@ -59,7 +48,7 @@ export async function addDeduction(prevState: DeductionActionState, formData: Fo
         return { message: `New deduction "${name}" has been added.` };
     } catch (e) {
         console.error('Error adding deduction:', e);
-        return { error: 'An unexpected error occurred.' };
+        return { error: 'An unexpected error occurred while adding deduction.' };
     }
 }
 
@@ -71,8 +60,7 @@ export async function updateDeduction(deductionId: string, prevState: DeductionA
     }
 
     try {
-        const admin = initializeAdminApp();
-        const db = admin.firestore();
+        const db = await getAdminDb();
 
         await db.collection('masterDeductions').doc(deductionId).update(validatedFields.data);
 
@@ -81,14 +69,15 @@ export async function updateDeduction(deductionId: string, prevState: DeductionA
         return { message: 'Deduction updated successfully.' };
     } catch (e) {
         console.error('Error updating deduction:', e);
-        return { error: 'An unexpected error occurred.' };
+        return { error: 'An unexpected error occurred while updating deduction.' };
     }
 }
 
 export async function getDeductions(): Promise<MasterDeduction[]> {
     try {
-        const deductionsSnapshot = await getDocs(collection(firestore, 'masterDeductions'));
-        const deductionsList = deductionsSnapshot.docs.map(doc => ({
+        const db = await getAdminDb();
+        const snapshot = await db.collection('masterDeductions').get();
+        const deductionsList = snapshot.docs.map(doc => ({
             id: doc.id,
             ...doc.data()
         } as MasterDeduction));
@@ -102,9 +91,9 @@ export async function getDeductions(): Promise<MasterDeduction[]> {
 
 export async function getDeductionById(id: string): Promise<MasterDeduction | null> {
     try {
-        const deductionRef = doc(firestore, 'masterDeductions', id);
-        const docSnap = await getDoc(deductionRef);
-        return docSnap.exists() ? { id: docSnap.id, ...docSnap.data() } as MasterDeduction : null;
+        const db = await getAdminDb();
+        const docSnap = await db.collection('masterDeductions').doc(id).get();
+        return docSnap.exists ? { id: docSnap.id, ...docSnap.data() } as MasterDeduction : null;
     } catch (e) {
         console.error('Error fetching deduction by ID:', e);
         return null;
@@ -113,13 +102,12 @@ export async function getDeductionById(id: string): Promise<MasterDeduction | nu
 
 export async function deleteDeduction(deductionId: string): Promise<{ error?: string; message?: string }> {
     try {
-        const admin = initializeAdminApp();
-        const db = admin.firestore();
+        const db = await getAdminDb();
         await db.collection('masterDeductions').doc(deductionId).delete();
         revalidatePath('/admin/dashboard/settings/deductions');
         return { message: 'Deduction deleted successfully.' };
     } catch (e) {
         console.error('Error deleting deduction:', e);
-        return { error: 'An unexpected error occurred.' };
+        return { error: 'An unexpected error occurred while deleting deduction.' };
     }
 }

@@ -1,9 +1,7 @@
-
 'use server';
 
 import { z } from 'zod';
-import { firestore } from '@/lib/firebase';
-import { collection, addDoc, getDocs, doc, deleteDoc, orderBy, query } from 'firebase/firestore';
+import { getAdminDb } from '@/lib/firebase-admin';
 import { revalidatePath } from 'next/cache';
 
 const DocumentSchema = z.object({
@@ -38,8 +36,6 @@ export async function addSampleDocument(prevState: DocumentActionState, formData
     };
   }
 
-  // We'll store the file as a Base64 data URI in Firestore.
-  // This is suitable for smaller files like images/scans. For larger files, Firebase Storage would be better.
   let fileDataUri: string;
   try {
     const buffer = await file.arrayBuffer();
@@ -60,12 +56,13 @@ export async function addSampleDocument(prevState: DocumentActionState, formData
   }
 
   try {
+    const db = await getAdminDb();
     const documentData = {
       name: validatedFields.data.name,
       fileDataUri: validatedFields.data.fileDataUri,
       createdAt: new Date().toISOString(),
     };
-    await addDoc(collection(firestore, 'sampleDocuments'), documentData);
+    await db.collection('sampleDocuments').add(documentData);
 
     revalidatePath('/admin/dashboard/reports/sample-documents');
     return { message: 'Document added successfully.' };
@@ -77,20 +74,18 @@ export async function addSampleDocument(prevState: DocumentActionState, formData
 
 export async function getSampleDocuments(): Promise<SampleDocument[]> {
   try {
-    const documentsRef = collection(firestore, 'sampleDocuments');
-    const q = query(documentsRef, orderBy('createdAt', 'desc'));
-    const documentsSnapshot = await getDocs(q);
+    const db = await getAdminDb();
+    const documentsSnapshot = await db.collection('sampleDocuments').orderBy('createdAt', 'desc').get();
     
     if (documentsSnapshot.empty) {
       return [];
     }
 
-    const documentsList = documentsSnapshot.docs.map(doc => ({
+    return documentsSnapshot.docs.map(doc => ({
       id: doc.id,
       ...doc.data()
     })) as SampleDocument[];
     
-    return documentsList;
   } catch (e) {
     console.error('Error fetching documents:', e);
     return [];
@@ -102,11 +97,12 @@ export async function deleteSampleDocument(docId: string): Promise<{ error?: str
     if (!docId) {
       return { error: 'Document ID is missing.' };
     }
-    await deleteDoc(doc(firestore, 'sampleDocuments', docId));
+    const db = await getAdminDb();
+    await db.collection('sampleDocuments').doc(docId).delete();
     revalidatePath('/admin/dashboard/reports/sample-documents');
     return {};
   } catch (e) {
     console.error('Error deleting document:', e);
-    return { error: 'An unexpected error occurred.' };
+    return { error: 'An unexpected error occurred while deleting document.' };
   }
 }

@@ -1,9 +1,7 @@
-
 'use server';
 
 import { z } from 'zod';
-import { firestore } from '@/lib/firebase';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { getAdminDb } from '@/lib/firebase-admin';
 import { revalidatePath } from 'next/cache';
 
 const MessagingSettingsSchema = z.object({
@@ -18,14 +16,20 @@ export type MessagingSettingsState = {
 };
 
 export async function getMessagingSettings(): Promise<MessagingSettings> {
-  const settingsRef = doc(firestore, 'settings', 'messaging');
-  const docSnap = await getDoc(settingsRef);
+  try {
+    const db = await getAdminDb();
+    const docSnap = await db.collection('settings').doc('messaging').get();
 
-  if (docSnap.exists() && MessagingSettingsSchema.safeParse(docSnap.data()).success) {
-    return docSnap.data() as MessagingSettings;
+    if (docSnap.exists) {
+        const data = docSnap.data();
+        if (MessagingSettingsSchema.safeParse(data).success) {
+            return data as MessagingSettings;
+        }
+    }
+  } catch (e) {
+    console.error("Error fetching messaging settings:", e);
   }
   
-  // Default to 'enabled' if not set
   return { status: 'enabled' };
 }
 
@@ -42,10 +46,9 @@ export async function updateMessagingSettings(
   }
 
   try {
-    const settingsRef = doc(firestore, 'settings', 'messaging');
-    await setDoc(settingsRef, validatedFields.data, { merge: true });
+    const db = await getAdminDb();
+    await db.collection('settings').doc('messaging').set(validatedFields.data, { merge: true });
 
-    revalidatePath('/admin/dashboard/settings/messaging');
     revalidatePath('/admin/dashboard', 'layout');
     revalidatePath('/dashboard', 'layout');
     

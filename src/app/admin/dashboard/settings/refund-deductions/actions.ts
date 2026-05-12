@@ -1,19 +1,10 @@
 'use server';
 
 import { z } from 'zod';
-import { firestore } from '@/lib/firebase';
-import { collection, addDoc, getDocs, doc, getDoc, updateDoc } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
-import { parseISO } from 'date-fns';
 import * as admin from 'firebase-admin';
-
-function initializeAdminApp() {
-    if (admin.apps.length === 0) {
-        const sa = process.env.FIREBASE_SERVICE_ACCOUNT;
-        if (sa) admin.initializeApp({ credential: admin.credential.cert(JSON.parse(sa)) });
-    }
-    return admin;
-}
+import { parseISO } from 'date-fns';
+import { getAdminDb } from '@/lib/firebase-admin';
 
 const RefundDeductionSchema = z.object({
   percentage: z.coerce.number().min(0).max(100),
@@ -44,8 +35,7 @@ export async function addRefundDeduction(prevState: RefundDeductionActionState, 
     }
     
     try {
-        const admin = initializeAdminApp();
-        const db = admin.firestore();
+        const db = await getAdminDb();
 
         await db.collection('refundDeductions').add({
             ...validatedFields.data,
@@ -68,8 +58,7 @@ export async function updateRefundDeduction(deductionId: string, prevState: Refu
     }
 
     try {
-        const admin = initializeAdminApp();
-        const db = admin.firestore();
+        const db = await getAdminDb();
 
         await db.collection('refundDeductions').doc(deductionId).update(validatedFields.data);
 
@@ -85,10 +74,10 @@ export async function updateRefundDeduction(deductionId: string, prevState: Refu
 
 export async function getRefundDeductions(): Promise<RefundDeduction[]> {
     try {
-        const deductionsRef = collection(firestore, 'refundDeductions');
-        const deductionsSnapshot = await getDocs(deductionsRef);
+        const db = await getAdminDb();
+        const snapshot = await db.collection('refundDeductions').get();
 
-        const deductionsList = deductionsSnapshot.docs.map(doc => ({
+        const deductionsList = snapshot.docs.map(doc => ({
             id: doc.id,
             ...doc.data(),
         } as RefundDeduction));
@@ -116,9 +105,9 @@ export async function getCurrentRefundDeduction(): Promise<RefundDeduction | nul
 
 export async function getRefundDeductionById(deductionId: string): Promise<RefundDeduction | null> {
     try {
-        const deductionRef = doc(firestore, 'refundDeductions', deductionId);
-        const docSnap = await getDoc(deductionRef);
-        return docSnap.exists() ? { id: docSnap.id, ...docSnap.data() } as RefundDeduction : null;
+        const db = await getAdminDb();
+        const docSnap = await db.collection('refundDeductions').doc(deductionId).get();
+        return docSnap.exists ? { id: docSnap.id, ...docSnap.data() } as RefundDeduction : null;
     } catch (e) {
         console.error('Error fetching refund deduction by ID:', e);
         return null;

@@ -1,32 +1,10 @@
 'use server';
 
 import { z } from 'zod';
-import { firestore } from '@/lib/firebase';
-import { collection, addDoc, getDocs, query, where, doc, getDoc, updateDoc } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
 import { parseISO } from 'date-fns';
 import { getCourses, type Course } from '../courses/actions';
-import * as admin from 'firebase-admin';
-
-function initializeAdminApp() {
-    if (admin.apps.length === 0) {
-        const serviceAccountString = process.env.FIREBASE_SERVICE_ACCOUNT;
-        if (!serviceAccountString) {
-            console.warn("FIREBASE_SERVICE_ACCOUNT is not set. Admin operations will fail.");
-            return admin;
-        }
-
-        try {
-            const serviceAccount = JSON.parse(serviceAccountString);
-            admin.initializeApp({
-                credential: admin.credential.cert(serviceAccount),
-            });
-        } catch (error) {
-            console.error('Firebase Admin initialization error:', error);
-        }
-    }
-    return admin;
-}
+import { getAdminDb } from '@/lib/firebase-admin';
 
 const CoursePriceSchema = z.object({
   price: z.coerce.number().positive('Price must be a positive number.'),
@@ -63,8 +41,7 @@ export async function addCoursePrice(courseId: string, prevState: CoursePriceAct
     const { price, validFrom } = validatedFields.data;
 
     try {
-        const adminApp = initializeAdminApp();
-        const db = adminApp.firestore();
+        const db = await getAdminDb();
 
         await db.collection('coursePrices').add({
             courseId,
@@ -78,7 +55,7 @@ export async function addCoursePrice(courseId: string, prevState: CoursePriceAct
         return { message: `New price has been successfully added.` };
     } catch (e) {
         console.error('Error adding course price:', e);
-        return { error: 'An unexpected error occurred.' };
+        return { error: 'An unexpected error occurred while adding the price.' };
     }
 }
 
@@ -95,8 +72,7 @@ export async function updateCoursePrice(priceId: string, prevState: CoursePriceA
     const { price, validFrom } = validatedFields.data;
 
     try {
-        const adminApp = initializeAdminApp();
-        const db = adminApp.firestore();
+        const db = await getAdminDb();
         
         const priceRef = db.collection('coursePrices').doc(priceId);
         const docSnap = await priceRef.get();
@@ -118,15 +94,14 @@ export async function updateCoursePrice(priceId: string, prevState: CoursePriceA
         return { message: 'Price updated successfully.' };
     } catch (e) {
         console.error('Error updating course price:', e);
-        return { error: 'An unexpected error occurred.' };
+        return { error: 'An unexpected error occurred while updating the price.' };
     }
 }
 
 export async function getPricesForCourse(courseId: string): Promise<CoursePrice[]> {
     try {
-        const pricesRef = collection(firestore, 'coursePrices');
-        const q = query(pricesRef, where('courseId', '==', courseId));
-        const pricesSnapshot = await getDocs(q);
+        const db = await getAdminDb();
+        const pricesSnapshot = await db.collection('coursePrices').where('courseId', '==', courseId).get();
 
         const pricesList = pricesSnapshot.docs.map(doc => ({
             id: doc.id,
@@ -143,9 +118,9 @@ export async function getPricesForCourse(courseId: string): Promise<CoursePrice[
 
 export async function getPriceById(priceId: string): Promise<CoursePrice | null> {
     try {
-        const priceRef = doc(firestore, 'coursePrices', priceId);
-        const docSnap = await getDoc(priceRef);
-        return docSnap.exists() ? { id: docSnap.id, ...docSnap.data() } as CoursePrice : null;
+        const db = await getAdminDb();
+        const docSnap = await db.collection('coursePrices').doc(priceId).get();
+        return docSnap.exists ? { id: docSnap.id, ...docSnap.data() } as CoursePrice : null;
     } catch (e) {
         console.error('Error fetching price by ID:', e);
         return null;
@@ -154,8 +129,9 @@ export async function getPriceById(priceId: string): Promise<CoursePrice | null>
 
 export async function getCoursesWithCurrentPrices(): Promise<CourseWithPrice[]> {
     try {
+        const db = await getAdminDb();
         const courses = await getCourses();
-        const pricesSnapshot = await getDocs(collection(firestore, 'coursePrices'));
+        const pricesSnapshot = await db.collection('coursePrices').get();
 
         const pricesByCourseId = new Map<string, CoursePrice[]>();
         pricesSnapshot.docs.forEach(doc => {

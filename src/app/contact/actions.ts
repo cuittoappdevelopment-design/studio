@@ -1,9 +1,8 @@
-
 'use server';
 
 import { z } from 'zod';
-import { firestore } from '@/lib/firebase';
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { getAdminDb } from '@/lib/firebase-admin';
+import * as admin from 'firebase-admin';
 
 const ContactSchema = z.object({
   firstName: z.string().min(1, 'First name is required.'),
@@ -32,13 +31,13 @@ export async function sendContactMessage(prevState: ContactState, formData: Form
   try {
     const { firstName, lastName, email, message } = validatedFields.data;
     const guestId = `guest_${email}`;
+    const db = await getAdminDb();
     
-    // 1. Save the message to Firestore in a new thread structure
-    await addDoc(collection(firestore, 'contactMessages'), {
-      participantIds: [guestId, 'admin'],
+    await db.collection('contactMessages').add({
+      participantIds: [guestId, 'admin_support'],
       participantNames: {
         [guestId]: `${firstName} ${lastName}`,
-        'admin': 'Admin Support',
+        'admin_support': 'Admin Support',
       },
       subject: `Inquiry from ${firstName} ${lastName}`,
       messages: [
@@ -49,14 +48,10 @@ export async function sendContactMessage(prevState: ContactState, formData: Form
           createdAt: new Date().toISOString(),
         }
       ],
-      createdAt: serverTimestamp(),
-      lastReplyAt: serverTimestamp(),
+      createdAt: admin.firestore.FieldValue.serverTimestamp(),
+      lastReplyAt: admin.firestore.FieldValue.serverTimestamp(),
       isRead: false,
     });
-    
-    // 2. Placeholder for sending an email response
-    // In a real app, integrate an email service here.
-    // console.log(`An email should be sent to ${email} confirming their message was received.`);
 
     return { message: 'Thank you for your message! We have received it and will get back to you shortly.' };
   } catch (e) {

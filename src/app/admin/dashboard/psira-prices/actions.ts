@@ -1,19 +1,8 @@
 'use server';
 
 import { z } from 'zod';
-import { firestore } from '@/lib/firebase';
-import { collection, addDoc, getDocs, doc, getDoc, updateDoc } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
-import { parseISO } from 'date-fns';
-import * as admin from 'firebase-admin';
-
-function initializeAdminApp() {
-    if (admin.apps.length === 0) {
-        const sa = process.env.FIREBASE_SERVICE_ACCOUNT;
-        if (sa) admin.initializeApp({ credential: admin.credential.cert(JSON.parse(sa)) });
-    }
-    return admin;
-}
+import { getAdminDb } from '@/lib/firebase-admin';
 
 const PsiraReportPriceSchema = z.object({
   price: z.coerce.number().positive('Price must be a positive number.'),
@@ -38,26 +27,22 @@ export async function addPsiraReportPrice(prevState: PsiraPriceActionState, form
     const validatedFields = PsiraReportPriceSchema.safeParse(Object.fromEntries(formData.entries()));
 
     if (!validatedFields.success) {
-        return { error: 'Invalid price data provided.', errors: validatedFields.error.flatten().fieldErrors };
+        return { error: 'Invalid data.', errors: validatedFields.error.flatten().fieldErrors };
     }
     
-    const { price, validFrom } = validatedFields.data;
-
     try {
-        const admin = initializeAdminApp();
-        const db = admin.firestore();
+        const db = await getAdminDb();
 
         await db.collection('psiraReportPrices').add({
-            price,
-            validFrom,
+            ...validatedFields.data,
             createdAt: new Date().toISOString(),
         });
         
         revalidatePath('/admin/dashboard/psira-prices');
-        return { message: `New PSIRA Report Price has been successfully added.` };
+        return { message: `New price added successfully.` };
     } catch (e) {
-        console.error('Error adding PSIRA report price:', e);
-        return { error: 'An unexpected error occurred.' };
+        console.error('Error adding PSIRA price:', e);
+        return { error: 'An unexpected error occurred while adding PSIRA price.' };
     }
 }
 
@@ -65,69 +50,49 @@ export async function updatePsiraReportPrice(priceId: string, prevState: PsiraPr
     const validatedFields = PsiraReportPriceSchema.safeParse(Object.fromEntries(formData.entries()));
 
     if (!validatedFields.success) {
-        return { error: 'Invalid price data provided.', errors: validatedFields.error.flatten().fieldErrors };
+        return { error: 'Invalid data.', errors: validatedFields.error.flatten().fieldErrors };
     }
 
-    const { price, validFrom } = validatedFields.data;
-
     try {
-        const admin = initializeAdminApp();
-        const db = admin.firestore();
-
-        await db.collection('psiraReportPrices').doc(priceId).update({
-            price,
-            validFrom
-        });
+        const db = await getAdminDb();
+        await db.collection('psiraReportPrices').doc(priceId).update(validatedFields.data);
 
         revalidatePath(`/admin/dashboard/psira-prices`);
-        revalidatePath(`/admin/dashboard/psira-prices/edit/${priceId}`);
-
-        return { message: 'PSIRA Report Price updated successfully.' };
+        return { message: 'Price updated successfully.' };
     } catch (e) {
-        console.error('Error updating PSIRA report price:', e);
-        return { error: 'An unexpected error occurred.' };
+        console.error('Error updating PSIRA price:', e);
+        return { error: 'An unexpected error occurred while updating PSIRA price.' };
     }
 }
 
 export async function getPsiraReportPrices(): Promise<PsiraReportPrice[]> {
     try {
-        const pricesRef = collection(firestore, 'psiraReportPrices');
-        const pricesSnapshot = await getDocs(pricesRef);
-
-        const pricesList = pricesSnapshot.docs.map(doc => ({
+        const db = await getAdminDb();
+        const snapshot = await db.collection('psiraReportPrices').get();
+        return snapshot.docs.map(doc => ({
             id: doc.id,
             ...doc.data(),
-        } as PsiraReportPrice));
-
-        pricesList.sort((a, b) => new Date(b.validFrom).getTime() - new Date(a.validFrom).getTime());
-        return pricesList;
+        } as PsiraReportPrice)).sort((a, b) => new Date(b.validFrom).getTime() - new Date(a.validFrom).getTime());
     } catch (e) {
-        console.error('Error fetching PSIRA report prices:', e);
+        console.error("Error fetching PSIRA prices:", e);
         return [];
     }
 }
 
 export async function getCurrentPsiraReportPrice(): Promise<PsiraReportPrice | null> {
-    try {
-        const prices = await getPsiraReportPrices();
-        if (prices.length === 0) return null;
-
-        const now = new Date();
-        const validPrices = prices.filter(p => parseISO(p.validFrom) <= now);
-        return validPrices.length > 0 ? validPrices[0] : null;
-    } catch (e) {
-        console.error('Error fetching current PSIRA report price:', e);
-        return null;
-    }
+    const prices = await getPsiraReportPrices();
+    if (prices.length === 0) return null;
+    const now = new Date();
+    const valid = prices.filter(p => new Date(p.validFrom) <= now);
+    return valid.length > 0 ? valid[0] : null;
 }
 
 export async function getPsiraPriceById(priceId: string): Promise<PsiraReportPrice | null> {
     try {
-        const priceRef = doc(firestore, 'psiraReportPrices', priceId);
-        const docSnap = await getDoc(priceRef);
-        return docSnap.exists() ? { id: docSnap.id, ...docSnap.data() } as PsiraReportPrice : null;
+        const db = await getAdminDb();
+        const doc = await db.collection('psiraReportPrices').doc(priceId).get();
+        return doc.exists ? { id: doc.id, ...doc.data() } as PsiraReportPrice : null;
     } catch (e) {
-        console.error('Error fetching PSIRA price by ID:', e);
         return null;
     }
 }
