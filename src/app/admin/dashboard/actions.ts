@@ -2,21 +2,19 @@
 
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
-import { firestore } from '@/lib/firebase';
-import { collection, query, where, getDocs, addDoc, updateDoc, orderBy, limit, writeBatch, deleteField, doc, deleteDoc, getDoc, arrayUnion, arrayRemove } from 'firebase/firestore';
 import { revalidatePath } from 'next/cache';
 import { getCourses } from './courses/actions';
 import { getClasses } from './classes/actions';
 import { isBefore, isAfter, parseISO, endOfDay, format } from 'date-fns';
-import { logAction } from '@/lib/logger';
 import * as admin from 'firebase-admin';
-import { getRatingCriteria, getAppRatingsGroupedByCriterion, type MasterRatingCriterion } from './settings/ratings/actions';
+import { getRatingCriteria, getAppRatingsGroupedByCriterion } from './settings/ratings/actions';
 
 // Helper function to initialize Firebase Admin SDK - NOT EXPORTED
 function initializeAdminApp() {
     if (admin.apps.length === 0) {
         const serviceAccountString = process.env.FIREBASE_SERVICE_ACCOUNT;
         if (!serviceAccountString) {
+            console.warn("FIREBASE_SERVICE_ACCOUNT is not set. Admin operations will fail.");
             return admin;
         }
 
@@ -25,7 +23,7 @@ function initializeAdminApp() {
             serviceAccount = JSON.parse(serviceAccountString);
         } catch (error) {
             console.error('Error parsing FIREBASE_SERVICE_ACCOUNT:', error);
-            throw new Error('Invalid FIREBASE_SERVICE_ACCOUNT JSON.');
+            return admin;
         }
 
         try {
@@ -36,7 +34,6 @@ function initializeAdminApp() {
         } catch (error: any) {
             if (error.code !== 'app/duplicate-app') {
                 console.error('Firebase Admin SDK initialization error:', error);
-                throw error;
             }
         }
     }
@@ -75,8 +72,8 @@ export type UserState = {
 };
 
 export async function addUser(prevState: UserState, formData: FormData): Promise<UserState> {
-    const admin = initializeAdminApp();
-    const db = admin.firestore();
+    const adminApp = initializeAdminApp();
+    const db = adminApp.firestore();
     
     const rawData = {
         ...Object.fromEntries(formData.entries()),
@@ -86,8 +83,6 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
         isClerk: formData.get('isClerk') === 'on',
     };
     
-    const actor = { id: rawData.actorId, email: rawData.actorEmail, name: rawData.actorName } as any;
-
     const validatedFields = userSchema.safeParse(rawData);
 
     if (!validatedFields.success) {
@@ -193,8 +188,8 @@ export async function addUser(prevState: UserState, formData: FormData): Promise
 }
 
 export async function addStudentRoleToUser(userId: string): Promise<UserState> {
-    const admin = initializeAdminApp();
-    const db = admin.firestore();
+    const adminApp = initializeAdminApp();
+    const db = adminApp.firestore();
     try {
         const userRef = db.collection('users').doc(userId);
         const userSnap = await userRef.get();
@@ -218,8 +213,8 @@ export async function addStudentRoleToUser(userId: string): Promise<UserState> {
 }
 
 export async function addEmployeeRoleToUser(userId: string): Promise<UserState> {
-    const admin = initializeAdminApp();
-    const db = admin.firestore();
+    const adminApp = initializeAdminApp();
+    const db = adminApp.firestore();
     try {
         const userRef = db.collection('users').doc(userId);
         const year = new Date().getFullYear();
@@ -241,9 +236,9 @@ export async function addEmployeeRoleToUser(userId: string): Promise<UserState> 
 
 export async function deleteSelectedStudents(studentIds: string[]): Promise<{ message?: string; error?: string }> {
     if (!studentIds || studentIds.length === 0) return { error: "No students selected." };
-    const admin = initializeAdminApp();
-    const db = admin.firestore();
-    const auth = admin.auth();
+    const adminApp = initializeAdminApp();
+    const db = adminApp.firestore();
+    const auth = adminApp.auth();
 
     try {
         for (const id of studentIds) {
@@ -273,10 +268,6 @@ export async function deleteSelectedStudents(studentIds: string[]): Promise<{ me
     }
 }
 
-export async function importUsers(data: any[], role: 'student' | 'employee'): Promise<{message?: string; error?: string}> {
-    return { message: "Import functionality cleared" };
-}
-
 export type UserData = {
   id: string;
   name: string;
@@ -303,18 +294,22 @@ export type UserData = {
 };
 
 export async function getUsers(): Promise<UserData[]> {
+    const adminApp = initializeAdminApp();
+    if (adminApp.apps.length === 0) return [];
     try {
-        const usersSnapshot = await getDocs(collection(firestore, 'users'));
+        const usersSnapshot = await adminApp.firestore().collection('users').get();
         return usersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as UserData));
     } catch (e) {
+        console.error("Error fetching users via Admin SDK:", e);
         return [];
     }
 }
 
 export async function getAdminUser(): Promise<UserData | null> {
+    const adminApp = initializeAdminApp();
+    if (adminApp.apps.length === 0) return null;
     try {
-        const q = query(collection(firestore, 'users'), where('roles', 'array-contains', 'admin'), limit(1));
-        const snap = await getDocs(q);
+        const snap = await adminApp.firestore().collection('users').where('roles', 'array-contains', 'admin').limit(1).get();
         return snap.empty ? null : { id: snap.docs[0].id, ...snap.docs[0].data() } as UserData;
     } catch (e) {
         return null;
@@ -327,14 +322,14 @@ export async function logout() {
 }
 
 export async function deleteGeneralUser(userId: string): Promise<{ message?: string; error?: string }> {
-    const admin = initializeAdminApp();
+    const adminApp = initializeAdminApp();
     try {
-        const userRef = admin.firestore().collection('users').doc(userId);
+        const userRef = adminApp.firestore().collection('users').doc(userId);
         const userSnap = await userRef.get();
         if (!userSnap.exists) return { error: 'User not found.' };
         const userData = userSnap.data()!;
         const uids = userData.authUids || [userId];
-        for (const uid of uids) { try { await admin.auth().deleteUser(uid); } catch(e) {} }
+        for (const uid of uids) { try { await adminApp.auth().deleteUser(uid); } catch(e) {} }
         await userRef.delete();
         revalidatePath('/admin/dashboard/users');
         return { message: 'User deleted.' };

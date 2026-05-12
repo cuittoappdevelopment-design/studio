@@ -8,14 +8,21 @@ import { parseISO } from 'date-fns';
 import { getCourses, type Course } from '../courses/actions';
 import * as admin from 'firebase-admin';
 
-// Helper function to initialize Firebase Admin SDK - NOT EXPORTED
 function initializeAdminApp() {
     if (admin.apps.length === 0) {
         const serviceAccountString = process.env.FIREBASE_SERVICE_ACCOUNT;
-        if (serviceAccountString) {
+        if (!serviceAccountString) {
+            console.warn("FIREBASE_SERVICE_ACCOUNT is not set. Admin operations will fail.");
+            return admin;
+        }
+
+        try {
+            const serviceAccount = JSON.parse(serviceAccountString);
             admin.initializeApp({
-                credential: admin.credential.cert(JSON.parse(serviceAccountString)),
+                credential: admin.credential.cert(serviceAccount),
             });
+        } catch (error) {
+            console.error('Firebase Admin initialization error:', error);
         }
     }
     return admin;
@@ -56,8 +63,8 @@ export async function addCoursePrice(courseId: string, prevState: CoursePriceAct
     const { price, validFrom } = validatedFields.data;
 
     try {
-        const admin = initializeAdminApp();
-        const db = admin.firestore();
+        const adminApp = initializeAdminApp();
+        const db = adminApp.firestore();
 
         await db.collection('coursePrices').add({
             courseId,
@@ -88,8 +95,8 @@ export async function updateCoursePrice(priceId: string, prevState: CoursePriceA
     const { price, validFrom } = validatedFields.data;
 
     try {
-        const admin = initializeAdminApp();
-        const db = admin.firestore();
+        const adminApp = initializeAdminApp();
+        const db = adminApp.firestore();
         
         const priceRef = db.collection('coursePrices').doc(priceId);
         const docSnap = await priceRef.get();

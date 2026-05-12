@@ -25,7 +25,7 @@ export async function enhanceModule(input: EnhanceModuleInput): Promise<EnhanceM
 
 const prompt = ai.definePrompt({
   name: 'moduleEnhancerPrompt',
-  model: googleAI.model('gemini-2.5-flash'),
+  model: googleAI.model('gemini-1.5-flash'),
   input: {schema: EnhanceModuleInputSchema},
   output: {schema: EnhanceModuleOutputSchema},
   prompt: `You are an expert curriculum developer for a security training academy.
