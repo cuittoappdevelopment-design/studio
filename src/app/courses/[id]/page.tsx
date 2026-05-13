@@ -1,4 +1,3 @@
-
 import Link from 'next/link';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
@@ -8,7 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { getCompanyDetails } from '@/app/admin/dashboard/company/actions';
 import { getCourseById } from '@/app/admin/dashboard/courses/actions';
 import { getPricesForCourse } from '@/app/admin/dashboard/prices/actions';
-import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
+import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Separator } from '@/components/ui/separator';
 import { parseISO } from 'date-fns';
 
@@ -103,6 +102,9 @@ export default async function CourseDetailPage({ params }: { params: { id: strin
                       </Button>
                   </SheetTrigger>
                   <SheetContent side="right">
+                      <SheetHeader className="sr-only">
+                          <SheetTitle>Navigation Menu</SheetTitle>
+                      </SheetHeader>
                       <div className="grid gap-4 p-4">
                            <Link href="/" className="flex items-center gap-2">
                               <Target className="h-6 w-6 text-primary" />

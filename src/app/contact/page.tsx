@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -13,7 +12,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import type { CompanyDetails } from '@/app/admin/dashboard/company/actions';
 import { getCompanyDetails } from '@/app/admin/dashboard/company/actions';
-import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
+import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { sendContactMessage, type ContactState } from './actions';
 import { getMessagingSettings, type MessagingSettings } from '@/app/admin/dashboard/settings/messaging/actions';
@@ -170,6 +169,9 @@ export default function ContactPage() {
                       </Button>
                   </SheetTrigger>
                   <SheetContent side="right">
+                      <SheetHeader className="sr-only">
+                          <SheetTitle>Navigation Menu</SheetTitle>
+                      </SheetHeader>
                       <div className="grid gap-4 p-4">
                            <Link href="/" className="flex items-center gap-2">
                               <Target className="h-6 w-6 text-primary" />

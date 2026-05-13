@@ -1,5 +1,3 @@
-
-
 import Link from 'next/link';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
@@ -9,7 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { getCompanyDetails } from '@/app/admin/dashboard/company/actions';
 import { getCoursesWithCurrentPrices } from '@/app/admin/dashboard/prices/actions';
 import { getCurrentPsiraReportPrice } from '@/app/admin/dashboard/psira-prices/actions';
-import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
+import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Separator } from '@/components/ui/separator';
 
 export default async function CoursesPage() {
@@ -47,6 +45,7 @@ export default async function CoursesPage() {
         <div className="flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2">
               {companyDetails?.logoUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={companyDetails.logoUrl}
                   alt={`${appName} Logo`}
@@ -86,6 +85,9 @@ export default async function CoursesPage() {
                       </Button>
                   </SheetTrigger>
                   <SheetContent side="right">
+                      <SheetHeader className="sr-only">
+                          <SheetTitle>Navigation Menu</SheetTitle>
+                      </SheetHeader>
                       <div className="grid gap-4 p-4">
                            <Link href="/" className="flex items-center gap-2">
                               <Target className="h-6 w-6 text-primary" />
