@@ -33,9 +33,13 @@ export async function getMessageThreads(): Promise<MessageThread[]> {
 
     return threadsSnapshot.docs.map(doc => {
       const data = doc.data();
+      const createdAt = data.createdAt instanceof admin.firestore.Timestamp ? data.createdAt.toDate().toISOString() : new Date().toISOString();
+      const lastReplyAt = data.lastReplyAt instanceof admin.firestore.Timestamp ? data.lastReplyAt.toDate().toISOString() : new Date().toISOString();
       return {
         id: doc.id,
         ...data,
+        createdAt,
+        lastReplyAt,
       } as MessageThread;
     });
   } catch (e) {
@@ -56,7 +60,10 @@ export async function getMessageThreadById(threadId: string): Promise<MessageThr
             await threadDoc.ref.update({ isRead: true });
         }
 
-        return { id: threadDoc.id, ...data } as MessageThread;
+        const createdAt = data.createdAt instanceof admin.firestore.Timestamp ? data.createdAt.toDate().toISOString() : new Date().toISOString();
+        const lastReplyAt = data.lastReplyAt instanceof admin.firestore.Timestamp ? data.lastReplyAt.toDate().toISOString() : new Date().toISOString();
+
+        return { id: threadDoc.id, ...data, createdAt, lastReplyAt } as MessageThread;
     } catch (e) {
         console.error('Error fetching message thread:', e);
         return null;
@@ -101,14 +108,67 @@ export async function addReplyToThread(threadId: string, prevState: any, formDat
 
         await threadRef.update({
             messages: admin.firestore.FieldValue.arrayUnion(newReply),
-            lastReplyAt: new Date().toISOString(),
+            lastReplyAt: admin.firestore.FieldValue.serverTimestamp(),
             isRead: false, 
         });
 
         revalidatePath(`/admin/dashboard/messages/${threadId}`);
+        revalidatePath(`/dashboard/messages/${threadId}`);
         return { message: 'Reply sent successfully.' };
     } catch (e) {
         console.error("Error adding reply:", e);
         return { error: 'Failed to send reply.' };
     }
+}
+
+const NewMessageSchema = z.object({
+  subject: z.string().min(1, 'Subject is required.'),
+  message: z.string().min(1, 'Message is required.'),
+  studentId: z.string().min(1),
+  studentName: z.string().min(1),
+  adminId: z.string().min(1),
+  adminName: z.string().min(1),
+});
+
+export async function createMessageThread(prevState: any, formData: FormData) {
+  const validatedFields = NewMessageSchema.safeParse(Object.fromEntries(formData.entries()));
+
+  if (!validatedFields.success) {
+    return { error: 'Invalid message data. Subject and message are required.' };
+  }
+
+  const { subject, message, studentId, studentName, adminId, adminName } = validatedFields.data;
+
+  try {
+    const db = await getAdminDb();
+    const newThread = {
+      participantIds: [studentId, adminId, 'admin_support'],
+      participantNames: {
+        [studentId]: studentName,
+        [adminId]: adminName,
+        'admin_support': 'Admin Support',
+      },
+      subject: subject,
+      messages: [
+        {
+          senderId: adminId,
+          senderName: adminName,
+          text: message,
+          createdAt: new Date().toISOString(),
+        },
+      ],
+      createdAt: admin.firestore.FieldValue.serverTimestamp(),
+      lastReplyAt: admin.firestore.FieldValue.serverTimestamp(),
+      isRead: false,
+    };
+
+    const docRef = await db.collection('contactMessages').add(newThread);
+    
+    revalidatePath('/admin/dashboard/messages');
+    revalidatePath('/dashboard/messages');
+    return { message: 'Message thread created successfully.', threadId: docRef.id };
+  } catch (e) {
+    console.error('Error creating new message thread:', e);
+    return { error: 'An unexpected error occurred while starting the conversation.' };
+  }
 }
